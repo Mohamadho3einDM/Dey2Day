@@ -1,0 +1,71 @@
+import type { Locale } from "./i18n";
+
+const INTL_LOCALE: Record<Locale, string> = {
+  fa: "fa-IR",
+  en: "en-GB",
+  ar: "ar-EG",
+};
+
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+const numberFormatters = new Map<string, Intl.NumberFormat>();
+
+function dateFormatter(locale: Locale): Intl.DateTimeFormat {
+  const key = INTL_LOCALE[locale];
+  let formatter = dateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(key, { day: "numeric", month: "long", year: "numeric" });
+    dateFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+/** Formats an ISO date (YYYY-MM-DD) in the visitor's language and calendar. */
+export function formatDate(value: string | null | undefined, locale: Locale = "fa"): string {
+  if (!value) return "—";
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return "—";
+  return dateFormatter(locale).format(date);
+}
+
+/** Formats a number with the digits and separators of the given language. */
+export function formatNumber(value: number, locale: Locale = "fa"): string {
+  const key = INTL_LOCALE[locale];
+  let formatter = numberFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(key);
+    numberFormatters.set(key, formatter);
+  }
+  return formatter.format(value);
+}
+
+/** Formats an ISO date as a Jalali Persian date. */
+export function formatFaDate(value: string | null | undefined): string {
+  return formatDate(value, "fa");
+}
+
+/** Formats a number with Persian digits and separators. */
+export function faNumber(value: number): string {
+  return formatNumber(value, "fa");
+}
+
+const FA_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+const FA_DIGIT_CHARS = "۰۱۲۳۴۵۶۷۸۹";
+const AR_DIGIT_CHARS = "٠١٢٣٤٥٦٧٨٩";
+
+/** Converts Latin digits in a free-form string to Persian digits. */
+export function faDigits(input: string): string {
+  return input.replace(/[0-9]/g, (digit) => FA_DIGITS[Number(digit)]);
+}
+
+/** Converts Persian/Arabic digits back to Latin digits. */
+export function toLatinDigits(input: string): string {
+  return input
+    .replace(/[۰-۹]/g, (digit) => String(FA_DIGIT_CHARS.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String(AR_DIGIT_CHARS.indexOf(digit)));
+}
+
+/** Builds a `tel:` link from a display phone number in any digit script. */
+export function telHref(phone: string): string {
+  const digits = toLatinDigits(phone).replace(/[^\d+]/g, "");
+  return `tel:${digits}`;
+}

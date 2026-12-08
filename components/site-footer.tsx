@@ -1,0 +1,197 @@
+import Link from "next/link";
+import { faDigits, telHref, toLatinDigits } from "@/lib/format";
+import { t, type Locale } from "@/lib/i18n";
+import { parsePartyPacks, type SiteSettings } from "@/lib/site-settings";
+
+const SOCIAL_ICONS = {
+  instagram: {
+    label: "اینستاگرام",
+    path: "M12 2.2c2.7 0 3 0 4.1.1 1 0 1.7.2 2.3.4.6.3 1.1.6 1.6 1.1.5.5.8 1 1.1 1.6.2.6.3 1.3.4 2.3.1 1.1.1 1.4.1 4.1s0 3-.1 4.1c0 1-.2 1.7-.4 2.3-.3.6-.6 1.1-1.1 1.6-.5.5-1 .8-1.6 1.1-.6.2-1.3.3-2.3.4-1.1.1-1.4.1-4.1.1s-3 0-4.1-.1c-1 0-1.7-.2-2.3-.4-.6-.3-1.1-.6-1.6-1.1-.5-.5-.8-1-1.1-1.6-.2-.6-.3-1.3-.4-2.3C2.2 15 2.2 14.7 2.2 12s0-3 .1-4.1c0-1 .2-1.7.4-2.3.3-.6.6-1.1 1.1-1.6.5-.5 1-.8 1.6-1.1.6-.2 1.3-.3 2.3-.4C9 2.2 9.3 2.2 12 2.2Zm0 1.8c-2.6 0-2.9 0-4 .1-.9 0-1.4.2-1.7.3-.4.2-.7.4-1 .7-.3.3-.5.6-.7 1-.1.3-.3.8-.3 1.7-.1 1.1-.1 1.4-.1 4s0 2.9.1 4c0 .9.2 1.4.3 1.7.2.4.4.7.7 1 .3.3.6.5 1 .7.3.1.8.3 1.7.3 1.1.1 1.4.1 4 .1s2.9 0 4-.1c.9 0 1.4-.2 1.7-.3.4-.2.7-.4 1-.7.3-.3.5-.6.7-1 .1-.3.3-.8.3-1.7.1-1.1.1-1.4.1-4s0-2.9-.1-4c0-.9-.2-1.4-.3-1.7-.2-.4-.4-.7-.7-1-.3-.3-.6-.5-1-.7-.3-.1-.8-.3-1.7-.3-1.1-.1-1.4-.1-4-.1Zm0 3.1a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 8.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Zm6.4-8.4a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0Z",
+  },
+  telegram: {
+    label: "تلگرام",
+    path: "M21.9 4.3 18.8 19c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.3 12.7l-4.8-1.5c-1-.3-1-1 .2-1.5l18.8-7.3c.9-.3 1.6.2 1.4 1.9Z",
+  },
+  whatsapp: {
+    label: "واتساپ",
+    path: "M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-2.9-.4-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.6-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.1-.3.2-.5.1-.2-.1-1-.4-1.9-1.2-.7-.6-1.2-1.4-1.3-1.6-.1-.2 0-.4.1-.5l.4-.5c.1-.2.1-.3.2-.5.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1.1 2.7c.1.2 1.8 2.8 4.4 3.9.6.3 1.1.4 1.5.5.6.2 1.2.2 1.6.1.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.4-.2Z",
+  },
+  bale: {
+    label: "بله",
+    path: "M12 2.2A9.8 9.8 0 0 0 2.2 12c0 1.8.5 3.4 1.3 4.8L2.4 21.6l4.9-1.1A9.8 9.8 0 1 0 12 2.2Zm0 17.6a7.8 7.8 0 0 1-4-1.1l-.4-.2-2.4.5.5-2.3-.2-.3A7.8 7.8 0 1 1 12 19.8ZM7.6 10.3a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm4.4 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm4.4 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z",
+  },
+  eitaa: {
+    label: "ایتا",
+    path: "M12 2.2A9.8 9.8 0 0 0 2.2 12c0 1.8.5 3.4 1.3 4.8L2.4 21.6l4.9-1.1A9.8 9.8 0 1 0 12 2.2Zm0 17.6a7.8 7.8 0 0 1-4-1.1l-.4-.2-2.4.5.5-2.3-.2-.3A7.8 7.8 0 1 1 12 19.8Zm5.1-12.8-7.9 3.1c-.6.2-.6.9 0 1.1l2 .7.6 2.1c.2.6.9.6 1.1.1l.3-.7 1.4.7c.5.2 1-.1 1.1-.6l1.6-5.6c.2-.6-.4-1.1-.9-.9Z",
+  },
+  pinterest: {
+    label: "پینترست",
+    path: "M12 2a10 10 0 0 0-3.6 19.3c-.1-.8-.2-2 0-2.9l1.2-5s-.3-.6-.3-1.5c0-1.4.8-2.5 1.9-2.5.9 0 1.3.7 1.3 1.5 0 .9-.6 2.2-.9 3.5-.2 1 .5 1.9 1.6 1.9 1.9 0 3.3-2 3.3-4.9 0-2.6-1.8-4.4-4.5-4.4-3 0-4.8 2.3-4.8 4.6 0 .9.3 1.9.8 2.4.1.1.1.2.1.3l-.3 1.1c0 .2-.2.3-.4.2-1.3-.6-2.1-2.5-2.1-4 0-3.3 2.4-6.3 6.9-6.3 3.6 0 6.4 2.6 6.4 6 0 3.6-2.3 6.5-5.4 6.5-1.1 0-2.1-.6-2.4-1.2l-.6 2.5c-.2.9-.8 2-1.3 2.7A10 10 0 1 0 12 2Z",
+  },
+} as const;
+
+const SOCIAL_ORDER = [
+  "instagram",
+  "telegram",
+  "whatsapp",
+  "bale",
+  "eitaa",
+  "pinterest",
+] as const;
+
+export function SiteFooter({
+  settings,
+  categories = [],
+  locale = "fa",
+}: {
+  settings: SiteSettings;
+  categories?: string[];
+  locale?: Locale;
+}) {
+  const socials = SOCIAL_ORDER.map((key) => ({
+    key,
+    href: settings[key].trim(),
+    ...SOCIAL_ICONS[key],
+  })).filter((social) => social.href.length > 0);
+
+  const phone = locale === "fa" ? faDigits(settings.phone) : toLatinDigits(settings.phone);
+
+  return (
+    <footer className="relative mt-24 overflow-hidden bg-plum-night text-cream/80">
+      <div className="pointer-events-none absolute -right-24 -top-32 h-72 w-72 rounded-full bg-lilac/20 blur-3xl" />
+      <div className="pointer-events-none absolute -left-20 bottom-0 h-64 w-64 rounded-full bg-mint/10 blur-3xl" />
+
+      <div className="wrap relative py-16">
+        <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1fr]">
+          <div>
+            <Link href="/" className="flex items-center gap-3" aria-label="Dey2day">
+              <img
+                src="/brand/dey-logo-256.webp"
+                alt={t(locale, "brand.logoAlt")}
+                width={44}
+                height={44}
+                className="h-11 w-11 rounded-2xl object-cover shadow-[0_10px_24px_-14px_rgba(0,0,0,0.9)] ring-1 ring-cream/15"
+              />
+              <span className="leading-none">
+                <span className="block font-display text-[1.45rem] tracking-tight text-cream">
+                  Dey<span className="text-lilac">2</span>day
+                </span>
+                <span className="mt-1.5 block text-[0.6rem] tracking-[0.34em] text-cream/50">
+                  {settings.brandName}
+                </span>
+              </span>
+            </Link>
+            <p className="mt-6 max-w-sm text-sm leading-8 whitespace-pre-line text-cream/60">
+              {settings.aboutShort}
+            </p>
+
+            {socials.length > 0 && (
+              <div className="mt-7 flex items-center gap-3">
+                {socials.map((social) => (
+                  <a
+                    key={social.key}
+                    href={social.href}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    aria-label={social.label}
+                    className="grid h-10 w-10 place-items-center rounded-full border border-cream/15 text-cream/70 transition hover:border-lilac/60 hover:bg-lilac/10 hover:text-lilac"
+                  >
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d={social.path} />
+                    </svg>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <h3 className="text-sm font-semibold text-cream">{t(locale, "footer.archiveTitle")}</h3>
+            <ul className="mt-5 space-y-3 text-sm text-cream/60">
+              <li>
+                <Link href="/catalog" className="transition hover:text-lilac">
+                  {t(locale, "footer.allProducts")}
+                </Link>
+              </li>
+              {categories.map((category) => (
+                <li key={category}>
+                  <Link
+                    href={`/catalog?category=${encodeURIComponent(category)}`}
+                    className="transition hover:text-lilac"
+                  >
+                    {category}
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <Link href="/catalog?status=archived" className="transition hover:text-lilac">
+                  {t(locale, "footer.archivedRecipes")}
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="text-sm font-semibold text-cream">{settings.brandName}</h3>
+            <ul className="mt-5 space-y-4 text-sm text-cream/60">
+              {settings.address && (
+                <li className="flex items-start gap-3">
+                  <span className="mt-1 text-lilac" aria-hidden="true">
+                    ◇
+                  </span>
+                  <span className="whitespace-pre-line leading-7">{settings.address}</span>
+                </li>
+              )}
+              {settings.phone && (
+                <li>
+                  <a
+                    href={telHref(settings.phone)}
+                    dir="ltr"
+                    className="block text-start transition hover:text-lilac"
+                  >
+                    {phone}
+                  </a>
+                </li>
+              )}
+              {settings.hours && (
+                <li className="flex items-start gap-3">
+                  <span className="mt-1 text-lilac" aria-hidden="true">
+                    ◷
+                  </span>
+                  <span className="leading-7">{settings.hours}</span>
+                </li>
+              )}
+              {settings.email && (
+                <li>
+                  <a
+                    href={`mailto:${settings.email}`}
+                    dir="ltr"
+                    className="block text-start transition hover:text-lilac"
+                  >
+                    {settings.email}
+                  </a>
+                </li>
+              )}
+              <li>
+                <Link href="/admin" className="inline-flex items-center gap-2 transition hover:text-lilac">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <rect x="4" y="10" width="16" height="11" rx="2" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                  </svg>
+                  {t(locale, "footer.admin")}
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="mt-14 flex flex-col items-center justify-between gap-3 border-t border-cream/10 pt-6 text-xs text-cream/40 sm:flex-row">
+          <span>{t(locale, "footer.rights", { brand: settings.brandName })}</span>
+          {settings.footerNote && (
+            <span className="font-display italic text-cream/50">{settings.footerNote}</span>
+          )}
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -1,0 +1,78 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+interface DeleteProductButtonProps {
+  productId: string;
+  title: string;
+  redirectTo?: string;
+  compact?: boolean;
+}
+
+export function DeleteProductButton({
+  productId,
+  title,
+  redirectTo,
+  compact = false,
+}: DeleteProductButtonProps) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const remove = async () => {
+    const confirmed = window.confirm(
+      `«${title}» برای همیشه حذف شود؟ این کار قابل بازگشت نیست.`,
+    );
+    if (!confirmed) return;
+
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/admin/products/${productId}`, { method: "DELETE" });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        setError(data?.error ?? "حذف ناموفق بود.");
+        return;
+      }
+      if (redirectTo) {
+        router.replace(redirectTo);
+        router.refresh();
+      } else {
+        router.refresh();
+      }
+    } catch {
+      setError("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        onClick={remove}
+        disabled={busy}
+        className={
+          compact
+            ? "grid h-8 w-8 place-items-center rounded-lg text-red-700/70 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-40"
+            : "btn btn-danger btn-sm w-full"
+        }
+        aria-label={`حذف ${title}`}
+        title="حذف محصول"
+      >
+        {compact ? (
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 7h16" />
+            <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+            <path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13" />
+          </svg>
+        ) : (
+          busy ? "در حال حذف…" : "حذف این محصول"
+        )}
+      </button>
+      {error && <p className="text-[0.68rem] text-red-700">{error}</p>}
+    </div>
+  );
+}

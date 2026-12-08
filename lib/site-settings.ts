@@ -1,0 +1,559 @@
+/**
+ * Editable site content: brand copy, contact details and social links.
+ *
+ * Kept free of database imports so the admin form can share the same field
+ * definitions in the browser. Persistence lives in `lib/settings.ts`.
+ */
+
+import { resolveSeasonalTheme } from "./seasonal-theme";
+
+export interface HeroSlide {
+  /** Local path such as `/media/uploads/…` or an absolute http(s) URL. */
+  url: string;
+  /** Caption title on the hero card; an empty title hides the card. */
+  title: string;
+  /** Caption subtitle shown under the title. */
+  subtitle: string;
+}
+
+export const MAX_HERO_SLIDES = 8;
+
+export const DEFAULT_HERO_SLIDES: HeroSlide[] = [
+  {
+    url: "/images/violet-cake.jpg",
+    title: "کیک بنفشهٔ دی",
+    subtitle: "اسفنج بادام، کرم بنفشه",
+  },
+];
+
+export interface PartyPack {
+  /** Pack name such as «پک جشن». */
+  title: string;
+  /** What the pack contains, in one or two sentences. */
+  detail: string;
+  /** Photos of this pack; the first one is the cover in the slider. */
+  photos: string[];
+}
+
+export const MAX_PARTY_PACKS = 6;
+
+export const MAX_PACK_PHOTOS = 6;
+
+export const DEFAULT_PARTY_PACKS: PartyPack[] = [
+  {
+    title: "پک دوتایی",
+    detail: "یک جار کیک بنفشه، دو کاپ‌کیک و یک کارت دست‌نویس؛ برای هدیه‌های کوچک و تشکر.",
+    photos: ["/images/violet-cake.jpg", "/images/macarons.jpg", "/images/lemon-tart.jpg"],
+  },
+  {
+    title: "پک جشن",
+    detail:
+      "جعبهٔ هدیه با شش کاپ‌کیک، جار کیک و کارت تبریک؛ مناسب تولد و سالگرد.",
+    photos: [
+      "/images/party-packs.webp",
+      "/images/chocolate-cake.jpg",
+      "/images/macarons.jpg",
+      "/images/pistachio-cookies.jpg",
+    ],
+  },
+  {
+    title: "پک ایونت",
+    detail:
+      "سفارش حجمی کیک، ماکارون و کوکی با بسته‌بندی هماهنگ و کارت اختصاصی مراسم.",
+    photos: [
+      "/images/party-packs.webp",
+      "/images/chocolate-cake.jpg",
+      "/images/croissant.jpg",
+      "/images/lemon-tart.jpg",
+    ],
+  },
+];
+
+export interface SiteSettings {
+  /** Seasonal look of the store front: "none" | "yalda" | "christmas" | "nowruz". */
+  seasonalTheme: string;
+  brandName: string;
+  tagline: string;
+  heroIntro: string;
+  heroEyebrow: string;
+  heroSlides: string;
+  partyTitle: string;
+  partyIntro: string;
+  partyImage: string;
+  partyPacks: string;
+  partyNote: string;
+  footerNote: string;
+  aboutShort: string;
+  atelierStory: string;
+  email: string;
+  phone: string;
+  address: string;
+  hours: string;
+  instagram: string;
+  telegram: string;
+  whatsapp: string;
+  bale: string;
+  eitaa: string;
+  pinterest: string;
+}
+
+export const DEFAULT_SETTINGS: SiteSettings = {
+  seasonalTheme: "none",
+  brandName: "قنادی دی",
+  tagline: "ARCHIVE OF TASTE",
+  heroIntro:
+    "آرشیو زندهٔ قنادی دی؛ جایی که هر کیک و نان با تاریخ پخت، مواد اولیه و داستانش نگه داشته می‌شود. بعضی دستورها هنوز هر روز پخته می‌شوند و بعضی، فقط در همین صفحه‌ها زنده می‌مانند.",
+  heroEyebrow: "Est. 1398 — Tehran",
+  heroSlides: JSON.stringify(DEFAULT_HERO_SLIDES),
+  partyTitle: "پک‌های مجالس و ایونت",
+  partyIntro:
+    "برای تولد، دورهمی، مراسم کاری و هر مناسبتی که دوست دارید شیرینی‌اش از آشپزخانهٔ دی بیاید، پک‌های آماده داریم؛ از جعبهٔ هدیهٔ کوچک تا سفارش حجمی برای ایونت. تعداد، بسته‌بندی و کارت اختصاصی را با هم هماهنگ می‌کنیم.",
+  partyImage: "/images/party-packs.webp",
+  partyPacks: JSON.stringify(DEFAULT_PARTY_PACKS),
+  partyNote: "سفارش پک‌ها با هماهنگی ۴۸ ساعته و تحویل در تهران انجام می‌شود.",
+  footerNote: "Baked slowly in Tehran",
+  aboutShort:
+    "آرشیوی آرام از کیک، نان و شیرینی‌های دست‌ساز قنادی دی. هر محصول با تاریخ پخت، مواد اولیه و داستانش نگه داشته می‌شود؛ حتی دستورهایی که دیگر پخته نمی‌شوند.",
+  atelierStory:
+    "قنادی دی سال ۱۳۹۸ با یک ویترین کوچک و سه دستور شروع شد. از همان روز اول، هر محصول را در دفتری ثبت کردیم: چه روزی پخته شد، با چه موادی، و چه چیزی در آشپزخانه گذشت.\n\nامروز همین دفتر، ستون فقرات آرشیو ماست. بعضی دستورها فصل دارند و برای همیشه نمی‌مانند؛ آن‌ها را به‌جای فراموش‌کردن، آرشیو می‌کنیم تا روزی دوباره برگردند.",
+  email: "hello@dey2day.com",
+  phone: "۰۲۱ ۸۸۷۷ ۶۶۵۵",
+  address: "تهران، خیابان ولیعصر\nکوچهٔ بهار، پلاک ۱۲",
+  hours: "شنبه تا پنجشنبه، ۹ صبح تا ۸ شب",
+  instagram: "https://instagram.com/dey2day",
+  telegram: "https://t.me/dey2day",
+  whatsapp: "https://wa.me/989121234567",
+  bale: "",
+  eitaa: "",
+  pinterest: "",
+};
+
+export interface SettingsField {
+  key: keyof SiteSettings;
+  label: string;
+  hint?: string;
+  placeholder?: string;
+  kind?: "text" | "textarea" | "hero-slides" | "image" | "packs" | "season";
+  ltr?: boolean;
+  max: number;
+}
+
+export interface SettingsGroup {
+  id: string;
+  title: string;
+  description: string;
+  fields: SettingsField[];
+}
+
+export const SETTINGS_GROUPS: SettingsGroup[] = [
+  {
+    id: "season",
+    title: "تم فصلی سایت",
+    description:
+      "پوستهٔ مناسبتی ویترین را انتخاب کنید. با انتخاب هر تم، رنگ‌ها و المان‌های سه‌بعدی همان مناسبت در همهٔ صفحه‌ها جایگزین می‌شوند؛ با ذخیرهٔ تنظیمات بلافاصله روی سایت اعمال می‌شود.",
+    fields: [
+      {
+        key: "seasonalTheme",
+        label: "تم سایت",
+        hint: "«تم همیشگی» همان پوستهٔ بنفش همیشگی است. تم یلدا، کریسمس و نوروز را می‌توانید هر زمان با همین انتخاب عوض کنید.",
+        kind: "season",
+        max: 30,
+      },
+    ],
+  },
+  {
+    id: "hero",
+    title: "تصویر و جمله‌های بالای صفحه",
+    description:
+      "قاب تصویر بالای صفحهٔ اصلی، جملهٔ بالای عنوان و جملهٔ پایین فوتر. می‌توانید چند تصویر اضافه کنید تا به‌آرامی بین آن‌ها جابه‌جا شود.",
+    fields: [
+      {
+        key: "heroSlides",
+        label: "تصاویر بالای صفحه",
+        hint: "تصاویر را آپلود کنید یا نشانی‌شان را وارد کنید. اگر بیش از یک تصویر باشد، هر چند ثانیه یک‌بار آرام به تصویر بعدی می‌رود. عنوان و زیرنویس هر تصویر روی کارت پایین قاب دیده می‌شود.",
+        kind: "hero-slides",
+        max: 12000,
+      },
+      {
+        key: "heroEyebrow",
+        label: "جملهٔ بالای عنوان",
+        hint: "خط کوچک بالای عنوان Dey2day در صفحهٔ اصلی.",
+        placeholder: "Est. 1398 — Tehran",
+        ltr: true,
+        max: 80,
+      },
+      {
+        key: "footerNote",
+        label: "جملهٔ پایین فوتر",
+        hint: "خط ایتالیک گوشهٔ پایین فوتر.",
+        placeholder: "Baked slowly in Tehran",
+        ltr: true,
+        max: 80,
+      },
+    ],
+  },
+  {
+    id: "party",
+    title: "بخش پک‌های مجالس و ایونت",
+    description:
+      "بخش سفارش پک برای مجالس و ایونت‌ها در صفحهٔ اصلی: تصویر، عنوان، متن معرفی و فهرست پک‌ها.",
+    fields: [
+      {
+        key: "partyImage",
+        label: "تصویر جایگزین پک‌ها",
+        hint: "فقط برای پک‌هایی استفاده می‌شود که هنوز عکس اختصاصی ندارند؛ کاور همان پک می‌شود. عکس‌های اصلی هر پک را در «فهرست پک‌ها» بگذارید.",
+        kind: "image",
+        max: 500,
+      },
+      {
+        key: "partyTitle",
+        label: "عنوان بخش",
+        placeholder: "پک‌های مجالس و ایونت",
+        max: 80,
+      },
+      {
+        key: "partyNote",
+        label: "جملهٔ کوتاه زیر پک‌ها",
+        hint: "مثلاً زمان هماهنگی یا محدودهٔ ارسال. خالی بگذارید تا حذف شود.",
+        placeholder: "سفارش پک‌ها با هماهنگی ۴۸ ساعته و تحویل در تهران انجام می‌شود.",
+        max: 120,
+      },
+      {
+        key: "partyIntro",
+        label: "متن معرفی پک‌ها",
+        kind: "textarea",
+        max: 600,
+      },
+      {
+        key: "partyPacks",
+        label: "فهرست پک‌ها",
+        hint: "هر پک یک عنوان، یک توضیح کوتاه و یک آلبوم عکس دارد؛ اولین عکس، کاور پک در اسلایدر است و با کلیک روی پک، بقیهٔ عکس‌ها در آرشیو باز می‌شوند. حداکثر ۶ پک نمایش داده می‌شود.",
+        kind: "packs",
+        max: 12000,
+      },
+    ],
+  },
+  {
+    id: "brand",
+    title: "برند و متن‌های سایت",
+    description: "نام قنادی، شعار و متن‌هایی که در صفحهٔ اصلی و فوتر دیده می‌شوند.",
+    fields: [
+      {
+        key: "brandName",
+        label: "نام برند",
+        hint: "زیر لوگوی انگلیسی و در فوتر نمایش داده می‌شود.",
+        placeholder: "قنادی دی",
+        max: 60,
+      },
+      {
+        key: "tagline",
+        label: "شعار کوتاه",
+        hint: "خط کوچک انگلیسی کنار نام برند در بالای صفحهٔ اصلی.",
+        placeholder: "ARCHIVE OF TASTE",
+        ltr: true,
+        max: 60,
+      },
+      {
+        key: "heroIntro",
+        label: "متن معرفی (بالای صفحهٔ اصلی)",
+        kind: "textarea",
+        max: 600,
+      },
+      {
+        key: "aboutShort",
+        label: "دربارهٔ سایت (فوتر)",
+        kind: "textarea",
+        max: 600,
+      },
+      {
+        key: "atelierStory",
+        label: "داستان قنادی (بخش دربارهٔ دی)",
+        hint: "هر پاراگراف را با یک خط خالی از پاراگراف بعدی جدا کنید.",
+        kind: "textarea",
+        max: 2000,
+      },
+    ],
+  },
+  {
+    id: "contact",
+    title: "اطلاعات تماس",
+    description: "ایمیل، شمارهٔ تلفن، آدرس بیکری و ساعات کاری.",
+    fields: [
+      {
+        key: "email",
+        label: "ایمیل",
+        placeholder: "hello@dey2day.com",
+        ltr: true,
+        max: 160,
+      },
+      {
+        key: "phone",
+        label: "شمارهٔ تلفن",
+        hint: "با همان شکل و فاصله‌گذاری‌ای که می‌خواهید نمایش داده شود.",
+        placeholder: "۰۲۱ ۸۸۷۷ ۶۶۵۵",
+        max: 40,
+      },
+      {
+        key: "address",
+        label: "آدرس بیکری",
+        hint: "هر خط، یک خط در فوتر می‌شود.",
+        kind: "textarea",
+        max: 300,
+      },
+      {
+        key: "hours",
+        label: "ساعات کاری",
+        placeholder: "شنبه تا پنجشنبه، ۹ صبح تا ۸ شب",
+        max: 120,
+      },
+    ],
+  },
+  {
+    id: "social",
+    title: "شبکه‌های اجتماعی",
+    description: "هر لینک را کامل وارد کنید؛ فیلد خالی، آیکونش را از فوتر حذف می‌کند.",
+    fields: [
+      {
+        key: "instagram",
+        label: "اینستاگرام",
+        placeholder: "https://instagram.com/dey2day",
+        ltr: true,
+        max: 300,
+      },
+      {
+        key: "telegram",
+        label: "تلگرام",
+        placeholder: "https://t.me/dey2day",
+        ltr: true,
+        max: 300,
+      },
+      {
+        key: "whatsapp",
+        label: "واتساپ",
+        hint: "مثلاً https://wa.me/989121234567",
+        placeholder: "https://wa.me/989121234567",
+        ltr: true,
+        max: 300,
+      },
+      {
+        key: "bale",
+        label: "بله",
+        hint: "نشانی پروفایل یا گروه در پیام‌رسان بله.",
+        placeholder: "https://ble.ir/dey2day",
+        ltr: true,
+        max: 300,
+      },
+      {
+        key: "eitaa",
+        label: "ایتا",
+        hint: "نشانی کانال یا گروه در پیام‌رسان ایتا.",
+        placeholder: "https://eitaa.com/dey2day",
+        ltr: true,
+        max: 300,
+      },
+      {
+        key: "pinterest",
+        label: "پینترست",
+        placeholder: "https://pinterest.com/dey2day",
+        ltr: true,
+        max: 300,
+      },
+    ],
+  },
+];
+
+export const SETTINGS_FIELDS: SettingsField[] = SETTINGS_GROUPS.flatMap(
+  (group) => group.fields,
+);
+
+const URL_KEYS: (keyof SiteSettings)[] = [
+  "instagram",
+  "telegram",
+  "whatsapp",
+  "bale",
+  "eitaa",
+  "pinterest",
+];
+
+export type SettingsValidation =
+  | { ok: true; value: SiteSettings }
+  | { ok: false; error: string };
+
+export function validateSettings(raw: unknown): SettingsValidation {
+  if (!raw || typeof raw !== "object") {
+    return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
+  }
+
+  const body = raw as Record<string, unknown>;
+  const value: SiteSettings = { ...DEFAULT_SETTINGS };
+
+  for (const field of SETTINGS_FIELDS) {
+    const input = body[field.key];
+    const text = typeof input === "string" ? input.trim() : "";
+    if (text.length > field.max) {
+      return { ok: false, error: `مقدار «${field.label}» بیش از حد طولانی است.` };
+    }
+    value[field.key] = text;
+  }
+
+  value.seasonalTheme = resolveSeasonalTheme(value.seasonalTheme);
+
+  const slides = normalizeHeroSlides(value.heroSlides);
+  if (!slides.ok) return { ok: false, error: slides.error };
+  value.heroSlides = serializeHeroSlides(slides.slides);
+
+  const packs = normalizePartyPacks(value.partyPacks);
+  if (!packs.ok) return { ok: false, error: packs.error };
+  value.partyPacks = serializePartyPacks(packs.packs);
+
+  if (!value.partyImage) value.partyImage = DEFAULT_SETTINGS.partyImage;
+  if (!HERO_IMAGE_URL.test(value.partyImage)) {
+    return { ok: false, error: "نشانی تصویر پک‌ها باید با https:// یا / شروع شود." };
+  }
+
+  if (!value.brandName) value.brandName = DEFAULT_SETTINGS.brandName;
+
+  if (value.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.email)) {
+    return { ok: false, error: "ایمیل وارد‌شده معتبر نیست." };
+  }
+
+  for (const key of URL_KEYS) {
+    const url = value[key];
+    if (!url) continue;
+    if (!/^https?:\/\/\S+$/i.test(url)) {
+      const label = SETTINGS_FIELDS.find((field) => field.key === key)?.label ?? key;
+      return { ok: false, error: `لینک ${label} باید با http:// یا https:// شروع شود.` };
+    }
+  }
+
+  return { ok: true, value };
+}
+
+const HERO_IMAGE_URL = /^(https?:\/\/\S+|\/\S*)$/i;
+
+function copyDefaultSlides(): HeroSlide[] {
+  return DEFAULT_HERO_SLIDES.map((slide) => ({ ...slide }));
+}
+
+export function serializeHeroSlides(slides: HeroSlide[]): string {
+  return JSON.stringify(slides);
+}
+
+/** Validates the stored hero image list, dropping blank rows and filling defaults. */
+export function normalizeHeroSlides(
+  raw: string,
+): { ok: true; slides: HeroSlide[] } | { ok: false; error: string } {
+  const text = raw.trim();
+  if (!text) return { ok: true, slides: copyDefaultSlides() };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "فهرست تصاویر بالای صفحه معتبر نیست." };
+  }
+
+  if (!Array.isArray(parsed)) {
+    return { ok: false, error: "فهرست تصاویر بالای صفحه معتبر نیست." };
+  }
+
+  const slides: HeroSlide[] = [];
+  for (const entry of parsed) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    const url = (typeof item.url === "string" ? item.url.trim() : "").slice(0, 500);
+    if (!url) continue;
+    if (!HERO_IMAGE_URL.test(url)) {
+      return { ok: false, error: "نشانی هر تصویر باید با https:// یا / شروع شود." };
+    }
+
+    const title = typeof item.title === "string" ? item.title.trim() : "";
+    const subtitle = typeof item.subtitle === "string" ? item.subtitle.trim() : "";
+    if (title.length > 80 || subtitle.length > 120) {
+      return { ok: false, error: "عنوان یا زیرنویس یکی از تصاویر بیش از حد طولانی است." };
+    }
+
+    slides.push({ url, title, subtitle });
+    if (slides.length > MAX_HERO_SLIDES) {
+      return {
+        ok: false,
+        error: `حداکثر ${MAX_HERO_SLIDES} تصویر برای قاب بالای صفحه مجاز است.`,
+      };
+    }
+  }
+
+  return { ok: true, slides: slides.length > 0 ? slides : copyDefaultSlides() };
+}
+
+/** Reads a stored value for rendering; never throws and always returns a slide. */
+export function parseHeroSlides(raw: string): HeroSlide[] {
+  const result = normalizeHeroSlides(raw);
+  return result.ok ? result.slides : copyDefaultSlides();
+}
+
+function copyDefaultPacks(): PartyPack[] {
+  return DEFAULT_PARTY_PACKS.map((pack) => ({ ...pack, photos: [...pack.photos] }));
+}
+
+export function serializePartyPacks(packs: PartyPack[]): string {
+  return JSON.stringify(packs);
+}
+
+/** Validates the stored pack list, dropping empty rows and filling defaults. */
+export function normalizePartyPacks(
+  raw: string,
+): { ok: true; packs: PartyPack[] } | { ok: false; error: string } {
+  const text = raw.trim();
+  if (!text) return { ok: true, packs: copyDefaultPacks() };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "فهرست پک‌ها معتبر نیست." };
+  }
+
+  if (!Array.isArray(parsed)) {
+    return { ok: false, error: "فهرست پک‌ها معتبر نیست." };
+  }
+
+  const packs: PartyPack[] = [];
+  for (const entry of parsed) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    const title = (typeof item.title === "string" ? item.title.trim() : "").slice(0, 80);
+    const detail = (typeof item.detail === "string" ? item.detail.trim() : "").slice(0, 300);
+    if (!title && !detail) continue;
+
+    const photos: string[] = [];
+    if (Array.isArray(item.photos)) {
+      for (const entry of item.photos) {
+        if (typeof entry !== "string") continue;
+        const url = entry.trim().slice(0, 500);
+        if (!url) continue;
+        if (!HERO_IMAGE_URL.test(url)) {
+          return { ok: false, error: "نشانی هر عکس پک باید با https:// یا / شروع شود." };
+        }
+        photos.push(url);
+      }
+    } else {
+      // Packs saved before the archive existed have no photo list at all; give
+      // them the default photos of the pack with the same name.
+      const fallback = DEFAULT_PARTY_PACKS.find((pack) => pack.title === title);
+      if (fallback) photos.push(...fallback.photos);
+    }
+
+    packs.push({ title, detail, photos: photos.slice(0, MAX_PACK_PHOTOS) });
+    if (packs.length > MAX_PARTY_PACKS) {
+      return { ok: false, error: `حداکثر ${MAX_PARTY_PACKS} پک مجاز است.` };
+    }
+  }
+
+  return { ok: true, packs: packs.length > 0 ? packs : copyDefaultPacks() };
+}
+
+/** Reads a stored pack list for rendering; never throws and always returns packs. */
+export function parsePartyPacks(raw: string): PartyPack[] {
+  const result = normalizePartyPacks(raw);
+  return result.ok ? result.packs : copyDefaultPacks();
+}

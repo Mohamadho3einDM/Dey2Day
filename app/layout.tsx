@@ -1,0 +1,80 @@
+import type { Metadata, Viewport } from "next";
+import { getLocale } from "@/lib/locale";
+import { LOCALE_META, type Locale } from "@/lib/i18n";
+import "./globals.css";
+
+/** Applies the saved (or system) theme before first paint to avoid a flash. */
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("dey-theme");var d=t?t==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches;if(d){document.documentElement.classList.add("dark");}}catch(e){}})();`;
+
+const META: Record<Locale, { title: string; description: string; keywords: string[] }> = {
+  fa: {
+    title: "Dey2day | دِی‌تودی — آرشیو قنادی دی",
+    description:
+      "Dey2day آرشیو زندهٔ قنادی دی است؛ کیک، نان و شیرینی‌های دست‌ساز با تاریخ پخت، مواد اولیه و داستان هر دستور.",
+    keywords: ["قنادی دی", "Dey2day", "کیک دست‌ساز", "نان", "شیرینی", "آرشیو قنادی"],
+  },
+  en: {
+    title: "Dey2day | Dey Bakery — an archive of taste",
+    description:
+      "Dey2day is the living archive of Dey Bakery: handmade cakes, breads and pastries with the baking date, ingredients and story of every recipe.",
+    keywords: ["Dey Bakery", "Dey2day", "handmade cake", "bread", "pastry", "bakery archive"],
+  },
+  ar: {
+    title: "Dey2day | حلويات دي — أرشيف المذاق",
+    description:
+      "Dey2day هو الأرشيف الحيّ لحلويات دي: كيكات وخبز وحلويات مصنوعة يدويًّا مع تاريخ الخبز والمكوّنات وقصة كل وصفة.",
+    keywords: ["حلويات دي", "Dey2day", "كيك مصنوع يدويًّا", "خبز", "حلويات", "أرشيف الحلويات"],
+  },
+};
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const meta = META[locale];
+
+  return {
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+    title: { default: meta.title, template: "%s | Dey2day" },
+    description: meta.description,
+    applicationName: "Dey2day",
+    keywords: meta.keywords,
+    icons: {
+      icon: "/favicon.svg",
+      apple: "/brand/dey-logo-256.webp",
+    },
+    openGraph: {
+      title: meta.title,
+      description: meta.description,
+      type: "website",
+      locale: locale === "fa" ? "fa_IR" : locale === "ar" ? "ar_EG" : "en_US",
+      images: [{ url: "/brand/dey-logo.webp", width: 1254, height: 1254, alt: "Dey2day" }],
+    },
+  };
+}
+
+export const viewport: Viewport = {
+  themeColor: "#800080",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default async function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getLocale();
+  const meta = LOCALE_META[locale];
+
+  return (
+    <html lang={meta.htmlLang} dir={meta.dir}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Vazirmatn:wght@100..900&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body>{children}</body>
+    </html>
+  );
+}

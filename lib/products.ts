@@ -1,0 +1,300 @@
+import { ensureCategory, listCategories } from "./categories";
+import { getDb } from "./db";
+import type {
+  CategoryCount,
+  MediaItem,
+  Product,
+  ProductFilters,
+  ProductInput,
+} from "./types";
+
+interface ProductRow {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+  baking_date: string | null;
+  baking_history: string;
+  ingredients: string;
+  is_archived: number;
+  is_featured: number;
+  created_at: string;
+  updated_at: string;
+}
+
+interface MediaRow {
+  id: string;
+  product_id: string;
+  type: "image" | "video";
+  url: string;
+  sort_order: number;
+}
+
+function mapMedia(row: MediaRow): MediaItem {
+  return {
+    id: row.id,
+    productId: row.product_id,
+    type: row.type,
+    url: row.url,
+    sortOrder: Number(row.sort_order),
+  };
+}
+
+function mapProduct(row: ProductRow, media: MediaItem[]): Product {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    description: row.description,
+    category: row.category,
+    bakingDate: row.baking_date,
+    bakingHistory: row.baking_history,
+    ingredients: row.ingredients,
+    isArchived: Boolean(row.is_archived),
+    isFeatured: Boolean(row.is_featured),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    media,
+  };
+}
+
+async function mediaForProducts(ids: string[]): Promise<Map<string, MediaItem[]>> {
+  const grouped = new Map<string, MediaItem[]>();
+  if (ids.length === 0) return grouped;
+
+  const db = await getDb();
+  const placeholders = ids.map(() => "?").join(", ");
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM media WHERE product_id IN (${placeholders}) ORDER BY sort_order ASC, created_at ASC`,
+    )
+    .bind(...ids)
+    .all<MediaRow>();
+
+  for (const row of results) {
+    const list = grouped.get(row.product_id) ?? [];
+    list.push(mapMedia(row));
+    grouped.set(row.product_id, list);
+  }
+  return grouped;
+}
+
+export async function listProducts(filters: ProductFilters = {}): Promise<Product[]> {
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+
+  const q = filters.q?.trim();
+  if (q) {
+    const like = `%${q}%`;
+    where.push("(title LIKE ? OR description LIKE ? OR ingredients LIKE ? OR baking_history LIKE ?)");
+    params.push(like, like, like, like);
+  }
+
+  if (filters.category && filters.category !== "all") {
+    where.push("category = ?");
+    params.push(filters.category);
+  }
+
+  if (!filters.includeInactiveCategories) {
+    where.push("category IN (SELECT name FROM categories WHERE is_active = 1)");
+  }
+
+  if (filters.status === "active") where.push("is_archived = 0");
+  if (filters.status === "archived") where.push("is_archived = 1");
+  if (filters.featured) where.push("is_featured = 1");
+
+  let sql = "SELECT * FROM products";
+  if (where.length > 0) sql += ` WHERE ${where.join(" AND ")}`;
+  sql += " ORDER BY is_featured DESC, baking_date DESC, created_at DESC";
+
+  if (filters.limit && filters.limit > 0) {
+    sql += " LIMIT ?";
+    params.push(filters.limit);
+  }
+
+  const db = await getDb();
+  const { results } = await db
+    .prepare(sql)
+    .bind(...params)
+    .all<ProductRow>();
+  if (results.length === 0) return [];
+
+  const media = await mediaForProducts(results.map((row) => row.id));
+  return results.map((row) => mapProduct(row, media.get(row.id) ?? []));
+}
+
+export async function getProductBySlug(slug: string): Promise<Product | null> {
+  return getProductBy("slug", slug);
+}
+
+export async function getProductById(id: string): Promise<Product | null> {
+  return getProductBy("id", id);
+}
+
+async function getProductBy(column: "id" | "slug", value: string): Promise<Product | null> {
+  const db = await getDb();
+  const row = await db
+    .prepare(`SELECT * FROM products WHERE ${column} = ?`)
+    .bind(value)
+    .first<ProductRow>();
+  if (!row) return null;
+
+  const media = await mediaForProducts([row.id]);
+  return mapProduct(row, media.get(row.id) ?? []);
+}
+
+/** Public categories: only the ones the owner has left active. */
+export async function getCategories(): Promise<CategoryCount[]> {
+  const categories = await listCategories();
+  return categories
+    .filter((category) => category.isActive)
+    .map((category) => ({ category: category.name, count: category.productCount }));
+}
+
+export async function getArchiveStats() {
+  const db = await getDb();
+  const row = await db
+    .prepare(
+      `SELECT
+         COUNT(*) AS total,
+         COALESCE(SUM(CASE WHEN is_archived = 1 THEN 1 ELSE 0 END), 0) AS archived,
+         COALESCE(SUM(CASE WHEN is_archived = 0 THEN 1 ELSE 0 END), 0) AS active,
+         COALESCE(SUM(CASE WHEN is_featured = 1 THEN 1 ELSE 0 END), 0) AS featured
+       FROM products`,
+    )
+    .first<{ total: number; archived: number; active: number; featured: number }>();
+
+  const mediaRow = await db
+    .prepare("SELECT COUNT(*) AS media FROM media")
+    .first<{ media: number }>();
+
+  return {
+    total: Number(row?.total ?? 0),
+    archived: Number(row?.archived ?? 0),
+    active: Number(row?.active ?? 0),
+    featured: Number(row?.featured ?? 0),
+    media: Number(mediaRow?.media ?? 0),
+  };
+}
+
+async function uniqueSlug(base: string, exceptId?: string): Promise<string> {
+  const db = await getDb();
+  let candidate = base;
+  let attempt = 2;
+
+  for (;;) {
+    const existing = await db
+      .prepare("SELECT id FROM products WHERE slug = ? AND id <> ?")
+      .bind(candidate, exceptId ?? "")
+      .first<{ id: string }>();
+    if (!existing) return candidate;
+    candidate = `${base}-${attempt}`;
+    attempt += 1;
+  }
+}
+
+function mediaStatements(db: Awaited<ReturnType<typeof getDb>>, productId: string, media: ProductInput["media"]) {
+  return media.map((item, index) =>
+    db
+      .prepare(
+        "INSERT INTO media (id, product_id, type, url, sort_order) VALUES (?, ?, ?, ?, ?)",
+      )
+      .bind(crypto.randomUUID(), productId, item.type, item.url, index),
+  );
+}
+
+export async function createProduct(input: ProductInput): Promise<Product> {
+  const db = await getDb();
+  const id = crypto.randomUUID();
+  const slug = await uniqueSlug(input.slug);
+  const now = new Date().toISOString();
+
+  await ensureCategory(input.category);
+
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO products
+           (id, slug, title, description, category, baking_date, baking_history,
+            ingredients, is_archived, is_featured, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        slug,
+        input.title,
+        input.description,
+        input.category,
+        input.bakingDate,
+        input.bakingHistory,
+        input.ingredients,
+        input.isArchived ? 1 : 0,
+        input.isFeatured ? 1 : 0,
+        now,
+        now,
+      ),
+    ...mediaStatements(db, id, input.media),
+  ]);
+
+  const created = await getProductById(id);
+  if (!created) throw new Error("محصول ساخته شد اما بازیابی نشد.");
+  return created;
+}
+
+export async function updateProduct(id: string, input: ProductInput): Promise<Product | null> {
+  const db = await getDb();
+  const existing = await db
+    .prepare("SELECT id FROM products WHERE id = ?")
+    .bind(id)
+    .first<{ id: string }>();
+  if (!existing) return null;
+
+  const slug = await uniqueSlug(input.slug, id);
+  const now = new Date().toISOString();
+
+  await ensureCategory(input.category);
+
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE products SET
+           slug = ?, title = ?, description = ?, category = ?, baking_date = ?,
+           baking_history = ?, ingredients = ?, is_archived = ?, is_featured = ?,
+           updated_at = ?
+         WHERE id = ?`,
+      )
+      .bind(
+        slug,
+        input.title,
+        input.description,
+        input.category,
+        input.bakingDate,
+        input.bakingHistory,
+        input.ingredients,
+        input.isArchived ? 1 : 0,
+        input.isFeatured ? 1 : 0,
+        now,
+        id,
+      ),
+    db.prepare("DELETE FROM media WHERE product_id = ?").bind(id),
+    ...mediaStatements(db, id, input.media),
+  ]);
+
+  return getProductById(id);
+}
+
+export async function setArchived(id: string, isArchived: boolean): Promise<Product | null> {
+  const db = await getDb();
+  await db
+    .prepare("UPDATE products SET is_archived = ?, updated_at = ? WHERE id = ?")
+    .bind(isArchived ? 1 : 0, new Date().toISOString(), id)
+    .run();
+  return getProductById(id);
+}
+
+export async function deleteProduct(id: string): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.prepare("DELETE FROM products WHERE id = ?").bind(id).run();
+  return Number(result.meta.changes ?? 0) > 0;
+}
