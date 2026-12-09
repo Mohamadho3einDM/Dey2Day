@@ -19,6 +19,9 @@ interface ProductRow {
   ingredients: string;
   is_archived: number;
   is_featured: number;
+  sale_price: number;
+  unit: string;
+  sku: string;
   created_at: string;
   updated_at: string;
 }
@@ -53,6 +56,9 @@ function mapProduct(row: ProductRow, media: MediaItem[]): Product {
     ingredients: row.ingredients,
     isArchived: Boolean(row.is_archived),
     isFeatured: Boolean(row.is_featured),
+    salePrice: Number(row.sale_price ?? 0),
+    unit: row.unit || "عدد",
+    sku: row.sku || "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     media,
@@ -217,8 +223,9 @@ export async function createProduct(input: ProductInput): Promise<Product> {
       .prepare(
         `INSERT INTO products
            (id, slug, title, description, category, baking_date, baking_history,
-            ingredients, is_archived, is_featured, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ingredients, is_archived, is_featured, sale_price, unit, sku,
+            created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -231,6 +238,9 @@ export async function createProduct(input: ProductInput): Promise<Product> {
         input.ingredients,
         input.isArchived ? 1 : 0,
         input.isFeatured ? 1 : 0,
+        input.salePrice,
+        input.unit,
+        input.sku,
         now,
         now,
       ),
@@ -261,7 +271,7 @@ export async function updateProduct(id: string, input: ProductInput): Promise<Pr
         `UPDATE products SET
            slug = ?, title = ?, description = ?, category = ?, baking_date = ?,
            baking_history = ?, ingredients = ?, is_archived = ?, is_featured = ?,
-           updated_at = ?
+           sale_price = ?, unit = ?, sku = ?, updated_at = ?
          WHERE id = ?`,
       )
       .bind(
@@ -274,6 +284,9 @@ export async function updateProduct(id: string, input: ProductInput): Promise<Pr
         input.ingredients,
         input.isArchived ? 1 : 0,
         input.isFeatured ? 1 : 0,
+        input.salePrice,
+        input.unit,
+        input.sku,
         now,
         id,
       ),

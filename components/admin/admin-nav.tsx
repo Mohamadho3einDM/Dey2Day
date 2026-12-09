@@ -3,112 +3,262 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const LINKS = [
+interface NavLink {
+  href: string;
+  label: string;
+  exact: boolean;
+  /** Shown in the narrow mobile header as well. */
+  primary?: boolean;
+  icon: React.ReactNode;
+}
+
+interface NavGroup {
+  title: string;
+  links: NavLink[];
+}
+
+const GROUPS: NavGroup[] = [
   {
-    href: "/admin",
-    label: "داشبورد",
-    exact: true,
-    icon: (
-      <>
-        <rect x="3" y="3" width="7" height="7" rx="1.6" />
-        <rect x="14" y="3" width="7" height="7" rx="1.6" />
-        <rect x="3" y="14" width="7" height="7" rx="1.6" />
-        <rect x="14" y="14" width="7" height="7" rx="1.6" />
-      </>
-    ),
+    title: "MANAGE",
+    links: [
+      {
+        href: "/admin",
+        label: "داشبورد",
+        exact: true,
+        primary: true,
+        icon: (
+          <>
+            <rect x="3" y="3" width="7" height="7" rx="1.6" />
+            <rect x="14" y="3" width="7" height="7" rx="1.6" />
+            <rect x="3" y="14" width="7" height="7" rx="1.6" />
+            <rect x="14" y="14" width="7" height="7" rx="1.6" />
+          </>
+        ),
+      },
+      {
+        href: "/admin/products/new",
+        label: "محصول جدید",
+        exact: false,
+        icon: (
+          <>
+            <path d="M12 5v14" />
+            <path d="M5 12h14" />
+          </>
+        ),
+      },
+      {
+        href: "/admin/categories",
+        label: "دسته‌بندی‌ها",
+        exact: false,
+        icon: (
+          <>
+            <path d="M4 7h16" />
+            <path d="M4 12h10" />
+            <path d="M4 17h7" />
+            <circle cx="18" cy="12" r="1.4" />
+            <circle cx="15" cy="17" r="1.4" />
+          </>
+        ),
+      },
+    ],
   },
   {
-    href: "/admin/products/new",
-    label: "محصول جدید",
-    exact: false,
-    icon: (
-      <>
-        <path d="M12 5v14" />
-        <path d="M5 12h14" />
-      </>
-    ),
+    title: "ACCOUNTING",
+    links: [
+      {
+        href: "/admin/accounting",
+        label: "حسابداری",
+        exact: true,
+        primary: true,
+        icon: (
+          <>
+            <rect x="4" y="3" width="16" height="18" rx="2.4" />
+            <path d="M8 8h8M8 12h8M8 16h5" />
+          </>
+        ),
+      },
+      {
+        href: "/admin/accounting/invoices",
+        label: "فاکتورها",
+        exact: false,
+        primary: true,
+        icon: (
+          <>
+            <path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z" />
+            <path d="M9 8h6M9 12h6" />
+          </>
+        ),
+      },
+      {
+        href: "/admin/accounting/customers",
+        label: "مشتریان",
+        exact: false,
+        icon: (
+          <>
+            <circle cx="12" cy="8" r="3.2" />
+            <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
+          </>
+        ),
+      },
+      {
+        href: "/admin/accounting/orders",
+        label: "سفارش‌ها",
+        exact: false,
+        icon: (
+          <>
+            <path d="M4 20V9l8-5 8 5v11" />
+            <path d="M9 20v-6h6v6" />
+          </>
+        ),
+      },
+      {
+        href: "/admin/accounting/payments",
+        label: "دریافت و پرداخت",
+        exact: false,
+        icon: (
+          <>
+            <rect x="3" y="6" width="18" height="12" rx="2" />
+            <path d="M3 10h18" />
+          </>
+        ),
+      },
+      {
+        href: "/admin/accounting/expenses",
+        label: "هزینه‌ها",
+        exact: false,
+        icon: (
+          <>
+            <path d="M4 18 20 6" />
+            <path d="M14 6h6v6" />
+          </>
+        ),
+      },
+      {
+        href: "/admin/accounting/reports",
+        label: "گزارش‌ها",
+        exact: false,
+        icon: (
+          <>
+            <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+          </>
+        ),
+      },
+    ],
   },
   {
-    href: "/admin/categories",
-    label: "دسته‌بندی‌ها",
-    exact: false,
-    icon: (
-      <>
-        <path d="M4 7h16" />
-        <path d="M4 12h10" />
-        <path d="M4 17h7" />
-        <circle cx="18" cy="12" r="1.4" />
-        <circle cx="15" cy="17" r="1.4" />
-      </>
-    ),
-  },
-  {
-    href: "/admin/settings",
-    label: "تنظیمات سایت",
-    exact: false,
-    icon: (
-      <>
-        <circle cx="12" cy="12" r="3.2" />
-        <path d="M12 2.6v3M12 18.4v3M21.4 12h-3M5.6 12h-3M18.6 5.4l-2.1 2.1M7.5 16.5l-2.1 2.1M18.6 18.6l-2.1-2.1M7.5 7.5 5.4 5.4" />
-      </>
-    ),
-  },
-  {
-    href: "/",
-    label: "مشاهدهٔ آرشیو",
-    exact: false,
-    external: true,
-    icon: (
-      <>
-        <path d="M14 3h7v7" />
-        <path d="M21 3 10 14" />
-        <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
-      </>
-    ),
+    title: "SITE",
+    links: [
+      {
+        href: "/admin/settings",
+        label: "تنظیمات سایت",
+        exact: false,
+        icon: (
+          <>
+            <circle cx="12" cy="12" r="3.2" />
+            <path d="M12 2.6v3M12 18.4v3M21.4 12h-3M5.6 12h-3M18.6 5.4l-2.1 2.1M7.5 16.5l-2.1 2.1M18.6 18.6l-2.1-2.1M7.5 7.5 5.4 5.4" />
+          </>
+        ),
+      },
+      {
+        href: "/",
+        label: "مشاهدهٔ آرشیو",
+        exact: false,
+        icon: (
+          <>
+            <path d="M14 3h7v7" />
+            <path d="M21 3 10 14" />
+            <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
+          </>
+        ),
+      },
+    ],
   },
 ];
+
+function isActive(pathname: string, link: NavLink): boolean {
+  if (link.href === "/") return false;
+  if (link.exact) return pathname === link.href;
+  return pathname === link.href || pathname.startsWith(`${link.href}/`);
+}
 
 export function AdminNav({ compact = false }: { compact?: boolean }) {
   const pathname = usePathname();
 
-  return (
-    <nav
-      className={compact ? "flex items-center gap-1.5" : "flex flex-col gap-1.5"}
-      aria-label="ناوبری پنل مدیریت"
-    >
-      {LINKS.map((link) => {
-        const active = link.exact
-          ? pathname === link.href
-          : pathname.startsWith(link.href) && link.href !== "/";
-
-        return (
-          <Link
-            key={link.href}
-            href={link.href}
-            className={`group flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-[0.86rem] font-medium transition ${
-              active
-                ? "bg-plum text-white shadow-[0_12px_24px_-18px_rgba(128,0,128,0.9)]"
-                : "text-ink-soft hover:bg-white hover:text-plum"
-            }`}
-          >
-            <svg
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              className={active ? "text-white" : "text-plum/60"}
+  if (compact) {
+    const primary = GROUPS.flatMap((group) => group.links).filter((link) => link.primary);
+    return (
+      <nav className="flex items-center gap-1" aria-label="ناوبری پنل مدیریت">
+        {primary.map((link) => {
+          const active = isActive(pathname, link);
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-label={link.label}
+              title={link.label}
+              className={`grid h-9 w-9 place-items-center rounded-xl transition ${
+                active ? "bg-plum text-white" : "text-ink-soft hover:bg-white hover:text-plum"
+              }`}
             >
-              {link.icon}
-            </svg>
-            <span className={compact ? "hidden sm:inline" : ""}>{link.label}</span>
-          </Link>
-        );
-      })}
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                {link.icon}
+              </svg>
+            </Link>
+          );
+        })}
+      </nav>
+    );
+  }
+
+  return (
+    <nav className="flex flex-col gap-5" aria-label="ناوبری پنل مدیریت">
+      {GROUPS.map((group) => (
+        <div key={group.title}>
+          <p className="px-3.5 text-[0.6rem] tracking-[0.22em] text-ink-soft/50">{group.title}</p>
+          <div className="mt-2 flex flex-col gap-1">
+            {group.links.map((link) => {
+              const active = isActive(pathname, link);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`group flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-[0.84rem] font-medium transition ${
+                    active
+                      ? "bg-plum text-white shadow-[0_12px_24px_-18px_rgba(128,0,128,0.9)]"
+                      : "text-ink-soft hover:bg-white hover:text-plum"
+                  }`}
+                >
+                  <svg
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className={active ? "text-white" : "text-plum/60"}
+                  >
+                    {link.icon}
+                  </svg>
+                  <span>{link.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </nav>
   );
 }

@@ -1,9 +1,42 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
+import {
+  ACCOUNTING_STATEMENTS,
+  DEFAULT_EXPENSE_CATEGORIES,
+  PRODUCT_COLUMN_UPGRADES,
+} from "./accounting/schema";
 import { getEnv } from "./cloudflare";
 import { SCHEMA_STATEMENTS } from "./schema";
 import { SEED_PRODUCTS } from "./seed-data";
 
 let ready: Promise<D1Database> | null = null;
+
+/** Adds the selling columns to an archive table that predates them. */
+async function upgradeProductColumns(DB: D1Database): Promise<void> {
+  for (const sql of PRODUCT_COLUMN_UPGRADES) {
+    try {
+      await DB.prepare(sql).run();
+    } catch {
+      // The column already exists on this database.
+    }
+  }
+}
+
+async function seedExpenseCategories(DB: D1Database): Promise<void> {
+  const row = await DB.prepare("SELECT COUNT(*) AS count FROM expense_categories").first<{
+    count: number;
+  }>();
+  if (row && Number(row.count) > 0) return;
+
+  await DB.batch(
+    DEFAULT_EXPENSE_CATEGORIES.map((name, index) =>
+      DB.prepare("INSERT OR IGNORE INTO expense_categories (id, name, sort_order) VALUES (?, ?, ?)").bind(
+        crypto.randomUUID(),
+        name,
+        index + 1,
+      ),
+    ),
+  );
+}
 
 /** Adds a category row for any product category that is not listed yet. */
 async function syncCategories(DB: D1Database): Promise<void> {
@@ -38,6 +71,9 @@ async function bootstrap(): Promise<D1Database> {
   const { DB } = await getEnv();
 
   await DB.batch(SCHEMA_STATEMENTS.map((sql) => DB.prepare(sql)));
+  await upgradeProductColumns(DB);
+  await DB.batch(ACCOUNTING_STATEMENTS.map((sql) => DB.prepare(sql)));
+  await seedExpenseCategories(DB);
 
   const row = await DB.prepare("SELECT COUNT(*) AS count FROM products").first<{
     count: number;
@@ -53,8 +89,9 @@ async function bootstrap(): Promise<D1Database> {
       DB.prepare(
         `INSERT OR IGNORE INTO products
            (id, slug, title, description, category, baking_date, baking_history,
-            ingredients, is_archived, is_featured, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ingredients, is_archived, is_featured, sale_price, unit, sku,
+            created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         product.id,
         product.slug,
@@ -66,6 +103,9 @@ async function bootstrap(): Promise<D1Database> {
         product.ingredients,
         product.isArchived ? 1 : 0,
         product.isFeatured ? 1 : 0,
+        product.salePrice ?? 0,
+        product.unit ?? "عدد",
+        product.sku ?? "",
         product.createdAt,
         product.createdAt,
       ),

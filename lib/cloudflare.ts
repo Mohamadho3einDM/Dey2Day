@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import type { D1Database } from "@cloudflare/workers-types";
+import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 
 /**
  * Runtime bindings available to the app on Cloudflare.
@@ -7,6 +7,8 @@ import type { D1Database } from "@cloudflare/workers-types";
  */
 export interface AppEnv {
   DB: D1Database;
+  /** Bucket that serves old /media uploads on this host; new files use ImageKit. */
+  FILES?: R2Bucket;
   ADMIN_PASSWORD?: string;
   AUTH_SECRET?: string;
   IMAGEKIT_PRIVATE_KEY?: string;
@@ -24,6 +26,7 @@ export async function getEnv(): Promise<AppEnv> {
 
   return {
     DB: bindings.DB,
+    FILES: bindings.FILES,
     ADMIN_PASSWORD: bindings.ADMIN_PASSWORD ?? process.env.ADMIN_PASSWORD,
     AUTH_SECRET: bindings.AUTH_SECRET ?? process.env.AUTH_SECRET,
     IMAGEKIT_PRIVATE_KEY:

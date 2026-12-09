@@ -1,0 +1,243 @@
+import type {
+  CakeOrderInput,
+  CustomerInput,
+  ExpenseInput,
+  InvoiceInput,
+  InvoiceItemInput,
+  PaymentInput,
+} from "./types";
+import {
+  clampText,
+  isValidIsoDate,
+  normalizeIsoDate,
+  parseMoney,
+  parseQuantity,
+} from "./utils";
+
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+
+const METHODS = new Set(["cash", "card", "transfer", "other"]);
+const INVOICE_STATUSES = new Set(["draft", "issued"]);
+const ORDER_STATUSES = new Set([
+  "registered",
+  "confirmed",
+  "preparing",
+  "ready",
+  "delivered",
+  "settled",
+  "canceled",
+]);
+
+function body(raw: unknown): Record<string, unknown> | null {
+  return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+}
+
+function method(value: unknown): "cash" | "card" | "transfer" | "other" {
+  return typeof value === "string" && METHODS.has(value) ? (value as never) : "cash";
+}
+
+function isoDate(value: unknown, field: string): Parsed<string> {
+  const parsed = normalizeIsoDate(value);
+  if (!parsed || !isValidIsoDate(parsed)) {
+    return { ok: false, error: `${field} را کامل وارد کنید.` };
+  }
+  return { ok: true, value: parsed };
+}
+
+export function validateCustomerInput(raw: unknown): Parsed<CustomerInput> {
+  const data = body(raw);
+  if (!data) return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
+
+  const name = clampText(data.name, 120);
+  if (name.length < 2) return { ok: false, error: "نام مشتری را وارد کنید." };
+
+  return {
+    ok: true,
+    value: {
+      name,
+      phone: clampText(data.phone, 32),
+      address: clampText(data.address, 400),
+      note: clampText(data.note, 1000),
+    },
+  };
+}
+
+function parseItems(raw: unknown): Parsed<InvoiceItemInput[]> {
+  const rows = Array.isArray(raw) ? raw : [];
+  if (rows.length === 0) {
+    return { ok: false, error: "حداقل یک قلم به فاکتور اضافه کنید." };
+  }
+  if (rows.length > 60) {
+    return { ok: false, error: "حداکثر ۶۰ قلم در هر فاکتور مجاز است." };
+  }
+
+  const items: InvoiceItemInput[] = [];
+  for (const row of rows) {
+    const entry = body(row);
+    if (!entry) continue;
+
+    const title = clampText(entry.title, 160);
+    const quantity = parseQuantity(entry.quantity);
+    const unitPrice = parseMoney(entry.unitPrice);
+    const discount = parseMoney(entry.discount);
+
+    if (!title) return { ok: false, error: "نام قلم فاکتور را وارد کنید." };
+    if (quantity <= 0) return { ok: false, error: `تعداد «${title}» باید بزرگ‌تر از صفر باشد.` };
+    if (unitPrice <= 0) return { ok: false, error: `قیمت «${title}» را وارد کنید.` };
+
+    items.push({
+      productId: typeof entry.productId === "string" && entry.productId ? entry.productId : null,
+      title,
+      unit: clampText(entry.unit, 24) || "عدد",
+      quantity,
+      unitPrice,
+      discount,
+    });
+  }
+
+  if (items.length === 0) return { ok: false, error: "حداقل یک قلم معتبر لازم است." };
+  return { ok: true, value: items };
+}
+
+export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
+  const data = body(raw);
+  if (!data) return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
+
+  const items = parseItems(data.items);
+  if (!items.ok) return items;
+
+  const date = isoDate(data.issueDate, "تاریخ فاکتور");
+  if (!date.ok) return date;
+
+  const customerId =
+    typeof data.customerId === "string" && data.customerId ? data.customerId : null;
+  const customerName = clampText(data.customerName, 120);
+  if (!customerId && customerName.length < 2) {
+    return { ok: false, error: "مشتری را انتخاب کنید یا نام مشتری را بنویسید." };
+  }
+
+  const status =
+    typeof data.status === "string" && INVOICE_STATUSES.has(data.status)
+      ? (data.status as "draft" | "issued")
+      : "issued";
+
+  const paid = status === "draft" ? 0 : parseMoney(data.paid);
+
+  return {
+    ok: true,
+    value: {
+      customerId,
+      customerName: customerName || "مشتری متفرقه",
+      customerPhone: clampText(data.customerPhone, 32),
+      issueDate: date.value,
+      note: clampText(data.note, 1000),
+      discount: parseMoney(data.discount),
+      paid,
+      method: method(data.method),
+      status,
+      items: items.value,
+    },
+  };
+}
+
+export function validatePaymentInput(raw: unknown): Parsed<PaymentInput> {
+  const data = body(raw);
+  if (!data) return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
+
+  const amount = parseMoney(data.amount);
+  if (amount <= 0) return { ok: false, error: "مبلغ را وارد کنید." };
+
+  const date = isoDate(data.paidAt, "تاریخ پرداخت");
+  if (!date.ok) return date;
+
+  const direction = data.direction === "out" ? "out" : "in";
+  const invoiceId =
+    typeof data.invoiceId === "string" && data.invoiceId ? data.invoiceId : null;
+
+  if (direction === "in" && !invoiceId) {
+    return { ok: false, error: "برای ثبت دریافت، فاکتور یا مشتری را مشخص کنید." };
+  }
+
+  return {
+    ok: true,
+    value: {
+      direction,
+      amount,
+      method: method(data.method),
+      paidAt: date.value,
+      invoiceId,
+      customerId: typeof data.customerId === "string" && data.customerId ? data.customerId : null,
+      title: clampText(data.title, 160),
+      note: clampText(data.note, 500),
+    },
+  };
+}
+
+export function validateExpenseInput(raw: unknown): Parsed<ExpenseInput> {
+  const data = body(raw);
+  if (!data) return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
+
+  const title = clampText(data.title, 160);
+  if (title.length < 2) return { ok: false, error: "عنوان هزینه را وارد کنید." };
+
+  const amount = parseMoney(data.amount);
+  if (amount <= 0) return { ok: false, error: "مبلغ هزینه را وارد کنید." };
+
+  const date = isoDate(data.spentAt, "تاریخ هزینه");
+  if (!date.ok) return date;
+
+  return {
+    ok: true,
+    value: {
+      title,
+      category: clampText(data.category, 60) || "سایر",
+      amount,
+      spentAt: date.value,
+      method: method(data.method),
+      note: clampText(data.note, 500),
+    },
+  };
+}
+
+export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
+  const data = body(raw);
+  if (!data) return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
+
+  const customerName = clampText(data.customerName, 120);
+  if (customerName.length < 2) return { ok: false, error: "نام مشتری را وارد کنید." };
+
+  const title = clampText(data.title, 160);
+  if (title.length < 2) return { ok: false, error: "نوع کیک یا سفارش را بنویسید." };
+
+  const date = isoDate(data.deliveryDate, "تاریخ تحویل");
+  if (!date.ok) return date;
+
+  const agreedPrice = parseMoney(data.agreedPrice);
+  const deposit = parseMoney(data.deposit);
+  if (deposit > agreedPrice) {
+    return { ok: false, error: "بیعانه نمی‌تواند از مبلغ توافق‌شده بیشتر باشد." };
+  }
+
+  return {
+    ok: true,
+    value: {
+      customerId: typeof data.customerId === "string" && data.customerId ? data.customerId : null,
+      customerName,
+      customerPhone: clampText(data.customerPhone, 32),
+      title,
+      flavor: clampText(data.flavor, 120),
+      weightGrams: Math.round(parseQuantity(data.weightGrams)),
+      layers: Math.max(1, Math.round(parseQuantity(data.layers) || 1)),
+      cakeText: clampText(data.cakeText, 160),
+      deliveryDate: date.value,
+      deliveryTime: clampText(data.deliveryTime, 16),
+      agreedPrice,
+      deposit,
+      note: clampText(data.note, 1000),
+    },
+  };
+}
+
+export function isOrderStatus(value: unknown): boolean {
+  return typeof value === "string" && ORDER_STATUSES.has(value);
+}

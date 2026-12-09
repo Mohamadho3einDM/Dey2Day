@@ -1,0 +1,132 @@
+import { getDb } from "@/lib/db";
+import type { Expense, ExpenseInput } from "./types";
+
+interface ExpenseRow {
+  id: string;
+  title: string;
+  category: string;
+  amount: number;
+  spent_at: string;
+  method: "cash" | "card" | "transfer" | "other";
+  note: string;
+  created_at: string;
+}
+
+function mapExpense(row: ExpenseRow): Expense {
+  return {
+    id: row.id,
+    title: row.title,
+    category: row.category,
+    amount: Number(row.amount),
+    spentAt: row.spent_at,
+    method: row.method,
+    note: row.note,
+    createdAt: row.created_at,
+  };
+}
+
+export interface ExpenseFilters {
+  category?: string;
+  from?: string;
+  to?: string;
+  q?: string;
+  limit?: number;
+}
+
+export async function listExpenses(filters: ExpenseFilters = {}): Promise<Expense[]> {
+  const db = await getDb();
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+
+  if (filters.category && filters.category !== "all") {
+    where.push("category = ?");
+    params.push(filters.category);
+  }
+  if (filters.from) {
+    where.push("spent_at >= ?");
+    params.push(filters.from);
+  }
+  if (filters.to) {
+    where.push("spent_at <= ?");
+    params.push(filters.to);
+  }
+  if (filters.q) {
+    where.push("(title LIKE ? OR note LIKE ?)");
+    const like = `%${filters.q.trim()}%`;
+    params.push(like, like);
+  }
+
+  let sql = "SELECT * FROM expenses";
+  if (where.length > 0) sql += ` WHERE ${where.join(" AND ")}`;
+  sql += " ORDER BY spent_at DESC, created_at DESC";
+
+  if (filters.limit && filters.limit > 0) {
+    sql += " LIMIT ?";
+    params.push(filters.limit);
+  }
+
+  const { results } = await db
+    .prepare(sql)
+    .bind(...params)
+    .all<ExpenseRow>();
+  return results.map(mapExpense);
+}
+
+export async function createExpense(input: ExpenseInput): Promise<Expense> {
+  const db = await getDb();
+  const id = crypto.randomUUID();
+
+  await db
+    .prepare(
+      `INSERT INTO expenses (id, title, category, amount, spent_at, method, note, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      id,
+      input.title,
+      input.category,
+      input.amount,
+      input.spentAt,
+      input.method,
+      input.note,
+      new Date().toISOString(),
+    )
+    .run();
+
+  const row = await db
+    .prepare("SELECT * FROM expenses WHERE id = ?")
+    .bind(id)
+    .first<ExpenseRow>();
+  if (!row) throw new Error("هزینه ثبت شد اما بازیابی نشد.");
+  return mapExpense(row);
+}
+
+export async function deleteExpense(id: string): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.prepare("DELETE FROM expenses WHERE id = ?").bind(id).run();
+  return Number(result.meta.changes ?? 0) > 0;
+}
+
+export async function listExpenseCategories(): Promise<string[]> {
+  const db = await getDb();
+  const { results } = await db
+    .prepare("SELECT name FROM expense_categories ORDER BY sort_order ASC, name ASC")
+    .all<{ name: string }>();
+  return results.map((row) => row.name);
+}
+
+export async function createExpenseCategory(name: string): Promise<boolean> {
+  const db = await getDb();
+  const clean = name.trim().slice(0, 60);
+  if (!clean) return false;
+
+  await db
+    .prepare(
+      `INSERT INTO expense_categories (id, name, sort_order)
+       VALUES (?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM expense_categories))
+       ON CONFLICT(name) DO NOTHING`,
+    )
+    .bind(crypto.randomUUID(), clean)
+    .run();
+  return true;
+}

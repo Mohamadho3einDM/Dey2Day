@@ -1,5 +1,6 @@
 import type { MediaInput, MediaType, ProductInput } from "./types";
 import { sanitizeRichText } from "./sanitize";
+import { parseMoney } from "./accounting/utils";
 
 export function slugify(input: string): string {
   return input
@@ -81,6 +82,9 @@ export function validateProductInput(raw: unknown): ValidationResult {
       ingredients: asString(body.ingredients, 5000),
       isArchived: asBoolean(body.isArchived),
       isFeatured: asBoolean(body.isFeatured),
+      salePrice: parseMoney(body.salePrice),
+      unit: asString(body.unit, 24).trim() || "عدد",
+      sku: asString(body.sku, 40).trim(),
       media,
     },
   };

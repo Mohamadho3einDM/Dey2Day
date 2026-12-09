@@ -1,0 +1,322 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { faNumber, formatFaDate } from "@/lib/format";
+import type { Payment } from "@/lib/accounting/types";
+import { PAYMENT_METHOD_LABELS, formatMoney } from "@/lib/accounting/utils";
+
+interface InvoiceOption {
+  id: string;
+  number: number;
+  customerName: string;
+  balance: number;
+}
+
+interface PaymentsPanelProps {
+  payments: Payment[];
+  invoices: InvoiceOption[];
+  today: string;
+}
+
+export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps) {
+  const router = useRouter();
+  const [direction, setDirection] = useState<"in" | "out">("in");
+  const [invoiceId, setInvoiceId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState("cash");
+  const [paidAt, setPaidAt] = useState(today);
+  const [title, setTitle] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const selected = invoices.find((invoice) => invoice.id === invoiceId);
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+
+    if (direction === "in" && !invoiceId) {
+      setError("برای ثبت دریافت، فاکتور را انتخاب کنید.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const response = await fetch("/api/admin/accounting/payments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          direction,
+          invoiceId: direction === "in" ? invoiceId : null,
+          amount,
+          method,
+          paidAt,
+          title,
+          note,
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+
+      if (!response.ok) {
+        setError(data?.error ?? "ثبت پرداخت ناموفق بود.");
+        return;
+      }
+
+      setNotice("پرداخت ثبت شد.");
+      setAmount("");
+      setTitle("");
+      setNote("");
+      router.refresh();
+    } catch {
+      setError("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (payment: Payment) => {
+    if (!window.confirm("این پرداخت حذف شود؟ وضعیت فاکتور هم بازمحاسبه می‌شود.")) return;
+
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/admin/accounting/payments?id=${payment.id}`, {
+        method: "DELETE",
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setError(data?.error ?? "حذف پرداخت ناموفق بود.");
+        return;
+      }
+      setNotice("پرداخت حذف شد.");
+      router.refresh();
+    } catch {
+      setError("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
+        <h2 className="text-sm font-semibold text-plum-deep">ثبت دریافت / پرداخت</h2>
+
+        <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="field">
+            <span className="label">نوع</span>
+            <div className="flex gap-2">
+              {(["in", "out"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setDirection(value)}
+                  className={`flex-1 rounded-xl border px-3 py-2 text-[0.8rem] transition ${
+                    direction === value
+                      ? "border-plum bg-plum text-white"
+                      : "border-plum/15 bg-white text-ink-soft hover:border-plum/40"
+                  }`}
+                >
+                  {value === "in" ? "دریافت از مشتری" : "پرداخت"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {direction === "in" ? (
+            <div className="field">
+              <label htmlFor="p-invoice" className="label">
+                فاکتور
+              </label>
+              <select
+                id="p-invoice"
+                value={invoiceId}
+                onChange={(event) => setInvoiceId(event.target.value)}
+                className="select"
+              >
+                <option value="">— انتخاب فاکتور —</option>
+                {invoices.map((invoice) => (
+                  <option key={invoice.id} value={invoice.id}>
+                    {`#${invoice.number} — ${invoice.customerName} — مانده ${invoice.balance}`}
+                  </option>
+                ))}
+              </select>
+              {selected && (
+                <p className="text-[0.68rem] text-ink-soft/80">
+                  ماندهٔ این فاکتور: {formatMoney(selected.balance)}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="field">
+              <label htmlFor="p-title" className="label">
+                بابت
+              </label>
+              <input
+                id="p-title"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                className="input"
+                placeholder="مثلاً خرید جعبه"
+              />
+            </div>
+          )}
+
+          <div className="field">
+            <label htmlFor="p-amount" className="label">
+              مبلغ (تومان)
+            </label>
+            <input
+              id="p-amount"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              className="input"
+              dir="ltr"
+              inputMode="numeric"
+              required
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="p-date" className="label">
+              تاریخ
+            </label>
+            <input
+              id="p-date"
+              type="date"
+              value={paidAt}
+              onChange={(event) => setPaidAt(event.target.value)}
+              className="input"
+              dir="ltr"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="p-method" className="label">
+              روش
+            </label>
+            <select
+              id="p-method"
+              value={method}
+              onChange={(event) => setMethod(event.target.value)}
+              className="select"
+            >
+              {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="p-note" className="label">
+              توضیح (اختیاری)
+            </label>
+            <input
+              id="p-note"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              className="input"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+              {busy ? "در حال ثبت…" : "ثبت"}
+            </button>
+          </div>
+        </form>
+
+        {(error || notice) && (
+          <p
+            role="alert"
+            className={`mt-4 rounded-xl border px-3.5 py-2.5 text-[0.78rem] leading-6 ${
+              error
+                ? "border-red-200 bg-red-50 text-red-700"
+                : "border-goose/30 bg-mint/40 text-plum-deep"
+            }`}
+          >
+            {error ?? notice}
+          </p>
+        )}
+
+        <p className="mt-4 text-[0.68rem] leading-6 text-ink-soft/80">
+          دریافت‌ها با فاکتور گره می‌خورند تا ماندهٔ مشتری خودکار حساب شود. هزینه‌های جاری
+          بهتر است در بخش «هزینه‌ها» ثبت شوند.
+        </p>
+      </section>
+
+      <section className="overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
+        <div className="flex items-center justify-between border-b border-plum/8 px-5 py-4">
+          <h2 className="text-sm font-semibold text-plum-deep">آخرین دریافت و پرداخت‌ها</h2>
+          <span className="text-[0.7rem] text-ink-soft">{faNumber(payments.length)} ردیف</span>
+        </div>
+
+        {payments.length === 0 ? (
+          <p className="px-6 py-12 text-center text-sm text-ink-soft">پرداختی ثبت نشده است.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] border-collapse">
+              <thead>
+                <tr className="text-[0.68rem] text-ink-soft/70">
+                  <th className="px-5 py-3 text-start font-medium">تاریخ</th>
+                  <th className="px-4 py-3 text-start font-medium">نوع</th>
+                  <th className="px-4 py-3 text-start font-medium">فاکتور / بابت</th>
+                  <th className="px-4 py-3 text-start font-medium">مشتری</th>
+                  <th className="px-4 py-3 text-start font-medium">روش</th>
+                  <th className="px-4 py-3 text-start font-medium">مبلغ</th>
+                  <th className="px-5 py-3 text-end font-medium" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-plum/6">
+                {payments.map((payment) => (
+                  <tr key={payment.id} className="text-[0.8rem]">
+                    <td className="whitespace-nowrap px-5 py-3 text-ink-soft">
+                      {formatFaDate(payment.paidAt)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[0.65rem] ${
+                          payment.direction === "in"
+                            ? "bg-mint text-goose"
+                            : "bg-red-50 text-red-700"
+                        }`}
+                      >
+                        {payment.direction === "in" ? "دریافت" : "پرداخت"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-ink">
+                      {payment.invoiceNumber ? `فاکتور ${faNumber(payment.invoiceNumber)}` : payment.title}
+                    </td>
+                    <td className="px-4 py-3 text-ink-soft">{payment.customerName ?? "—"}</td>
+                    <td className="px-4 py-3 text-ink-soft">
+                      {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
+                      {formatMoney(payment.amount)}
+                    </td>
+                    <td className="px-5 py-3 text-end">
+                      <button
+                        type="button"
+                        onClick={() => remove(payment)}
+                        className="rounded-lg px-2 py-1 text-[0.7rem] text-red-700/70 hover:bg-red-50"
+                      >
+                        حذف
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

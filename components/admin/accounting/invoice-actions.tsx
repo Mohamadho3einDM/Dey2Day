@@ -1,0 +1,202 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { PAYMENT_METHOD_LABELS, formatMoney } from "@/lib/accounting/utils";
+
+interface InvoiceActionsProps {
+  invoiceId: string;
+  remaining: number;
+  today: string;
+  canCancel: boolean;
+  canDelete: boolean;
+}
+
+export function InvoiceActions({
+  invoiceId,
+  remaining,
+  today,
+  canCancel,
+  canDelete,
+}: InvoiceActionsProps) {
+  const router = useRouter();
+  const [amount, setAmount] = useState(remaining > 0 ? String(remaining) : "");
+  const [method, setMethod] = useState("cash");
+  const [paidAt, setPaidAt] = useState(today);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const addPayment = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const response = await fetch("/api/admin/accounting/payments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          direction: "in",
+          invoiceId,
+          amount,
+          method,
+          paidAt,
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+
+      if (!response.ok) {
+        setError(data?.error ?? "ثبت دریافت ناموفق بود.");
+        return;
+      }
+      setNotice("دریافت ثبت شد و وضعیت فاکتور به‌روز شد.");
+      setAmount("");
+      router.refresh();
+    } catch {
+      setError("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancel = async () => {
+    if (!window.confirm("فاکتور لغو شود؟ این کار برگشت‌پذیر نیست.")) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/admin/accounting/invoices/${invoiceId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "cancel" }),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setError(data?.error ?? "لغو فاکتور ناموفق بود.");
+        return;
+      }
+      setNotice("فاکتور لغو شد.");
+      router.refresh();
+    } catch {
+      setError("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!window.confirm("این پیش‌نویس حذف شود؟")) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/admin/accounting/invoices/${invoiceId}`, {
+        method: "DELETE",
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setError(data?.error ?? "حذف فاکتور ناموفق بود.");
+        return;
+      }
+      router.push("/admin/accounting/invoices");
+      router.refresh();
+    } catch {
+      setError("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {remaining > 0 && (
+        <form onSubmit={addPayment} className="space-y-3 rounded-2xl bg-white/80 p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-[0.82rem] font-semibold text-plum-deep">ثبت دریافت</p>
+            <span className="text-[0.7rem] text-ink-soft">مانده: {formatMoney(remaining)}</span>
+          </div>
+
+          <div className="field">
+            <label htmlFor="pay-amount" className="label">
+              مبلغ (تومان)
+            </label>
+            <input
+              id="pay-amount"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              className="input"
+              dir="ltr"
+              inputMode="numeric"
+              required
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="field">
+              <label htmlFor="pay-method" className="label">
+                روش
+              </label>
+              <select
+                id="pay-method"
+                value={method}
+                onChange={(event) => setMethod(event.target.value)}
+                className="select"
+              >
+                {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="pay-date" className="label">
+                تاریخ
+              </label>
+              <input
+                id="pay-date"
+                type="date"
+                value={paidAt}
+                onChange={(event) => setPaidAt(event.target.value)}
+                className="input"
+                dir="ltr"
+              />
+            </div>
+          </div>
+
+          <button type="submit" className="btn btn-primary btn-sm w-full" disabled={busy}>
+            {busy ? "در حال ثبت…" : "ثبت دریافت"}
+          </button>
+        </form>
+      )}
+
+      {(error || notice) && (
+        <p
+          role="alert"
+          className={`rounded-xl border px-3.5 py-2.5 text-[0.76rem] leading-6 ${
+            error
+              ? "border-red-200 bg-red-50 text-red-700"
+              : "border-goose/30 bg-mint/40 text-plum-deep"
+          }`}
+        >
+          {error ?? notice}
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {canCancel && (
+          <button type="button" onClick={cancel} disabled={busy} className="btn btn-danger btn-sm">
+            لغو فاکتور
+          </button>
+        )}
+        {canDelete && (
+          <button type="button" onClick={remove} disabled={busy} className="btn btn-danger btn-sm">
+            حذف پیش‌نویس
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,8 +1,12 @@
 import type { ProductInput } from "./types";
 
-export interface SeedProduct extends ProductInput {
+export interface SeedProduct extends Omit<ProductInput, "salePrice" | "unit" | "sku"> {
   id: string;
   createdAt: string;
+  /** Selling fields are optional for the demo archive. */
+  salePrice?: number;
+  unit?: string;
+  sku?: string;
 }
 
 /**

@@ -38,11 +38,8 @@ export default async function AdminPanelLayout({
           </span>
         </Link>
 
-        <div className="mt-9 flex-1">
-          <p className="px-3.5 text-[0.62rem] tracking-[0.22em] text-ink-soft/50">MANAGE</p>
-          <div className="mt-3">
-            <AdminNav />
-          </div>
+        <div className="mt-8 flex-1 overflow-y-auto">
+          <AdminNav />
         </div>
 
         <div className="border-t border-plum/10 pt-4">

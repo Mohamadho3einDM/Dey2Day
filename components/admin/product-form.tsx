@@ -84,6 +84,11 @@ export function ProductForm({ product, categories }: ProductFormProps) {
   const [bakingHistory, setBakingHistory] = useState(product?.bakingHistory ?? "");
   const [isArchived, setIsArchived] = useState(product?.isArchived ?? false);
   const [isFeatured, setIsFeatured] = useState(product?.isFeatured ?? false);
+  const [salePrice, setSalePrice] = useState(
+    product && product.salePrice > 0 ? String(product.salePrice) : "",
+  );
+  const [unit, setUnit] = useState(product?.unit ?? "عدد");
+  const [sku, setSku] = useState(product?.sku ?? "");
   const [media, setMedia] = useState<MediaDraft[]>(
     product?.media.map((item) => ({
       key: item.id,
@@ -173,6 +178,9 @@ export function ProductForm({ product, categories }: ProductFormProps) {
       bakingHistory,
       isArchived,
       isFeatured,
+      salePrice,
+      unit,
+      sku,
       media: media
         .filter((item) => item.url.trim())
         .map((item) => ({ type: item.type, url: item.url.trim() })),
@@ -325,6 +333,59 @@ export function ProductForm({ product, categories }: ProductFormProps) {
                   دستهٔ تازه‌ای که اینجا بنویسید، خودکار به فهرست دسته‌بندی‌های پنل اضافه
                   می‌شود.
                 </p>
+              </div>
+
+              <div className="field">
+                <label htmlFor="sale-price" className="label">
+                  قیمت فروش (تومان)
+                </label>
+                <input
+                  id="sale-price"
+                  value={salePrice}
+                  onChange={(event) => setSalePrice(event.target.value)}
+                  className="input"
+                  inputMode="numeric"
+                  dir="ltr"
+                  placeholder="850000"
+                />
+                <p className="text-[0.68rem] leading-5 text-ink-soft/70">
+                  این قیمت فقط پیش‌فرض فرم فاکتور است؛ مبلغ هر فاکتور جداگانه ذخیره
+                  می‌شود. خالی یا صفر یعنی «فروشی نیست».
+                </p>
+              </div>
+
+              <div className="field">
+                <label htmlFor="unit" className="label">
+                  واحد فروش
+                </label>
+                <input
+                  id="unit"
+                  value={unit}
+                  onChange={(event) => setUnit(event.target.value)}
+                  className="input"
+                  list="unit-options"
+                  placeholder="عدد، کیلوگرم، جعبه"
+                />
+                <datalist id="unit-options">
+                  {["عدد", "کیلوگرم", "گرم", "جعبه", "بسته", "شانه"].map((item) => (
+                    <option key={item} value={item} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div className="field sm:col-span-2">
+                <label htmlFor="sku" className="label">
+                  کد محصول <span className="font-normal text-ink-soft/60">(اختیاری)</span>
+                </label>
+                <input
+                  id="sku"
+                  value={sku}
+                  onChange={(event) => setSku(event.target.value)}
+                  className="input"
+                  dir="ltr"
+                  placeholder="DEY-CK-01"
+                  maxLength={40}
+                />
               </div>
             </div>
           </section>

@@ -19,6 +19,10 @@ export interface Product {
   ingredients: string;
   isArchived: boolean;
   isFeatured: boolean;
+  /** Selling price in whole Toman; 0 means «not for sale». */
+  salePrice: number;
+  unit: string;
+  sku: string;
   createdAt: string;
   updatedAt: string;
   media: MediaItem[];
@@ -39,6 +43,9 @@ export interface ProductInput {
   ingredients: string;
   isArchived: boolean;
   isFeatured: boolean;
+  salePrice: number;
+  unit: string;
+  sku: string;
   media: MediaInput[];
 }
 

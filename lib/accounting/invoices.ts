@@ -1,0 +1,357 @@
+import { getDb } from "@/lib/db";
+import { createPayment, recalcInvoiceStatus } from "./payments";
+import type { Invoice, InvoiceInput, InvoiceItem, InvoiceStatus } from "./types";
+
+interface InvoiceRow {
+  id: string;
+  number: number;
+  customer_id: string | null;
+  customer_name: string;
+  customer_phone: string;
+  issue_date: string;
+  note: string;
+  subtotal: number;
+  discount: number;
+  total: number;
+  paid: number;
+  status: InvoiceStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+interface InvoiceItemRow {
+  id: string;
+  invoice_id: string;
+  product_id: string | null;
+  title: string;
+  unit: string;
+  quantity: number;
+  unit_price: number;
+  discount: number;
+  line_total: number;
+  sort_order: number;
+}
+
+const SELECT_INVOICES = `
+  SELECT i.*,
+         COALESCE((
+           SELECT SUM(p.amount) FROM payments p
+            WHERE p.invoice_id = i.id AND p.direction = 'in'
+         ), 0) AS paid
+    FROM invoices i`;
+
+function mapItem(row: InvoiceItemRow): InvoiceItem {
+  return {
+    id: row.id,
+    invoiceId: row.invoice_id,
+    productId: row.product_id,
+    title: row.title,
+    unit: row.unit,
+    quantity: Number(row.quantity),
+    unitPrice: Number(row.unit_price),
+    discount: Number(row.discount),
+    lineTotal: Number(row.line_total),
+    sortOrder: Number(row.sort_order),
+  };
+}
+
+function mapInvoice(row: InvoiceRow, items: InvoiceItem[] = []): Invoice {
+  const total = Number(row.total);
+  const paid = Number(row.paid ?? 0);
+  return {
+    id: row.id,
+    number: Number(row.number),
+    customerId: row.customer_id,
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    issueDate: row.issue_date,
+    note: row.note,
+    subtotal: Number(row.subtotal),
+    discount: Number(row.discount),
+    total,
+    paid,
+    balance: Math.max(0, total - paid),
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    items,
+  };
+}
+
+export interface InvoiceFilters {
+  q?: string;
+  status?: InvoiceStatus | "all" | "open";
+  from?: string;
+  to?: string;
+  customerId?: string;
+  limit?: number;
+}
+
+export async function listInvoices(filters: InvoiceFilters = {}): Promise<Invoice[]> {
+  const db = await getDb();
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+
+  if (filters.q) {
+    where.push("(i.customer_name LIKE ? OR i.note LIKE ? OR CAST(i.number AS TEXT) LIKE ?)");
+    const like = `%${filters.q.trim()}%`;
+    params.push(like, like, like);
+  }
+  if (filters.status && filters.status !== "all") {
+    if (filters.status === "open") {
+      where.push("i.status IN ('issued', 'debt')");
+    } else {
+      where.push("i.status = ?");
+      params.push(filters.status);
+    }
+  }
+  if (filters.from) {
+    where.push("i.issue_date >= ?");
+    params.push(filters.from);
+  }
+  if (filters.to) {
+    where.push("i.issue_date <= ?");
+    params.push(filters.to);
+  }
+  if (filters.customerId) {
+    where.push("i.customer_id = ?");
+    params.push(filters.customerId);
+  }
+
+  let sql = SELECT_INVOICES;
+  if (where.length > 0) sql += ` WHERE ${where.join(" AND ")}`;
+  sql += " ORDER BY i.issue_date DESC, i.number DESC";
+
+  if (filters.limit && filters.limit > 0) {
+    sql += " LIMIT ?";
+    params.push(filters.limit);
+  }
+
+  const { results } = await db
+    .prepare(sql)
+    .bind(...params)
+    .all<InvoiceRow>();
+  return results.map((row) => mapInvoice(row));
+}
+
+export async function getInvoice(id: string): Promise<Invoice | null> {
+  const db = await getDb();
+  const row = await db
+    .prepare(`${SELECT_INVOICES} WHERE i.id = ?`)
+    .bind(id)
+    .first<InvoiceRow>();
+  if (!row) return null;
+
+  const { results } = await db
+    .prepare("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order ASC")
+    .bind(id)
+    .all<InvoiceItemRow>();
+
+  return mapInvoice(row, results.map(mapItem));
+}
+
+async function nextNumber(table: "invoices" | "orders"): Promise<number> {
+  const db = await getDb();
+  const row = await db
+    .prepare(`SELECT COALESCE(MAX(number), 0) + 1 AS next FROM ${table}`)
+    .first<{ next: number }>();
+  return Number(row?.next ?? 1);
+}
+
+/** Subtotal, invoice discount and total, in whole Toman. */
+export function priceInvoice(input: InvoiceInput): {
+  subtotal: number;
+  total: number;
+  lines: { lineTotal: number }[];
+} {
+  const lines = input.items.map((item) => ({
+    lineTotal: Math.max(
+      0,
+      Math.round(item.quantity * item.unitPrice) - Math.round(item.discount),
+    ),
+  }));
+  const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
+  const total = Math.max(0, subtotal - Math.round(input.discount));
+  return { subtotal, total, lines };
+}
+
+function itemStatements(
+  db: Awaited<ReturnType<typeof getDb>>,
+  invoiceId: string,
+  input: InvoiceInput,
+) {
+  const { lines } = priceInvoice(input);
+  return input.items.map((item, index) =>
+    db
+      .prepare(
+        `INSERT INTO invoice_items
+           (id, invoice_id, product_id, title, unit, quantity, unit_price, discount,
+            line_total, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        crypto.randomUUID(),
+        invoiceId,
+        item.productId ?? null,
+        item.title,
+        item.unit,
+        item.quantity,
+        item.unitPrice,
+        item.discount,
+        lines[index].lineTotal,
+        index,
+      ),
+  );
+}
+
+export type InvoiceMutation =
+  | { ok: true; invoice: Invoice }
+  | { ok: false; error: string; status: number };
+
+export async function createInvoice(input: InvoiceInput): Promise<InvoiceMutation> {
+  const db = await getDb();
+  const id = crypto.randomUUID();
+  const number = await nextNumber("invoices");
+  const { subtotal, total } = priceInvoice(input);
+  const now = new Date().toISOString();
+  const status: InvoiceStatus = input.status === "draft" ? "draft" : "issued";
+
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO invoices
+           (id, number, customer_id, customer_name, customer_phone, issue_date, note,
+            subtotal, discount, total, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        number,
+        input.customerId,
+        input.customerName,
+        input.customerPhone,
+        input.issueDate,
+        input.note,
+        subtotal,
+        input.discount,
+        total,
+        status,
+        now,
+        now,
+      ),
+    ...itemStatements(db, id, input),
+  ]);
+
+  if (input.paid > 0 && status === "issued") {
+    const payment = await createPayment({
+      direction: "in",
+      amount: Math.min(input.paid, total),
+      method: input.method,
+      paidAt: input.issueDate,
+      invoiceId: id,
+      customerId: input.customerId,
+      title: `پرداخت اولیه فاکتور ${number}`,
+      note: "",
+    });
+    if (!payment.ok) {
+      await db.prepare("DELETE FROM invoices WHERE id = ?").bind(id).run();
+      return { ok: false, error: payment.error, status: payment.status };
+    }
+  }
+
+  const created = await getInvoice(id);
+  if (!created) return { ok: false, error: "ثبت فاکتور ناموفق بود.", status: 500 };
+  return { ok: true, invoice: created };
+}
+
+/** Only a draft can be rewritten; a final invoice is corrected by canceling it. */
+export async function updateDraftInvoice(
+  id: string,
+  input: InvoiceInput,
+): Promise<InvoiceMutation> {
+  const db = await getDb();
+  const existing = await getInvoice(id);
+  if (!existing) return { ok: false, error: "فاکتور پیدا نشد.", status: 404 };
+  if (existing.status !== "draft") {
+    return {
+      ok: false,
+      error: "فاکتور قطعی‌شده ویرایش نمی‌شود؛ آن را لغو کنید و فاکتور تازه بزنید.",
+      status: 409,
+    };
+  }
+
+  const { subtotal, total } = priceInvoice(input);
+  const now = new Date().toISOString();
+
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE invoices SET customer_id = ?, customer_name = ?, customer_phone = ?,
+           issue_date = ?, note = ?, subtotal = ?, discount = ?, total = ?,
+           status = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .bind(
+        input.customerId,
+        input.customerName,
+        input.customerPhone,
+        input.issueDate,
+        input.note,
+        subtotal,
+        input.discount,
+        total,
+        input.status === "draft" ? "draft" : "issued",
+        now,
+        id,
+      ),
+    db.prepare("DELETE FROM invoice_items WHERE invoice_id = ?").bind(id),
+    ...itemStatements(db, id, input),
+  ]);
+
+  if (input.status === "issued" && input.paid > 0) {
+    const payment = await createPayment({
+      direction: "in",
+      amount: Math.min(input.paid, total),
+      method: input.method,
+      paidAt: input.issueDate,
+      invoiceId: id,
+      customerId: input.customerId,
+      title: `پرداخت فاکتور ${existing.number}`,
+      note: "",
+    });
+    if (!payment.ok) return { ok: false, error: payment.error, status: payment.status };
+  } else {
+    await recalcInvoiceStatus(id);
+  }
+
+  const updated = await getInvoice(id);
+  if (!updated) return { ok: false, error: "ویرایش فاکتور ناموفق بود.", status: 500 };
+  return { ok: true, invoice: updated };
+}
+
+export async function cancelInvoice(id: string): Promise<Invoice | null> {
+  const db = await getDb();
+  const existing = await getInvoice(id);
+  if (!existing) return null;
+  if (existing.status === "settled" && existing.paid > 0) {
+    // Keep the money record; only block silent deletion.
+  }
+
+  await db
+    .prepare("UPDATE invoices SET status = 'canceled', updated_at = ? WHERE id = ?")
+    .bind(new Date().toISOString(), id)
+    .run();
+
+  return getInvoice(id);
+}
+
+export async function deleteInvoice(id: string): Promise<boolean> {
+  const db = await getDb();
+  const existing = await getInvoice(id);
+  if (!existing) return false;
+  if (existing.status !== "draft" && existing.paid > 0) return false;
+
+  await db.prepare("DELETE FROM payments WHERE invoice_id = ?").bind(id).run();
+  await db.prepare("DELETE FROM invoices WHERE id = ?").bind(id).run();
+  return true;
+}

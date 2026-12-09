@@ -1,0 +1,231 @@
+export type InvoiceStatus = "draft" | "issued" | "debt" | "settled" | "canceled";
+export type OrderStatus =
+  | "registered"
+  | "confirmed"
+  | "preparing"
+  | "ready"
+  | "delivered"
+  | "settled"
+  | "canceled";
+export type PaymentMethod = "cash" | "card" | "transfer" | "other";
+export type PaymentDirection = "in" | "out";
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+  address: string;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Open balance: invoice totals minus received payments. */
+  balance: number;
+  invoiceCount: number;
+}
+
+export interface CustomerInput {
+  name: string;
+  phone: string;
+  address: string;
+  note: string;
+}
+
+export interface InvoiceItem {
+  id: string;
+  invoiceId: string;
+  productId: string | null;
+  title: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+  discount: number;
+  lineTotal: number;
+  sortOrder: number;
+}
+
+export interface Invoice {
+  id: string;
+  number: number;
+  customerId: string | null;
+  customerName: string;
+  customerPhone: string;
+  issueDate: string;
+  note: string;
+  subtotal: number;
+  discount: number;
+  total: number;
+  paid: number;
+  balance: number;
+  status: InvoiceStatus;
+  createdAt: string;
+  updatedAt: string;
+  items: InvoiceItem[];
+}
+
+export interface InvoiceItemInput {
+  productId?: string | null;
+  title: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+  discount: number;
+}
+
+export interface InvoiceInput {
+  customerId: string | null;
+  customerName: string;
+  customerPhone: string;
+  issueDate: string;
+  note: string;
+  discount: number;
+  paid: number;
+  method: PaymentMethod;
+  status: "draft" | "issued";
+  items: InvoiceItemInput[];
+}
+
+export interface Payment {
+  id: string;
+  direction: PaymentDirection;
+  amount: number;
+  method: PaymentMethod;
+  paidAt: string;
+  invoiceId: string | null;
+  invoiceNumber: number | null;
+  customerId: string | null;
+  customerName: string | null;
+  title: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface PaymentInput {
+  direction: PaymentDirection;
+  amount: number;
+  method: PaymentMethod;
+  paidAt: string;
+  invoiceId?: string | null;
+  customerId?: string | null;
+  title: string;
+  note: string;
+}
+
+export interface Expense {
+  id: string;
+  title: string;
+  category: string;
+  amount: number;
+  spentAt: string;
+  method: PaymentMethod;
+  note: string;
+  createdAt: string;
+}
+
+export interface ExpenseInput {
+  title: string;
+  category: string;
+  amount: number;
+  spentAt: string;
+  method: PaymentMethod;
+  note: string;
+}
+
+export interface CakeOrder {
+  id: string;
+  number: number;
+  customerId: string | null;
+  customerName: string;
+  customerPhone: string;
+  title: string;
+  flavor: string;
+  weightGrams: number;
+  layers: number;
+  cakeText: string;
+  deliveryDate: string;
+  deliveryTime: string;
+  agreedPrice: number;
+  deposit: number;
+  status: OrderStatus;
+  note: string;
+  invoiceId: string | null;
+  invoiceNumber: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CakeOrderInput {
+  customerId: string | null;
+  customerName: string;
+  customerPhone: string;
+  title: string;
+  flavor: string;
+  weightGrams: number;
+  layers: number;
+  cakeText: string;
+  deliveryDate: string;
+  deliveryTime: string;
+  agreedPrice: number;
+  deposit: number;
+  note: string;
+}
+
+/** Products the invoice form can pick from. */
+export interface SellableProduct {
+  id: string;
+  title: string;
+  category: string;
+  unit: string;
+  salePrice: number;
+  sku: string;
+}
+
+export interface AccountingOverview {
+  todaySales: number;
+  todaySalesCount: number;
+  todayExpenses: number;
+  todayOrders: number;
+  monthSales: number;
+  monthExpenses: number;
+  monthProfit: number;
+  receivables: number;
+  cashIn: number;
+  cashOut: number;
+  customerCount: number;
+  openOrders: number;
+}
+
+export interface DailySalesRow {
+  date: string;
+  total: number;
+  count: number;
+}
+
+export interface MonthlySalesRow {
+  month: string;
+  total: number;
+  count: number;
+}
+
+export interface ProductSalesRow {
+  title: string;
+  quantity: number;
+  total: number;
+}
+
+export interface DebtorRow {
+  id: string;
+  name: string;
+  phone: string;
+  balance: number;
+}
+
+export interface ExpenseBreakdownRow {
+  category: string;
+  total: number;
+}
+
+export interface CashflowRow {
+  month: string;
+  income: number;
+  outcome: number;
+}

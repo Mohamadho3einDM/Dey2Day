@@ -1,0 +1,236 @@
+import { getDb } from "@/lib/db";
+import { createInvoice } from "./invoices";
+import type { CakeOrder, CakeOrderInput, OrderStatus } from "./types";
+import { todayIso } from "./utils";
+
+interface OrderRow {
+  id: string;
+  number: number;
+  customer_id: string | null;
+  customer_name: string;
+  customer_phone: string;
+  title: string;
+  flavor: string;
+  weight_grams: number;
+  layers: number;
+  cake_text: string;
+  delivery_date: string;
+  delivery_time: string;
+  agreed_price: number;
+  deposit: number;
+  status: OrderStatus;
+  note: string;
+  invoice_id: string | null;
+  invoice_number: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+const SELECT_ORDERS = `
+  SELECT o.*, i.number AS invoice_number
+    FROM orders o
+    LEFT JOIN invoices i ON i.id = o.invoice_id`;
+
+function mapOrder(row: OrderRow): CakeOrder {
+  return {
+    id: row.id,
+    number: Number(row.number),
+    customerId: row.customer_id,
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    title: row.title,
+    flavor: row.flavor,
+    weightGrams: Number(row.weight_grams),
+    layers: Number(row.layers),
+    cakeText: row.cake_text,
+    deliveryDate: row.delivery_date,
+    deliveryTime: row.delivery_time,
+    agreedPrice: Number(row.agreed_price),
+    deposit: Number(row.deposit),
+    status: row.status,
+    note: row.note,
+    invoiceId: row.invoice_id,
+    invoiceNumber: row.invoice_number === null ? null : Number(row.invoice_number),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export interface OrderFilters {
+  status?: OrderStatus | "all" | "open";
+  from?: string;
+  to?: string;
+  q?: string;
+  limit?: number;
+}
+
+export async function listOrders(filters: OrderFilters = {}): Promise<CakeOrder[]> {
+  const db = await getDb();
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+
+  if (filters.status && filters.status !== "all") {
+    if (filters.status === "open") {
+      where.push("o.status NOT IN ('delivered', 'settled', 'canceled')");
+    } else {
+      where.push("o.status = ?");
+      params.push(filters.status);
+    }
+  }
+  if (filters.from) {
+    where.push("o.delivery_date >= ?");
+    params.push(filters.from);
+  }
+  if (filters.to) {
+    where.push("o.delivery_date <= ?");
+    params.push(filters.to);
+  }
+  if (filters.q) {
+    where.push("(o.customer_name LIKE ? OR o.title LIKE ? OR o.cake_text LIKE ?)");
+    const like = `%${filters.q.trim()}%`;
+    params.push(like, like, like);
+  }
+
+  let sql = SELECT_ORDERS;
+  if (where.length > 0) sql += ` WHERE ${where.join(" AND ")}`;
+  sql += " ORDER BY o.delivery_date ASC, o.delivery_time ASC";
+
+  if (filters.limit && filters.limit > 0) {
+    sql += " LIMIT ?";
+    params.push(filters.limit);
+  }
+
+  const { results } = await db
+    .prepare(sql)
+    .bind(...params)
+    .all<OrderRow>();
+  return results.map(mapOrder);
+}
+
+export async function getOrder(id: string): Promise<CakeOrder | null> {
+  const db = await getDb();
+  const row = await db
+    .prepare(`${SELECT_ORDERS} WHERE o.id = ?`)
+    .bind(id)
+    .first<OrderRow>();
+  return row ? mapOrder(row) : null;
+}
+
+export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
+  const db = await getDb();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const numberRow = await db
+    .prepare("SELECT COALESCE(MAX(number), 0) + 1 AS next FROM orders")
+    .first<{ next: number }>();
+  const number = Number(numberRow?.next ?? 1);
+
+  await db
+    .prepare(
+      `INSERT INTO orders
+         (id, number, customer_id, customer_name, customer_phone, title, flavor,
+          weight_grams, layers, cake_text, delivery_date, delivery_time,
+          agreed_price, deposit, status, note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?)`,
+    )
+    .bind(
+      id,
+      number,
+      input.customerId,
+      input.customerName,
+      input.customerPhone,
+      input.title,
+      input.flavor,
+      input.weightGrams,
+      input.layers,
+      input.cakeText,
+      input.deliveryDate,
+      input.deliveryTime,
+      input.agreedPrice,
+      input.deposit,
+      input.note,
+      now,
+      now,
+    )
+    .run();
+
+  const created = await getOrder(id);
+  if (!created) throw new Error("سفارش ثبت شد اما بازیابی نشد.");
+  return created;
+}
+
+export async function updateOrderStatus(
+  id: string,
+  status: OrderStatus,
+): Promise<CakeOrder | null> {
+  const db = await getDb();
+  const existing = await getOrder(id);
+  if (!existing) return null;
+
+  await db
+    .prepare("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?")
+    .bind(status, new Date().toISOString(), id)
+    .run();
+  return getOrder(id);
+}
+
+export async function deleteOrder(id: string): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.prepare("DELETE FROM orders WHERE id = ?").bind(id).run();
+  return Number(result.meta.changes ?? 0) > 0;
+}
+
+export type OrderConversion =
+  | { ok: true; invoiceNumber: number }
+  | { ok: false; error: string; status: number };
+
+/**
+ * Turns a custom cake order into a sales invoice and keeps the deposit as the
+ * first payment. The order keeps its own record for the production timeline.
+ */
+export async function convertOrderToInvoice(id: string): Promise<OrderConversion> {
+  const order = await getOrder(id);
+  if (!order) return { ok: false, error: "سفارش پیدا نشد.", status: 404 };
+  if (order.invoiceId) {
+    return { ok: false, error: "برای این سفارش قبلاً فاکتور ساخته شده است.", status: 409 };
+  }
+  if (order.agreedPrice <= 0) {
+    return { ok: false, error: "ابتدا مبلغ توافق‌شده را در سفارش ثبت کنید.", status: 400 };
+  }
+
+  const detail = [order.flavor, order.weightGrams ? `${order.weightGrams} گرم` : ""]
+    .filter(Boolean)
+    .join(" — ");
+
+  const result = await createInvoice({
+    customerId: order.customerId,
+    customerName: order.customerName,
+    customerPhone: order.customerPhone,
+    issueDate: todayIso(),
+    note: `از سفارش شمارهٔ ${order.number}${detail ? ` — ${detail}` : ""}`,
+    discount: 0,
+    paid: Math.min(order.deposit, order.agreedPrice),
+    method: "cash",
+    status: "issued",
+    items: [
+      {
+        productId: null,
+        title: order.title,
+        unit: "عدد",
+        quantity: 1,
+        unitPrice: order.agreedPrice,
+        discount: 0,
+      },
+    ],
+  });
+
+  if (!result.ok) return { ok: false, error: result.error, status: result.status };
+
+  const db = await getDb();
+  await db
+    .prepare("UPDATE orders SET invoice_id = ?, updated_at = ? WHERE id = ?")
+    .bind(result.invoice.id, new Date().toISOString(), id)
+    .run();
+
+  return { ok: true, invoiceNumber: result.invoice.number };
+}
