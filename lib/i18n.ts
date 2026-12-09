@@ -94,6 +94,13 @@ const LOCALIZED_COPY: Record<"en" | "ar", LocalizedCopy> = {
         "Dey Bakery began in 1398 with a small shop window and three recipes. From the very first day we recorded every product in a notebook: the day it was baked, the ingredients it used, and what happened in the kitchen.\n\nToday that same notebook is the backbone of our archive. Some recipes have a season and do not last forever; instead of forgetting them, we archive them so they can return one day.",
       hours: "Saturday to Thursday, 9 am to 8 pm",
       address: "Valiasr Street\nBahar Alley, No. 12, Tehran",
+      atelierImageAlt: "A baker's hands kneading dough in the Dey bakery kitchen",
+      atelierEyebrow: "The Atelier",
+      atelierTitle: "A kitchen that",
+      atelierAccent: "keeps the recipes",
+      atelierCaption: "The Dey kitchen — Tehran",
+      founderName: "Dey",
+      founderRole: "Founder and head baker — “Bake slowly, record precisely.”",
     },
     slides: [
       {
@@ -138,6 +145,13 @@ const LOCALIZED_COPY: Record<"en" | "ar", LocalizedCopy> = {
         "بدأت حلويات دي عام ١٣٩٨ بواجهة صغيرة وثلاث وصفات. ومن اليوم الأول سجّلنا كل منتج في دفتر: يوم خبزه، ومكوّناته، وما جرى في المطبخ.\n\nواليوم صار ذلك الدفتر هو عمود فقري لأرشيفنا. بعض الوصفات لها موسم ولا تدوم للأبد؛ وبدلًا من نسيانها نؤرشفها لتعود يومًا ما.",
       hours: "السبت إلى الخميس، ٩ صباحًا حتى ٨ مساءً",
       address: "طهران، شارع ولي عصر\nزقاق بهار، رقم ١٢",
+      atelierImageAlt: "يدا خبّاز تعجنان العجين في مطبخ حلويات دي",
+      atelierEyebrow: "The Atelier",
+      atelierTitle: "مطبخٌ",
+      atelierAccent: "يحفظ الوصفات",
+      atelierCaption: "مطبخ دي — طهران",
+      founderName: "دي",
+      founderRole: "المؤسِّس ورئيس الطهاة — «اخبز ببطء، وسجّل بدقّة.»",
     },
     slides: [
       {
@@ -192,6 +206,13 @@ export function localizeSettings(settings: SiteSettings, locale: Locale): SiteSe
     "footerNote",
     "aboutShort",
     "atelierStory",
+    "atelierImageAlt",
+    "atelierEyebrow",
+    "atelierTitle",
+    "atelierAccent",
+    "atelierCaption",
+    "founderName",
+    "founderRole",
     "hours",
     "address",
   ] as const) {

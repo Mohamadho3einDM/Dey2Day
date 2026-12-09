@@ -217,23 +217,29 @@ export default async function HomePage() {
                 max={8}
               >
                 <img
-                  src="/images/atelier.jpg"
-                  alt={t(locale, "home.atelierAlt")}
+                  src={settings.atelierImage || "/images/atelier.jpg"}
+                  alt={settings.atelierImageAlt}
                   className="aspect-4/3 w-full rounded-[30px] object-cover"
                   loading="lazy"
                 />
               </Tilt>
-              <div className="absolute bottom-4 end-4 rounded-full border border-white/60 bg-white/85 px-4 py-2 text-[0.7rem] font-medium text-plum-deep backdrop-blur">
-                {t(locale, "home.atelierCaption")}
-              </div>
+              {settings.atelierCaption && (
+                <div className="absolute bottom-4 end-4 rounded-full border border-white/60 bg-white/85 px-4 py-2 text-[0.7rem] font-medium text-plum-deep backdrop-blur">
+                  {settings.atelierCaption}
+                </div>
+              )}
             </div>
           </Reveal>
 
           <Reveal delay={120}>
-            <p className="eyebrow">{t(locale, "home.atelierEyebrow")}</p>
+            {settings.atelierEyebrow && (
+              <p className="eyebrow">{settings.atelierEyebrow}</p>
+            )}
             <h2 className="mt-4 text-[1.8rem] leading-[1.4] text-plum-deep md:text-[2.3rem]">
-              {t(locale, "home.atelierTitle")}
-              <span className="text-lilac"> {t(locale, "home.atelierAccent")}</span>
+              {settings.atelierTitle}
+              {settings.atelierAccent && (
+                <span className="text-lilac"> {settings.atelierAccent}</span>
+              )}
             </h2>
             <div className="mt-5 space-y-4 text-sm leading-8 text-ink-soft">
               {atelierParagraphs.map((paragraph) => (
@@ -246,8 +252,8 @@ export default async function HomePage() {
                 D
               </span>
               <div>
-                <p className="text-sm font-semibold text-ink">{t(locale, "home.founderName")}</p>
-                <p className="mt-0.5 text-xs text-ink-soft">{t(locale, "home.founderRole")}</p>
+                <p className="text-sm font-semibold text-ink">{settings.founderName}</p>
+                <p className="mt-0.5 text-xs text-ink-soft">{settings.founderRole}</p>
               </div>
             </div>
           </Reveal>

@@ -85,6 +85,16 @@ export interface SiteSettings {
   footerNote: string;
   aboutShort: string;
   atelierStory: string;
+  /** Atelier section photo; empty shows the built-in image. */
+  atelierImage: string;
+  /** Alt text of the atelier photo; empty shows the translated default. */
+  atelierImageAlt: string;
+  atelierEyebrow: string;
+  atelierTitle: string;
+  atelierAccent: string;
+  atelierCaption: string;
+  founderName: string;
+  founderRole: string;
   email: string;
   phone: string;
   address: string;
@@ -116,6 +126,14 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     "آرشیوی آرام از کیک، نان و شیرینی‌های دست‌ساز قنادی دی. هر محصول با تاریخ پخت، مواد اولیه و داستانش نگه داشته می‌شود؛ حتی دستورهایی که دیگر پخته نمی‌شوند.",
   atelierStory:
     "قنادی دی سال ۱۳۹۸ با یک ویترین کوچک و سه دستور شروع شد. از همان روز اول، هر محصول را در دفتری ثبت کردیم: چه روزی پخته شد، با چه موادی، و چه چیزی در آشپزخانه گذشت.\n\nامروز همین دفتر، ستون فقرات آرشیو ماست. بعضی دستورها فصل دارند و برای همیشه نمی‌مانند؛ آن‌ها را به‌جای فراموش‌کردن، آرشیو می‌کنیم تا روزی دوباره برگردند.",
+  atelierImage: "/images/atelier.jpg",
+  atelierImageAlt: "دست‌های آشپز در حال ورز دادن خمیر در آشپزخانهٔ قنادی دی",
+  atelierEyebrow: "The Atelier",
+  atelierTitle: "آشپزخانه‌ای که دستورها را",
+  atelierAccent: "نگه می‌دارد",
+  atelierCaption: "آشپزخانهٔ دی — تهران",
+  founderName: "دی",
+  founderRole: "بنیان‌گذار و سرآشپز — «آرام بپز، دقیق ثبت کن.»",
   email: "hello@dey2day.com",
   phone: "۰۲۱ ۸۸۷۷ ۶۶۵۵",
   address: "تهران، خیابان ولیعصر\nکوچهٔ بهار، پلاک ۱۲",
@@ -234,6 +252,75 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     ],
   },
   {
+    id: "atelier",
+    title: "بخش آشپزخانه (دربارهٔ دی)",
+    description:
+      "بخش «آشپزخانه‌ای که دستورها را نگه می‌دارد» در صفحهٔ اصلی: عکس، خط بالای عنوان، عنوان، کلمهٔ رنگی، برچسب روی عکس، داستان و کارت بنیان‌گذار.",
+    fields: [
+      {
+        key: "atelierImage",
+        label: "عکس بخش آشپزخانه",
+        hint: "عکس را آپلود کنید یا نشانی‌اش را بگذارید. با دکمهٔ بازگشت، عکس پیش‌فرض برمی‌گردد.",
+        kind: "image",
+        max: 500,
+      },
+      {
+        key: "atelierImageAlt",
+        label: "توضیح عکس (برای نابینایان و گوگل)",
+        hint: "کوتاه بنویسید در عکس چه چیزی دیده می‌شود.",
+        placeholder: "دست‌های آشپز در حال ورز دادن خمیر در آشپزخانهٔ قنادی دی",
+        max: 160,
+      },
+      {
+        key: "atelierEyebrow",
+        label: "خط کوچک بالای عنوان",
+        hint: "خالی بگذارید تا حذف شود.",
+        placeholder: "The Atelier",
+        ltr: true,
+        max: 40,
+      },
+      {
+        key: "atelierTitle",
+        label: "عنوان",
+        placeholder: "آشپزخانه‌ای که دستورها را",
+        max: 80,
+      },
+      {
+        key: "atelierAccent",
+        label: "کلمهٔ رنگی آخر عنوان",
+        hint: "این بخش با رنگ بنفش روشن نمایش داده می‌شود. خالی بگذارید تا حذف شود.",
+        placeholder: "نگه می‌دارد",
+        max: 40,
+      },
+      {
+        key: "atelierCaption",
+        label: "برچسب روی عکس",
+        hint: "خالی بگذارید تا برچسب حذف شود.",
+        placeholder: "آشپزخانهٔ دی — تهران",
+        max: 60,
+      },
+      {
+        key: "founderName",
+        label: "نام کارت بنیان‌گذار",
+        placeholder: "دی",
+        max: 40,
+      },
+      {
+        key: "founderRole",
+        label: "توضیح کارت بنیان‌گذار",
+        placeholder: "بنیان‌گذار و سرآشپز — «آرام بپز، دقیق ثبت کن.»",
+        max: 120,
+      },
+      {
+        key: "atelierStory",
+        label: "داستان قنادی (متن بخش)",
+        hint: "هر پاراگراف را با یک خط خالی از پاراگراف بعدی جدا کنید.",
+        kind: "textarea",
+        max: 2000,
+      },
+    ],
+  },
+  {
     id: "brand",
     title: "برند و متن‌های سایت",
     description: "نام قنادی، شعار و متن‌هایی که در صفحهٔ اصلی و فوتر دیده می‌شوند.",
@@ -264,13 +351,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         label: "دربارهٔ سایت (فوتر)",
         kind: "textarea",
         max: 600,
-      },
-      {
-        key: "atelierStory",
-        label: "داستان قنادی (بخش دربارهٔ دی)",
-        hint: "هر پاراگراف را با یک خط خالی از پاراگراف بعدی جدا کنید.",
-        kind: "textarea",
-        max: 2000,
       },
     ],
   },
@@ -409,6 +489,10 @@ export function validateSettings(raw: unknown): SettingsValidation {
   if (!value.partyImage) value.partyImage = DEFAULT_SETTINGS.partyImage;
   if (!HERO_IMAGE_URL.test(value.partyImage)) {
     return { ok: false, error: "نشانی تصویر پک‌ها باید با https:// یا / شروع شود." };
+  }
+
+  if (value.atelierImage && !HERO_IMAGE_URL.test(value.atelierImage)) {
+    return { ok: false, error: "نشانی عکس بخش آشپزخانه باید با https:// یا / شروع شود." };
   }
 
   if (!value.brandName) value.brandName = DEFAULT_SETTINGS.brandName;
