@@ -1,8 +1,8 @@
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 
-// Makes the D1/R2 bindings from the generated Wrangler config available to next dev.
-initOpenNextCloudflareForDev({ configPath: "./freebuff.wrangler.jsonc" });
+// Makes the D1/R2 bindings from wrangler.jsonc available to `next dev`.
+initOpenNextCloudflareForDev({ configPath: "./wrangler.jsonc" });
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,

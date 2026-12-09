@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAuthenticated } from "@/lib/auth";
 import { getEnv } from "@/lib/cloudflare";
+import { ImageKitError, hasImageKitKey, uploadToImageKit } from "@/lib/imagekit";
 
 export const runtime = "nodejs";
 
@@ -20,9 +21,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
   }
 
-  const { FILES } = await getEnv();
-  if (!FILES) {
-    return NextResponse.json({ error: "فضای ذخیره‌سازی تصویر در دسترس نیست." }, { status: 503 });
+  const env = await getEnv();
+  if (!hasImageKitKey(env)) {
+    return NextResponse.json(
+      { error: "آپلود تصویر تنظیم نشده است: کلید ImageKit روی سرور موجود نیست." },
+      { status: 503 },
+    );
   }
 
   const form = await request.formData().catch(() => null);
@@ -57,11 +61,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const key = `uploads/${crypto.randomUUID()}.${extension}`;
-    await FILES.put(key, await file.arrayBuffer(), {
-      httpMetadata: { contentType: file.type },
-    });
-    urls.push(`/media/${key}`);
+    const fileName = `${crypto.randomUUID()}.${extension}`;
+    try {
+      urls.push(await uploadToImageKit(file, fileName));
+    } catch (error) {
+      const status = error instanceof ImageKitError ? error.status : 502;
+      const message =
+        error instanceof ImageKitError
+          ? error.message
+          : "آپلود تصویر در ImageKit ناموفق بود.";
+      return NextResponse.json({ error: message }, { status });
+    }
   }
 
   return NextResponse.json({ urls });

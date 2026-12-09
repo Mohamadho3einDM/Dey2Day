@@ -26,3 +26,8 @@ public/uploads/*
 .wrangler/
 .open-next/
 freebuff-sites-build/
+
+# Wrangler local state, dev secrets and dry-run output
+.dev.vars
+.tmp-dry
+.vercel

@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { getEnv } from "./cloudflare";
+import { getPasswordHash, matchesPasswordHash } from "./admin-password";
 
 export const SESSION_COOKIE = "dey2day_admin";
 export const SESSION_MAX_AGE = 60 * 60 * 12; // 12 hours
@@ -56,8 +57,20 @@ async function secret(): Promise<string> {
   return env.AUTH_SECRET || "dey2day-development-secret-change-me";
 }
 
-/** Compares the submitted password against ADMIN_PASSWORD in constant time. */
+/**
+ * Checks the submitted password.
+ *
+ * A password changed from the admin panel lives in the database as a salted
+ * hash. Until then the ADMIN_PASSWORD secret is used.
+ */
 export async function checkPassword(input: string): Promise<boolean> {
+  try {
+    const stored = await getPasswordHash();
+    if (stored) return await matchesPasswordHash(input, stored);
+  } catch (error) {
+    console.error("password lookup failed", error);
+  }
+
   const env = await getEnv();
   const expected = env.ADMIN_PASSWORD || "dey2day";
   const [inputHash, expectedHash] = await Promise.all([sha256Hex(input), sha256Hex(expected)]);

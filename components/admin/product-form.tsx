@@ -485,7 +485,7 @@ export function ProductForm({ product, categories }: ProductFormProps) {
                         placeholder={
                           item.type === "video"
                             ? "لینک یوتیوب، ویمئو یا فایل mp4"
-                            : "/uploads/… یا https://…"
+                            : "https://ik.imagekit.io/…"
                         }
                         aria-label="نشانی رسانه"
                       />

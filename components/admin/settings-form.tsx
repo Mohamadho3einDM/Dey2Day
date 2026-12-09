@@ -60,7 +60,7 @@ export function SettingsForm({ initial }: SettingsFormProps) {
   };
 
   return (
-    <form onSubmit={submit} className="mt-8 space-y-6 pb-24">
+    <form onSubmit={submit} className="space-y-6">
       {SETTINGS_GROUPS.map((group) => (
         <section
           key={group.id}

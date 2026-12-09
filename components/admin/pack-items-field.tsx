@@ -284,7 +284,7 @@ export function PackItemsField({ value, onChange }: PackItemsFieldProps) {
                 className="input flex-1 py-1.5 text-[0.75rem]"
                 dir="ltr"
                 maxLength={500}
-                placeholder="/media/uploads/… یا https://…"
+                placeholder="https://ik.imagekit.io/…"
                 aria-label={`نشانی عکس برای پک ${index + 1}`}
               />
               <button

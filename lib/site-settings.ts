@@ -8,7 +8,7 @@
 import { resolveSeasonalTheme } from "./seasonal-theme";
 
 export interface HeroSlide {
-  /** Local path such as `/media/uploads/…` or an absolute http(s) URL. */
+  /** ImageKit address such as `https://ik.imagekit.io/…` or a local path. */
   url: string;
   /** Caption title on the hero card; an empty title hides the card. */
   title: string;

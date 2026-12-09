@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PasswordForm } from "@/components/admin/password-form";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { getSettings } from "@/lib/settings";
 
@@ -30,7 +31,13 @@ export default async function AdminSettingsPage() {
         </Link>
       </div>
 
-      <SettingsForm initial={settings} />
+      <div className="mt-8 pb-24">
+        <SettingsForm initial={settings} />
+
+        <div className="mt-10">
+          <PasswordForm />
+        </div>
+      </div>
     </div>
   );
 }

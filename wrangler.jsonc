@@ -1,8 +1,10 @@
+// Cloudflare Worker config for this site (Next.js via OpenNext).
+// Images are stored on ImageKit, so no R2 bucket is needed.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dey2day",
   "main": ".open-next/worker.js",
-  "name": "dey2day-site",
-  "compatibility_date": "2025-10-01",
+  "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": ".open-next/assets",
@@ -10,5 +12,16 @@
     "run_worker_first": true,
     "html_handling": "none",
     "not_found_handling": "none"
-  }
+  },
+  "observability": { "enabled": true },
+  "vars": {
+    "IMAGEKIT_FOLDER": "/dey2day"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dey2day-db",
+      "database_id": "3cf3207e-0e84-49af-aeea-cca62b6361ae"
+    }
+  ]
 }
