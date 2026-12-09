@@ -2,9 +2,9 @@
 // Images are stored on ImageKit, so no R2 bucket is needed.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "dey2day",
+  "name": "dey2day-worker",
   "main": ".open-next/worker.js",
-  "compatibility_date": "2026-10-01",
+  "compatibility_date": "2025-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": ".open-next/assets",
