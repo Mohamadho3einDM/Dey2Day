@@ -30,14 +30,10 @@ const fa = {
 
   "home.heroTagline": "دِی‌تودی",
   "home.ctaArchive": "ورق‌زدن آرشیو",
-  "home.ctaStory": "داستان قنادی",
+  "home.ctaStory": "داستان بیکری",
   "home.statRecipes": "دستور در آرشیو",
   "home.statCategories": "دسته‌بندی",
   "home.statArchived": "دستور آرشیوی",
-  "home.featuredEyebrow": "Featured Today",
-  "home.featuredTitle": "منتخب امروز",
-  "home.featuredDesc":
-    "سه دستوری که این هفته بیشتر از همه از تنور بیرون آمده‌اند؛ با همان تاریخ پخت و جزئیاتی که در دفتر قنادی ثبت شده است.",
   "home.allProducts": "همهٔ محصولات",
   "home.browseEyebrow": "Browse by Chapter",
   "home.browseTitle": "از کدام فصل شروع می‌کنید؟",
@@ -182,14 +178,10 @@ const en: Record<MessageKey, string> = {
 
   "home.heroTagline": "Dey2day",
   "home.ctaArchive": "Browse the archive",
-  "home.ctaStory": "Our story",
+  "home.ctaStory": "Bakery story",
   "home.statRecipes": "Recipes archived",
   "home.statCategories": "Categories",
   "home.statArchived": "Archived recipes",
-  "home.featuredEyebrow": "Featured Today",
-  "home.featuredTitle": "Today's selection",
-  "home.featuredDesc":
-    "The three recipes that left the oven most often this week, with the baking date and the details kept in the bakery notebook.",
   "home.allProducts": "All products",
   "home.browseEyebrow": "Browse by Chapter",
   "home.browseTitle": "Which chapter will you begin with?",
@@ -332,14 +324,10 @@ const ar: Record<MessageKey, string> = {
 
   "home.heroTagline": "دِي تو دِي",
   "home.ctaArchive": "تصفّح الأرشيف",
-  "home.ctaStory": "قصتنا",
+  "home.ctaStory": "قصة المخبز",
   "home.statRecipes": "وصفة في الأرشيف",
   "home.statCategories": "الفئات",
   "home.statArchived": "وصفات مؤرشفة",
-  "home.featuredEyebrow": "Featured Today",
-  "home.featuredTitle": "مختارات اليوم",
-  "home.featuredDesc":
-    "ثلاث وصفات خرجت من الفرن أكثر من غيرها هذا الأسبوع، مع تاريخ الخبز والتفاصيل المدوّنة في دفتر الحلويات.",
   "home.allProducts": "كل المنتجات",
   "home.browseEyebrow": "Browse by Chapter",
   "home.browseTitle": "من أي فصل تبدأ؟",

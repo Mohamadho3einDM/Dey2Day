@@ -120,13 +120,19 @@ export default async function HomePage() {
         <Reveal>
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
-              <p className="eyebrow">{t(locale, "home.featuredEyebrow")}</p>
-              <h2 className="mt-4 text-[1.85rem] leading-tight text-plum-deep md:text-[2.4rem]">
-                {t(locale, "home.featuredTitle")}
-              </h2>
-              <p className="mt-3 max-w-lg text-sm leading-8 text-ink-soft">
-                {t(locale, "home.featuredDesc")}
-              </p>
+              {settings.featuredEyebrow && (
+                <p className="eyebrow">{settings.featuredEyebrow}</p>
+              )}
+              {settings.featuredTitle && (
+                <h2 className="mt-4 text-[1.85rem] leading-tight text-plum-deep md:text-[2.4rem]">
+                  {settings.featuredTitle}
+                </h2>
+              )}
+              {settings.featuredDesc && (
+                <p className="mt-3 max-w-lg text-sm leading-8 text-ink-soft">
+                  {settings.featuredDesc}
+                </p>
+              )}
             </div>
             <Link
               href="/catalog"

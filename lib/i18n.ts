@@ -83,6 +83,10 @@ const LOCALIZED_COPY: Record<"en" | "ar", LocalizedCopy> = {
       heroIntro:
         "The living archive of Dey Bakery, where every cake and loaf is kept with its baking date, its ingredients and its story. Some recipes are still baked every day; others survive only on these pages.",
       heroEyebrow: "Est. 1398 — Tehran",
+      featuredEyebrow: "Featured Today",
+      featuredTitle: "Today's selection",
+      featuredDesc:
+        "The three recipes that left the oven most often this week, with the baking date and the details kept in the bakery notebook.",
       partyTitle: "Celebration and event packs",
       partyIntro:
         "For birthdays, gatherings, work ceremonies and any occasion where you would like the sweets to come from the Dey kitchen, we have ready-made packs — from a small gift box to volume orders for events. We arrange the quantity, packaging and custom card together.",
@@ -134,6 +138,10 @@ const LOCALIZED_COPY: Record<"en" | "ar", LocalizedCopy> = {
       heroIntro:
         "الأرشيف الحيّ لحلويات دي، حيث يُحفظ كل كيك وخبز مع تاريخ خبزه ومكوّناته وقصته. بعض الوصفات ما زالت تُخبز كل يوم، وبعضها يبقى حيًّا في هذه الصفحات فقط.",
       heroEyebrow: "تأسست ١٣٩٨ — طهران",
+      featuredEyebrow: "Featured Today",
+      featuredTitle: "مختارات اليوم",
+      featuredDesc:
+        "ثلاث وصفات خرجت من الفرن أكثر من غيرها هذا الأسبوع، بتاريخ الخبز والتفاصيل المسجّلة في دفتر الحلوى.",
       partyTitle: "باقات المناسبات والفعاليّات",
       partyIntro:
         "لأعياد الميلاد واللقاءات والمناسبات المهنية وكل مناسبة تحبّون أن تأتي حلوياتها من مطبخ دي، لدينا باقات جاهزة؛ من صندوق هدايا صغير إلى طلبات كبيرة للفعاليّات. ننسّق الكمية والتغليف والبطاقة الخاصة معًا.",
@@ -200,6 +208,9 @@ export function localizeSettings(settings: SiteSettings, locale: Locale): SiteSe
     "tagline",
     "heroIntro",
     "heroEyebrow",
+    "featuredEyebrow",
+    "featuredTitle",
+    "featuredDesc",
     "partyTitle",
     "partyIntro",
     "partyNote",

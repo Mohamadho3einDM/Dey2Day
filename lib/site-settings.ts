@@ -77,6 +77,9 @@ export interface SiteSettings {
   heroIntro: string;
   heroEyebrow: string;
   heroSlides: string;
+  featuredEyebrow: string;
+  featuredTitle: string;
+  featuredDesc: string;
   partyTitle: string;
   partyIntro: string;
   partyImage: string;
@@ -115,6 +118,10 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     "آرشیو زندهٔ قنادی دی؛ جایی که هر کیک و نان با تاریخ پخت، مواد اولیه و داستانش نگه داشته می‌شود. بعضی دستورها هنوز هر روز پخته می‌شوند و بعضی، فقط در همین صفحه‌ها زنده می‌مانند.",
   heroEyebrow: "Est. 1398 — Tehran",
   heroSlides: JSON.stringify(DEFAULT_HERO_SLIDES),
+  featuredEyebrow: "Featured Today",
+  featuredTitle: "منتخب امروز",
+  featuredDesc:
+    "سه دستوری که این هفته بیشتر از همه از تنور بیرون آمده‌اند؛ با همان تاریخ پخت و جزئیاتی که در دفتر قنادی ثبت شده است.",
   partyTitle: "پک‌های مجالس و ایونت",
   partyIntro:
     "برای تولد، دورهمی، مراسم کاری و هر مناسبتی که دوست دارید شیرینی‌اش از آشپزخانهٔ دی بیاید، پک‌های آماده داریم؛ از جعبهٔ هدیهٔ کوچک تا سفارش حجمی برای ایونت. تعداد، بسته‌بندی و کارت اختصاصی را با هم هماهنگ می‌کنیم.",
@@ -207,6 +214,35 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         placeholder: "Baked slowly in Tehran",
         ltr: true,
         max: 80,
+      },
+    ],
+  },
+  {
+    id: "featured",
+    title: "بخش منتخب امروز",
+    description:
+      "بخش «منتخب امروز» در صفحهٔ اصلی: خط کوچک بالای عنوان، عنوان و متن توضیح. کارت‌های این بخش از محصولاتی می‌آید که در پنل، «نمایش در منتخب امروز» برایشان روشن باشد.",
+    fields: [
+      {
+        key: "featuredTitle",
+        label: "عنوان بخش",
+        placeholder: "منتخب امروز",
+        max: 80,
+      },
+      {
+        key: "featuredEyebrow",
+        label: "خط کوچک بالای عنوان",
+        hint: "خالی بگذارید تا حذف شود.",
+        placeholder: "Featured Today",
+        ltr: true,
+        max: 40,
+      },
+      {
+        key: "featuredDesc",
+        label: "متن توضیح زیر عنوان",
+        hint: "خالی بگذارید تا حذف شود.",
+        kind: "textarea",
+        max: 300,
       },
     ],
   },
@@ -313,7 +349,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       },
       {
         key: "atelierStory",
-        label: "داستان قنادی (متن بخش)",
+        label: "داستان بیکری (متن بخش)",
         hint: "هر پاراگراف را با یک خط خالی از پاراگراف بعدی جدا کنید.",
         kind: "textarea",
         max: 2000,
