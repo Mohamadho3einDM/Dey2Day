@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandWordmark } from "@/components/brand-wordmark";
 import { HeroShowcase } from "@/components/hero-showcase";
 import { PartyPacks } from "@/components/party-packs";
 import { ProductCard } from "@/components/product-card";
@@ -55,7 +56,7 @@ export default async function HomePage() {
             <p className="eyebrow">{settings.heroEyebrow}</p>
 
             <h1 className="mt-6 font-display text-[clamp(3.6rem,10vw,7.2rem)] leading-[0.88] tracking-[-0.03em] text-plum-deep">
-              Dey<span className="text-lilac">2</span>day
+              <BrandWordmark />
             </h1>
 
             <div className="mt-6 flex items-center gap-4">

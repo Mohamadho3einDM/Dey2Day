@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandWordmark } from "./brand-wordmark";
 import { faDigits, telHref, toLatinDigits } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
 import { parsePartyPacks, type SiteSettings } from "@/lib/site-settings";
@@ -73,9 +74,7 @@ export function SiteFooter({
                 className="h-11 w-11 rounded-2xl object-cover shadow-[0_10px_24px_-14px_rgba(0,0,0,0.9)] ring-1 ring-cream/15"
               />
               <span className="leading-none">
-                <span className="block font-display text-[1.45rem] tracking-tight text-cream">
-                  Dey<span className="text-lilac">2</span>day
-                </span>
+                <BrandWordmark className="font-display text-[1.45rem] tracking-tight text-cream" />
                 <span className="mt-1.5 block text-[0.6rem] tracking-[0.34em] text-cream/50">
                   {settings.brandName}
                 </span>

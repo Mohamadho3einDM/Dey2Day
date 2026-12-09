@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandWordmark } from "@/components/brand-wordmark";
 import { t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 
@@ -10,7 +11,7 @@ export default async function NotFound() {
       <div className="hero-glow pointer-events-none absolute inset-0" />
       <div className="relative text-center">
         <Link href="/" className="font-display text-2xl tracking-tight text-plum-deep">
-          Dey<span className="text-lilac">2</span>day
+          <BrandWordmark />
         </Link>
         <p className="mt-12 font-display text-[7rem] leading-none text-plum/15">404</p>
         <h1 className="mt-2 text-2xl font-semibold text-plum-deep">

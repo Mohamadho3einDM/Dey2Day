@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { t, type Locale } from "@/lib/i18n";
+import { BrandWordmark } from "./brand-wordmark";
 import { LocaleSwitcher } from "./locale-switcher";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -52,9 +53,7 @@ export function SiteHeader({ brandName, locale }: { brandName: string; locale: L
             className="h-11 w-11 rounded-2xl object-cover shadow-[0_10px_24px_-14px_rgba(128,0,128,0.8)] ring-1 ring-plum/10 transition-transform duration-500 group-hover:-rotate-3"
           />
           <span className="leading-none">
-            <span className="block font-display text-[1.4rem] tracking-tight text-plum-deep">
-              Dey<span className="text-lilac">2</span>day
-            </span>
+            <BrandWordmark className="font-display text-[1.4rem] tracking-tight text-plum-deep" />
             <span className="mt-1.5 block text-[0.6rem] font-medium tracking-[0.34em] text-ink-soft/80">
               {brandName}
             </span>
