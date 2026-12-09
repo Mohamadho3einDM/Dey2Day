@@ -22,7 +22,13 @@ type Kind =
   | "fish"
   | "coin"
   | "sprout"
-  | "hyacinth";
+  | "hyacinth"
+  | "petal"
+  | "mote"
+  | "citrus"
+  | "leaf"
+  | "candy"
+  | "bat";
 
 interface Particle {
   kind: Kind;
@@ -78,25 +84,12 @@ export function SeasonalFall({ theme }: { theme: SeasonalTheme }) {
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const area = width * height;
-      const count =
-        theme === "christmas"
-          ? clamp(area / 13000, 40, 130)
-          : theme === "yalda"
-            ? clamp(area / 24000, 24, 62)
-            : clamp(area / 95000, 8, 18);
+      const count = densityFor(theme, width * height);
 
       seedCap = Math.round(count);
       particles = [];
       for (let index = 0; index < seedCap; index += 1) {
-        const kind: Kind =
-          theme === "christmas"
-            ? Math.random() < 0.16
-              ? "flake"
-              : "snow"
-            : theme === "yalda"
-              ? "seed"
-              : ITEMS[index % ITEMS.length];
+        const kind = kindFor(theme, index);
         particles.push(makeParticle(kind, width, height, false));
       }
       nextFruit = 1.5;
@@ -195,6 +188,46 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+/** How many particles a theme gets; busier weather means more of them. */
+function densityFor(theme: SeasonalTheme, area: number) {
+  switch (theme) {
+    case "christmas":
+    case "winter":
+      return clamp(area / 13000, 40, 130);
+    case "yalda":
+    case "halloween":
+      return clamp(area / 24000, 24, 62);
+    case "spring":
+    case "autumn":
+      return clamp(area / 30000, 24, 60);
+    case "summer":
+      return clamp(area / 70000, 10, 26);
+    default:
+      return clamp(area / 95000, 8, 18);
+  }
+}
+
+function kindFor(theme: SeasonalTheme, index: number): Kind {
+  switch (theme) {
+    case "christmas":
+      return Math.random() < 0.16 ? "flake" : "snow";
+    case "winter":
+      return Math.random() < 0.2 ? "flake" : "snow";
+    case "yalda":
+      return "seed";
+    case "spring":
+      return "petal";
+    case "summer":
+      return Math.random() < 0.22 ? "citrus" : "mote";
+    case "autumn":
+      return "leaf";
+    case "halloween":
+      return Math.random() < 0.3 ? "bat" : "candy";
+    default:
+      return ITEMS[index % ITEMS.length];
+  }
+}
+
 function makeParticle(kind: Kind, width: number, height: number, fromTop: boolean): Particle {
   const size = sizeFor(kind);
   return {
@@ -208,7 +241,14 @@ function makeParticle(kind: Kind, width: number, height: number, fromTop: boolea
     rot: Math.random() * Math.PI * 2,
     vr: spinFor(kind),
     alpha: 0.55 + Math.random() * 0.45,
-    sway: kind === "snow" || kind === "flake" ? 4 + Math.random() * 16 : 2 + Math.random() * 7,
+    sway:
+      kind === "snow" || kind === "flake"
+        ? 4 + Math.random() * 16
+        : kind === "bat"
+          ? 26 + Math.random() * 26
+          : kind === "leaf"
+            ? 14 + Math.random() * 18
+            : 2 + Math.random() * 7,
     swaySpeed: 0.4 + Math.random() * 0.9,
     phase: Math.random() * Math.PI * 2,
     burstAt: 0,
@@ -225,6 +265,18 @@ function sizeFor(kind: Kind) {
       return 10 + Math.random() * 8;
     case "pomegranate":
       return 26 + Math.random() * 14;
+    case "petal":
+      return 13 + Math.random() * 9;
+    case "mote":
+      return 5 + Math.random() * 8;
+    case "citrus":
+      return 18 + Math.random() * 12;
+    case "leaf":
+      return 22 + Math.random() * 12;
+    case "candy":
+      return 20 + Math.random() * 10;
+    case "bat":
+      return 16 + Math.random() * 10;
     default:
       return 20 + Math.random() * 18;
   }
@@ -240,6 +292,18 @@ function speedFor(kind: Kind) {
       return 28 + Math.random() * 40;
     case "pomegranate":
       return 18 + Math.random() * 10;
+    case "mote":
+      return 7 + Math.random() * 12;
+    case "petal":
+      return 14 + Math.random() * 18;
+    case "citrus":
+      return 13 + Math.random() * 14;
+    case "leaf":
+      return 22 + Math.random() * 20;
+    case "candy":
+      return 16 + Math.random() * 16;
+    case "bat":
+      return 18 + Math.random() * 18;
     default:
       return 14 + Math.random() * 22;
   }
@@ -247,7 +311,8 @@ function speedFor(kind: Kind) {
 
 function spinFor(kind: Kind) {
   if (kind === "seed") return (Math.random() - 0.5) * 3.2;
-  if (kind === "snow") return 0;
+  if (kind === "snow" || kind === "mote") return 0;
+  if (kind === "leaf") return (Math.random() - 0.5) * 1.8;
   return (Math.random() - 0.5) * 1.1;
 }
 
@@ -282,16 +347,30 @@ function burstSeeds(fruit: Particle): Particle[] {
 /* ---------- Sprites ---------- */
 
 function buildSprites(theme: SeasonalTheme): Partial<Record<Kind, HTMLCanvasElement>> {
-  if (theme === "christmas") return { snow: softSnow(), flake: snowflake() };
-  if (theme === "yalda") return { seed: pomegranateSeed(), pomegranate: pomegranate() };
-  return {
-    egg: paintedEgg(),
-    apple: apple(),
-    fish: goldfish(),
-    coin: coin(),
-    sprout: sprout(),
-    hyacinth: hyacinth(),
-  };
+  switch (theme) {
+    case "christmas":
+    case "winter":
+      return { snow: softSnow(), flake: snowflake() };
+    case "yalda":
+      return { seed: pomegranateSeed(), pomegranate: pomegranate() };
+    case "spring":
+      return { petal: springPetal() };
+    case "summer":
+      return { mote: sunMote(), citrus: citrusSlice() };
+    case "autumn":
+      return { leaf: mapleLeaf() };
+    case "halloween":
+      return { candy: wrappedCandy(), bat: fruitBat() };
+    default:
+      return {
+        egg: paintedEgg(),
+        apple: apple(),
+        fish: goldfish(),
+        coin: coin(),
+        sprout: sprout(),
+        hyacinth: hyacinth(),
+      };
+  }
 }
 
 function makeSprite(draw: (c: CanvasRenderingContext2D) => void) {
@@ -626,5 +705,244 @@ function hyacinth() {
       c.fillStyle = bloom;
       c.fill();
     }
+  });
+}
+
+function springPetal() {
+  return makeSprite((c) => {
+    const skin = c.createRadialGradient(48, 40, 4, 60, 62, 48);
+    skin.addColorStop(0, "#ffe8f0");
+    skin.addColorStop(0.4, "#f78bae");
+    skin.addColorStop(0.85, "#d1477a");
+    skin.addColorStop(1, "#8c1c42");
+
+    c.beginPath();
+    c.moveTo(60, 14);
+    c.bezierCurveTo(92, 38, 88, 82, 60, 104);
+    c.bezierCurveTo(32, 82, 28, 38, 60, 14);
+    c.closePath();
+    c.fillStyle = skin;
+    c.fill();
+
+    c.beginPath();
+    c.ellipse(52, 46, 6, 14, -0.5, 0, Math.PI * 2);
+    c.fillStyle = "rgba(255,255,255,0.5)";
+    c.fill();
+  });
+}
+
+function sunMote() {
+  return makeSprite((c) => {
+    const glow = c.createRadialGradient(60, 60, 2, 60, 60, 56);
+    glow.addColorStop(0, "rgba(255,251,214,1)");
+    glow.addColorStop(0.34, "rgba(255,206,86,0.9)");
+    glow.addColorStop(0.72, "rgba(239,138,28,0.32)");
+    glow.addColorStop(1, "rgba(239,138,28,0)");
+    c.fillStyle = glow;
+    c.beginPath();
+    c.arc(60, 60, 56, 0, Math.PI * 2);
+    c.fill();
+  });
+}
+
+function citrusSlice() {
+  return makeSprite((c) => {
+    c.beginPath();
+    c.arc(60, 60, 52, 0, Math.PI * 2);
+    c.fillStyle = "#fff6d8";
+    c.fill();
+
+    const flesh = c.createRadialGradient(48, 44, 4, 60, 60, 46);
+    flesh.addColorStop(0, "#fffbd8");
+    flesh.addColorStop(0.42, "#ffe066");
+    flesh.addColorStop(1, "#dc9a0b");
+    c.beginPath();
+    c.arc(60, 60, 44, 0, Math.PI * 2);
+    c.fillStyle = flesh;
+    c.fill();
+
+    c.strokeStyle = "#fff6d8";
+    c.lineWidth = 4;
+    for (let spoke = 0; spoke < 4; spoke += 1) {
+      c.save();
+      c.translate(60, 60);
+      c.rotate((Math.PI / 4) * spoke);
+      c.beginPath();
+      c.moveTo(0, -42);
+      c.lineTo(0, 42);
+      c.stroke();
+      c.restore();
+    }
+
+    c.beginPath();
+    c.arc(60, 60, 7, 0, Math.PI * 2);
+    c.fillStyle = "#fff6d8";
+    c.fill();
+
+    c.beginPath();
+    c.ellipse(44, 44, 10, 6, -0.5, 0, Math.PI * 2);
+    c.fillStyle = "rgba(255,255,255,0.45)";
+    c.fill();
+  });
+}
+
+function mapleLeaf() {
+  return makeSprite((c) => {
+    const leaf = c.createLinearGradient(30, 20, 90, 100);
+    leaf.addColorStop(0, "#ffd27a");
+    leaf.addColorStop(0.46, "#e08b1f");
+    leaf.addColorStop(1, "#a4470c");
+
+    c.strokeStyle = "#7a4a1c";
+    c.lineWidth = 5;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(60, 92);
+    c.lineTo(60, 110);
+    c.stroke();
+
+    c.beginPath();
+    c.moveTo(60, 10);
+    c.lineTo(70, 30);
+    c.lineTo(84, 25);
+    c.lineTo(80, 42);
+    c.lineTo(96, 46);
+    c.lineTo(84, 58);
+    c.lineTo(98, 68);
+    c.lineTo(81, 72);
+    c.lineTo(86, 86);
+    c.lineTo(70, 82);
+    c.lineTo(66, 96);
+    c.lineTo(60, 86);
+    c.lineTo(54, 96);
+    c.lineTo(50, 82);
+    c.lineTo(34, 86);
+    c.lineTo(39, 72);
+    c.lineTo(22, 68);
+    c.lineTo(36, 58);
+    c.lineTo(24, 46);
+    c.lineTo(40, 42);
+    c.lineTo(36, 25);
+    c.lineTo(50, 30);
+    c.closePath();
+    c.fillStyle = leaf;
+    c.fill();
+
+    c.strokeStyle = "rgba(122,74,28,0.4)";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(60, 34);
+    c.lineTo(60, 88);
+    c.moveTo(60, 52);
+    c.lineTo(44, 42);
+    c.moveTo(60, 52);
+    c.lineTo(76, 42);
+    c.moveTo(60, 72);
+    c.lineTo(46, 64);
+    c.moveTo(60, 72);
+    c.lineTo(74, 64);
+    c.stroke();
+  });
+}
+
+function wrappedCandy() {
+  return makeSprite((c) => {
+    const wrap = c.createLinearGradient(16, 30, 104, 82);
+    wrap.addColorStop(0, "#a45fd0");
+    wrap.addColorStop(1, "#4a1f6b");
+
+    c.fillStyle = wrap;
+    c.beginPath();
+    c.moveTo(46, 52);
+    c.lineTo(12, 30);
+    c.lineTo(20, 52);
+    c.lineTo(12, 74);
+    c.closePath();
+    c.fill();
+
+    c.beginPath();
+    c.moveTo(74, 52);
+    c.lineTo(108, 30);
+    c.lineTo(100, 52);
+    c.lineTo(108, 74);
+    c.closePath();
+    c.fill();
+
+    const body = c.createRadialGradient(46, 36, 4, 60, 52, 40);
+    body.addColorStop(0, "#ffd0a1");
+    body.addColorStop(0.36, "#f0872c");
+    body.addColorStop(1, "#a2460c");
+    c.beginPath();
+    c.ellipse(60, 52, 32, 24, 0, 0, Math.PI * 2);
+    c.fillStyle = body;
+    c.fill();
+
+    c.strokeStyle = "rgba(123,63,160,0.55)";
+    c.lineWidth = 5;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(42, 40);
+    c.bezierCurveTo(52, 48, 66, 48, 78, 40);
+    c.moveTo(40, 64);
+    c.bezierCurveTo(52, 56, 66, 56, 80, 64);
+    c.stroke();
+
+    c.beginPath();
+    c.ellipse(48, 40, 10, 6, -0.35, 0, Math.PI * 2);
+    c.fillStyle = "rgba(255,255,255,0.35)";
+    c.fill();
+  });
+}
+
+function fruitBat() {
+  return makeSprite((c) => {
+    const wing = c.createLinearGradient(10, 30, 110, 90);
+    wing.addColorStop(0, "#4d2766");
+    wing.addColorStop(0.55, "#331a45");
+    wing.addColorStop(1, "#1b0c25");
+
+    c.fillStyle = wing;
+    c.beginPath();
+    c.moveTo(60, 44);
+    c.bezierCurveTo(44, 26, 26, 28, 12, 40);
+    c.bezierCurveTo(24, 46, 22, 62, 30, 74);
+    c.bezierCurveTo(38, 62, 46, 66, 56, 74);
+    c.closePath();
+    c.fill();
+
+    c.beginPath();
+    c.moveTo(60, 44);
+    c.bezierCurveTo(76, 26, 94, 28, 108, 40);
+    c.bezierCurveTo(96, 46, 98, 62, 90, 74);
+    c.bezierCurveTo(82, 62, 74, 66, 64, 74);
+    c.closePath();
+    c.fill();
+
+    c.beginPath();
+    c.ellipse(60, 58, 13, 20, 0, 0, Math.PI * 2);
+    c.fillStyle = "#2a1338";
+    c.fill();
+
+    c.beginPath();
+    c.moveTo(53, 40);
+    c.lineTo(57, 28);
+    c.lineTo(61, 38);
+    c.closePath();
+    c.fillStyle = "#2a1338";
+    c.fill();
+    c.beginPath();
+    c.moveTo(67, 40);
+    c.lineTo(63, 28);
+    c.lineTo(59, 38);
+    c.closePath();
+    c.fill();
+
+    c.fillStyle = "#ffc857";
+    c.beginPath();
+    c.arc(55, 54, 2.6, 0, Math.PI * 2);
+    c.fill();
+    c.beginPath();
+    c.arc(65, 54, 2.6, 0, Math.PI * 2);
+    c.fill();
   });
 }

@@ -722,6 +722,196 @@
   box-shadow: 0 14px 30px -16px rgba(10, 74, 70, 0.7);
 }
 
+/* Spring — blossom pink, fresh green and tulip red */
+[data-season="spring"] {
+  --color-cream: #fbf8f3;
+  --color-shell: #fffdf8;
+  --color-ink: #23301f;
+  --color-ink-soft: #5c6b55;
+  --color-plum: #d1477a;
+  --color-plum-deep: #7c1f43;
+  --color-plum-night: #2b1220;
+  --color-lilac: #6aa84f;
+  --color-lilac-soft: #fbe6ee;
+  --color-goose: #4f8c3c;
+  --color-mint: #dcefc9;
+  --color-blush: #fbd3dd;
+  --color-sand: #f0e7d8;
+  --shadow-soft: 0 30px 70px -45px rgba(124, 31, 67, 0.4);
+  --shadow-card: 0 18px 40px -30px rgba(124, 31, 67, 0.3);
+}
+
+[data-season="spring"] .season-wash {
+  background:
+    radial-gradient(54% 46% at 94% -4%, rgba(209, 71, 122, 0.18), transparent 70%),
+    radial-gradient(42% 36% at 0% 18%, rgba(106, 168, 79, 0.18), transparent 70%),
+    radial-gradient(62% 52% at 52% 108%, rgba(240, 192, 74, 0.16), transparent 74%);
+}
+
+[data-season="spring"] .hero-glow {
+  background:
+    radial-gradient(58% 58% at 72% 22%, rgba(209, 71, 122, 0.22), transparent 72%),
+    radial-gradient(46% 46% at 14% 78%, rgba(106, 168, 79, 0.24), transparent 72%),
+    radial-gradient(38% 38% at 92% 88%, rgba(240, 192, 74, 0.24), transparent 72%);
+}
+
+[data-season="spring"] .btn-primary {
+  background: linear-gradient(120deg, #7c1f43 0%, #d1477a 55%, #f07aa0 100%);
+  box-shadow: 0 14px 30px -16px rgba(124, 31, 67, 0.7);
+}
+
+/* Summer — sun orange, sky blue and lemon */
+[data-season="summer"] {
+  --color-cream: #fdf9f2;
+  --color-shell: #fffdf7;
+  --color-ink: #2d2519;
+  --color-ink-soft: #6d6150;
+  --color-plum: #e06a2c;
+  --color-plum-deep: #8c3312;
+  --color-plum-night: #2a1708;
+  --color-lilac: #1f8fb8;
+  --color-lilac-soft: #fdeedd;
+  --color-goose: #d99a1f;
+  --color-mint: #cfe6a8;
+  --color-blush: #ffd9c4;
+  --color-sand: #f1e6d2;
+  --shadow-soft: 0 30px 70px -45px rgba(140, 51, 18, 0.4);
+  --shadow-card: 0 18px 40px -30px rgba(140, 51, 18, 0.3);
+}
+
+[data-season="summer"] .season-wash {
+  background:
+    radial-gradient(56% 46% at 92% -4%, rgba(224, 106, 44, 0.18), transparent 70%),
+    radial-gradient(44% 38% at 0% 16%, rgba(31, 143, 184, 0.16), transparent 70%),
+    radial-gradient(64% 52% at 50% 108%, rgba(217, 154, 31, 0.16), transparent 74%);
+}
+
+[data-season="summer"] .hero-glow {
+  background:
+    radial-gradient(58% 58% at 72% 22%, rgba(224, 106, 44, 0.24), transparent 72%),
+    radial-gradient(46% 46% at 14% 78%, rgba(31, 143, 184, 0.22), transparent 72%),
+    radial-gradient(38% 38% at 92% 88%, rgba(245, 200, 80, 0.3), transparent 72%);
+}
+
+[data-season="summer"] .btn-primary {
+  background: linear-gradient(120deg, #8c3312 0%, #e06a2c 55%, #f5a04a 100%);
+  box-shadow: 0 14px 30px -16px rgba(140, 51, 18, 0.7);
+}
+
+/* Autumn — maple orange, honey and acorn brown */
+[data-season="autumn"] {
+  --color-cream: #fbf6ec;
+  --color-shell: #fffaf1;
+  --color-ink: #2e2013;
+  --color-ink-soft: #6f5b45;
+  --color-plum: #b4551e;
+  --color-plum-deep: #5c2408;
+  --color-plum-night: #241206;
+  --color-lilac: #d9a02a;
+  --color-lilac-soft: #f8ebd3;
+  --color-goose: #8a6a1f;
+  --color-mint: #e6d6a8;
+  --color-blush: #f3c9a6;
+  --color-sand: #ece0c9;
+  --shadow-soft: 0 30px 70px -45px rgba(92, 36, 8, 0.42);
+  --shadow-card: 0 18px 40px -30px rgba(92, 36, 8, 0.32);
+}
+
+[data-season="autumn"] .season-wash {
+  background:
+    radial-gradient(54% 46% at 94% -2%, rgba(180, 85, 30, 0.2), transparent 70%),
+    radial-gradient(44% 38% at 0% 16%, rgba(217, 160, 42, 0.18), transparent 70%),
+    radial-gradient(64% 54% at 46% 108%, rgba(122, 74, 28, 0.16), transparent 74%);
+}
+
+[data-season="autumn"] .hero-glow {
+  background:
+    radial-gradient(58% 58% at 72% 22%, rgba(217, 127, 46, 0.26), transparent 72%),
+    radial-gradient(46% 46% at 14% 78%, rgba(217, 160, 42, 0.26), transparent 72%),
+    radial-gradient(38% 38% at 92% 88%, rgba(140, 65, 20, 0.2), transparent 72%);
+}
+
+[data-season="autumn"] .btn-primary {
+  background: linear-gradient(120deg, #5c2408 0%, #b4551e 55%, #d97f2e 100%);
+  box-shadow: 0 14px 30px -16px rgba(92, 36, 8, 0.7);
+}
+
+/* Winter — ice blue, snowfall and clear frost */
+[data-season="winter"] {
+  --color-cream: #f5f9fc;
+  --color-shell: #ffffff;
+  --color-ink: #152433;
+  --color-ink-soft: #4f6478;
+  --color-plum: #2b6fa8;
+  --color-plum-deep: #12324f;
+  --color-plum-night: #08192b;
+  --color-lilac: #8fc3e0;
+  --color-lilac-soft: #e5f2fb;
+  --color-goose: #5d8fb5;
+  --color-mint: #d3e8f5;
+  --color-blush: #e6eef8;
+  --color-sand: #e6edf3;
+  --shadow-soft: 0 30px 70px -45px rgba(18, 50, 79, 0.4);
+  --shadow-card: 0 18px 40px -30px rgba(18, 50, 79, 0.3);
+}
+
+[data-season="winter"] .season-wash {
+  background:
+    radial-gradient(56% 46% at 92% -4%, rgba(43, 111, 168, 0.16), transparent 70%),
+    radial-gradient(44% 38% at 0% 14%, rgba(143, 195, 224, 0.22), transparent 70%),
+    radial-gradient(66% 54% at 50% 108%, rgba(93, 143, 181, 0.16), transparent 74%);
+}
+
+[data-season="winter"] .hero-glow {
+  background:
+    radial-gradient(58% 58% at 72% 22%, rgba(43, 111, 168, 0.2), transparent 72%),
+    radial-gradient(46% 46% at 14% 78%, rgba(143, 195, 224, 0.28), transparent 72%),
+    radial-gradient(38% 38% at 92% 88%, rgba(93, 143, 181, 0.22), transparent 72%);
+}
+
+[data-season="winter"] .btn-primary {
+  background: linear-gradient(120deg, #12324f 0%, #2b6fa8 55%, #4d97cf 100%);
+  box-shadow: 0 14px 30px -16px rgba(18, 50, 79, 0.7);
+}
+
+/* Halloween — pumpkin orange, night violet and candy */
+[data-season="halloween"] {
+  --color-cream: #f8f3e9;
+  --color-shell: #fffdf6;
+  --color-ink: #241a2c;
+  --color-ink-soft: #5f5368;
+  --color-plum: #d2691e;
+  --color-plum-deep: #6b2f08;
+  --color-plum-night: #1a1023;
+  --color-lilac: #7b3fa0;
+  --color-lilac-soft: #f4e6d6;
+  --color-goose: #8a5a1f;
+  --color-mint: #d8c9a2;
+  --color-blush: #f2c9a4;
+  --color-sand: #e9dfcc;
+  --shadow-soft: 0 30px 70px -45px rgba(43, 20, 56, 0.45);
+  --shadow-card: 0 18px 40px -30px rgba(43, 20, 56, 0.34);
+}
+
+[data-season="halloween"] .season-wash {
+  background:
+    radial-gradient(54% 46% at 92% -4%, rgba(210, 105, 30, 0.18), transparent 70%),
+    radial-gradient(44% 38% at 0% 16%, rgba(123, 63, 160, 0.16), transparent 70%),
+    radial-gradient(64% 54% at 48% 108%, rgba(107, 47, 8, 0.16), transparent 74%);
+}
+
+[data-season="halloween"] .hero-glow {
+  background:
+    radial-gradient(58% 58% at 72% 22%, rgba(210, 105, 30, 0.24), transparent 72%),
+    radial-gradient(46% 46% at 14% 78%, rgba(123, 63, 160, 0.2), transparent 72%),
+    radial-gradient(38% 38% at 92% 88%, rgba(255, 200, 87, 0.22), transparent 72%);
+}
+
+[data-season="halloween"] .btn-primary {
+  background: linear-gradient(120deg, #2c1438 0%, #7b3fa0 46%, #d2691e 100%);
+  box-shadow: 0 14px 30px -16px rgba(43, 20, 56, 0.7);
+}
+
 /* Dark mode keeps the seasonal hues but lifts them for readable text. */
 .dark [data-season="yalda"] {
   --color-ink: #f7e9ee;
@@ -760,6 +950,71 @@
   --color-mint: #1c3a24;
   --color-blush: #3a2a20;
   --color-sand: #2e2a1c;
+}
+
+.dark [data-season="spring"] {
+  --color-ink: #f7eef3;
+  --color-ink-soft: #c6aeb8;
+  --color-plum: #f394b4;
+  --color-plum-deep: #ffe8f0;
+  --color-lilac: #9fd67e;
+  --color-lilac-soft: #341c28;
+  --color-goose: #a8d68e;
+  --color-mint: #1e3320;
+  --color-blush: #45202d;
+  --color-sand: #2f271c;
+}
+
+.dark [data-season="summer"] {
+  --color-ink: #fdf1e2;
+  --color-ink-soft: #cfb699;
+  --color-plum: #ffa564;
+  --color-plum-deep: #ffeadd;
+  --color-lilac: #7cd0ee;
+  --color-lilac-soft: #3a2415;
+  --color-goose: #f0c46a;
+  --color-mint: #2a3a1c;
+  --color-blush: #4a2416;
+  --color-sand: #33281a;
+}
+
+.dark [data-season="autumn"] {
+  --color-ink: #f8ecdf;
+  --color-ink-soft: #cdb49a;
+  --color-plum: #f0955a;
+  --color-plum-deep: #ffe9d9;
+  --color-lilac: #f0c06a;
+  --color-lilac-soft: #3a2614;
+  --color-goose: #d9b57a;
+  --color-mint: #33301c;
+  --color-blush: #452614;
+  --color-sand: #322718;
+}
+
+.dark [data-season="winter"] {
+  --color-ink: #eaf3fb;
+  --color-ink-soft: #a7bfd3;
+  --color-plum: #86c4ec;
+  --color-plum-deep: #e8f5ff;
+  --color-lilac: #c4e4f7;
+  --color-lilac-soft: #16293c;
+  --color-goose: #9cc0d8;
+  --color-mint: #14283a;
+  --color-blush: #1d3048;
+  --color-sand: #24303c;
+}
+
+.dark [data-season="halloween"] {
+  --color-ink: #f7e9f5;
+  --color-ink-soft: #c2aec8;
+  --color-plum: #f6a04d;
+  --color-plum-deep: #ffe6cd;
+  --color-lilac: #c79ae8;
+  --color-lilac-soft: #321c40;
+  --color-goose: #c9a469;
+  --color-mint: #2c2418;
+  --color-blush: #43213a;
+  --color-sand: #2f2718;
 }
 
 /* Falling particles (snow, pomegranate seeds, haft-sin items) sit above the

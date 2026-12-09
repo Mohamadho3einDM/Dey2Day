@@ -70,7 +70,7 @@ export const DEFAULT_PARTY_PACKS: PartyPack[] = [
 ];
 
 export interface SiteSettings {
-  /** Seasonal look of the store front: "none" | "yalda" | "christmas" | "nowruz". */
+  /** Seasonal look of the store front; see `SEASONAL_THEMES` in lib/seasonal-theme.ts. */
   seasonalTheme: string;
   brandName: string;
   tagline: string;
@@ -155,7 +155,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       {
         key: "seasonalTheme",
         label: "تم سایت",
-        hint: "«تم همیشگی» همان پوستهٔ بنفش همیشگی است. تم یلدا، کریسمس و نوروز را می‌توانید هر زمان با همین انتخاب عوض کنید.",
+        hint: "«تم همیشگی» همان پوستهٔ بنفش همیشگی است. تم‌های بهار، تابستان، پاییز، زمستان، هالویین، یلدا، کریسمس و نوروز را می‌توانید هر زمان با همین انتخاب عوض کنید.",
         kind: "season",
         max: 30,
       },

@@ -6,7 +6,17 @@
  * touching the database.
  */
 
-export const SEASONAL_THEMES = ["none", "yalda", "christmas", "nowruz"] as const;
+export const SEASONAL_THEMES = [
+  "none",
+  "spring",
+  "summer",
+  "autumn",
+  "winter",
+  "halloween",
+  "yalda",
+  "christmas",
+  "nowruz",
+] as const;
 
 export type SeasonalTheme = (typeof SEASONAL_THEMES)[number];
 
@@ -26,6 +36,36 @@ export const SEASONAL_THEME_OPTIONS: SeasonalThemeOption[] = [
     label: "تم همیشگی",
     hint: "پوستهٔ بنفش همیشگی سایت، بدون المان مناسبتی.",
     swatch: ["#800080", "#c084fc", "#fbf8f4"],
+  },
+  {
+    id: "spring",
+    label: "بهار",
+    hint: "شکوفهٔ صورتی، سبزهٔ تازه و لاله‌های بهاری.",
+    swatch: ["#d1477a", "#6aa84f", "#fbf8f3"],
+  },
+  {
+    id: "summer",
+    label: "تابستان",
+    hint: "نارنجی آفتاب، آسمان آبی و برش لیمو.",
+    swatch: ["#e06a2c", "#1f8fb8", "#fdf9f2"],
+  },
+  {
+    id: "autumn",
+    label: "پاییز",
+    hint: "نارنجی برگ افرا، عسل و بلوط پاییزی.",
+    swatch: ["#b4551e", "#d9a02a", "#fbf6ec"],
+  },
+  {
+    id: "winter",
+    label: "زمستان",
+    hint: "آبی یخی، دانهٔ برف و قندیل‌های شفاف.",
+    swatch: ["#2b6fa8", "#8fc3e0", "#f5f9fc"],
+  },
+  {
+    id: "halloween",
+    label: "هالویین",
+    hint: "کدو تنبل نارنجی، شب بنفش و آب‌نبات.",
+    swatch: ["#d2691e", "#7b3fa0", "#f8f3e9"],
   },
   {
     id: "yalda",
