@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvoiceActions } from "@/components/admin/accounting/invoice-actions";
+import { InvoiceDocument } from "@/components/admin/accounting/invoice-document";
 import { PrintButton } from "@/components/admin/accounting/print-button";
 import { faNumber, formatFaDate } from "@/lib/format";
 import { getInvoice } from "@/lib/accounting/invoices";
@@ -10,7 +11,6 @@ import {
   INVOICE_STATUS_TONES,
   PAYMENT_METHOD_LABELS,
   formatMoney,
-  formatQuantity,
   todayIso,
 } from "@/lib/accounting/utils";
 
@@ -28,23 +28,31 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
   const payments = await listPayments({ invoiceId: id, limit: 50 });
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto min-w-0 max-w-5xl">
       <style>{`
         @media print {
-          body { background: #fff; }
+          @page { size: A4; margin: 12mm; }
+          html, body { background: #fff !important; }
           .no-print { display: none !important; }
-          .print-sheet {
+          .print-area { display: block !important; width: 100% !important; }
+          .invoice-sheet {
             border: 0 !important;
             box-shadow: none !important;
+            border-radius: 0 !important;
             padding: 0 !important;
-            background: #fff !important;
+            max-width: none !important;
           }
-          @page { margin: 14mm; }
+          .invoice-sheet table { font-size: 10pt; }
+          .invoice-sheet tr { break-inside: avoid; }
+          .invoice-sheet * {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
         }
       `}</style>
 
       <div className="no-print flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <Link
             href="/admin/accounting/invoices"
             className="inline-flex items-center gap-1.5 text-xs text-ink-soft transition hover:text-plum"
@@ -59,7 +67,9 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
             فاکتور شمارهٔ {faNumber(invoice.number)}
           </h1>
           <p className="mt-1.5 text-sm text-ink-soft">
-            {invoice.customerName} — {formatFaDate(invoice.issueDate)}
+            {invoice.customerName}
+            {invoice.customerCode ? ` (${invoice.customerCode})` : ""} —{" "}
+            {formatFaDate(invoice.issueDate)}
           </p>
         </div>
 
@@ -75,110 +85,15 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.5fr_0.9fr]">
-        <section className="print-sheet rounded-3xl border border-plum/10 bg-white p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-plum/10 pb-5">
-            <div>
-              <p className="font-display text-xl text-plum-deep">
-                Dey<span className="text-lilac">2</span>day
-              </p>
-              <p className="mt-1 text-[0.72rem] text-ink-soft">قنادی دی — آرشیو و کارگاه</p>
-              <p className="mt-0.5 text-[0.68rem] text-ink-soft/70">مازندران، تنکابن</p>
-            </div>
-            <div className="text-end">
-              <p className="text-[0.72rem] text-ink-soft">شمارهٔ فاکتور</p>
-              <p className="text-lg font-semibold text-plum-deep">{faNumber(invoice.number)}</p>
-              <p className="mt-1 text-[0.72rem] text-ink-soft">
-                {formatFaDate(invoice.issueDate)}
-              </p>
-            </div>
-          </div>
+      <div className="mt-6 grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="print-area min-w-0">
+          <InvoiceDocument invoice={invoice} />
+        </div>
 
-          <div className="grid gap-3 py-4 text-[0.8rem] sm:grid-cols-2">
-            <p>
-              <span className="text-ink-soft">خریدار: </span>
-              <span className="font-medium text-ink">{invoice.customerName}</span>
-            </p>
-            <p>
-              <span className="text-ink-soft">تماس: </span>
-              <span className="text-ink" dir="ltr">
-                {invoice.customerPhone || "—"}
-              </span>
-            </p>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] border-collapse text-[0.8rem]">
-              <thead>
-                <tr className="border-y border-plum/10 text-[0.68rem] text-ink-soft/70">
-                  <th className="py-2 text-start font-medium">#</th>
-                  <th className="py-2 text-start font-medium">شرح</th>
-                  <th className="py-2 text-start font-medium">تعداد</th>
-                  <th className="py-2 text-start font-medium">قیمت واحد</th>
-                  <th className="py-2 text-start font-medium">تخفیف</th>
-                  <th className="py-2 text-end font-medium">جمع</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-plum/6">
-                {invoice.items.map((item, index) => (
-                  <tr key={item.id}>
-                    <td className="py-2.5 text-ink-soft">{faNumber(index + 1)}</td>
-                    <td className="py-2.5 text-ink">
-                      {item.title}
-                      <span className="text-[0.68rem] text-ink-soft/70"> ({item.unit})</span>
-                    </td>
-                    <td className="py-2.5 text-ink-soft">{formatQuantity(item.quantity)}</td>
-                    <td className="py-2.5 text-ink-soft">{faNumber(item.unitPrice)}</td>
-                    <td className="py-2.5 text-ink-soft">{faNumber(item.discount)}</td>
-                    <td className="py-2.5 text-end font-medium text-ink">
-                      {faNumber(item.lineTotal)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="mt-4 flex flex-col items-end gap-1.5 border-t border-plum/10 pt-4 text-[0.82rem]">
-            <p className="flex w-full max-w-xs justify-between">
-              <span className="text-ink-soft">جمع اقلام</span>
-              <span>{formatMoney(invoice.subtotal)}</span>
-            </p>
-            <p className="flex w-full max-w-xs justify-between">
-              <span className="text-ink-soft">تخفیف</span>
-              <span>{formatMoney(invoice.discount)}</span>
-            </p>
-            <p className="flex w-full max-w-xs justify-between border-t border-plum/10 pt-1.5 font-semibold text-plum-deep">
-              <span>مبلغ نهایی</span>
-              <span>{formatMoney(invoice.total)}</span>
-            </p>
-            <p className="flex w-full max-w-xs justify-between">
-              <span className="text-ink-soft">پرداخت‌شده</span>
-              <span className="text-goose">{formatMoney(invoice.paid)}</span>
-            </p>
-            <p className="flex w-full max-w-xs justify-between">
-              <span className="text-ink-soft">مانده</span>
-              <span className={invoice.balance > 0 ? "text-amber-700" : "text-goose"}>
-                {formatMoney(invoice.balance)}
-              </span>
-            </p>
-          </div>
-
-          {invoice.note && (
-            <p className="mt-4 rounded-xl bg-cream/70 px-3 py-2 text-[0.76rem] leading-6 text-ink-soft">
-              {invoice.note}
-            </p>
-          )}
-
-          <p className="mt-6 border-t border-plum/10 pt-3 text-[0.68rem] text-ink-soft/60">
-            این فاکتور با سامانهٔ آرشیو قنادی دی صادر شده است. مبالغ به تومان است.
-          </p>
-        </section>
-
-        <div className="no-print space-y-5">
+        <div className="no-print min-w-0 space-y-5">
           <section className="rounded-3xl border border-plum/10 bg-lilac-soft/40 p-5">
             <h2 className="text-sm font-semibold text-plum-deep">وضعیت پرداخت</h2>
-            <p className="mt-2 text-[0.8rem] text-ink-soft">
+            <p className="mt-2 text-[0.8rem] leading-6 text-ink-soft">
               مبلغ فاکتور {formatMoney(invoice.total)} — دریافتی {formatMoney(invoice.paid)} —
               مانده {formatMoney(invoice.balance)}
             </p>
@@ -214,7 +129,9 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
                       {formatFaDate(payment.paidAt)} —{" "}
                       {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
                     </span>
-                    <span className="font-medium text-ink">{formatMoney(payment.amount)}</span>
+                    <span className="shrink-0 font-medium text-ink">
+                      {formatMoney(payment.amount)}
+                    </span>
                   </li>
                 ))}
               </ul>

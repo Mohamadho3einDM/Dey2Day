@@ -1,5 +1,6 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import {
+  ACCOUNTING_COLUMN_UPGRADES,
   ACCOUNTING_STATEMENTS,
   DEFAULT_EXPENSE_CATEGORIES,
   PRODUCT_COLUMN_UPGRADES,
@@ -19,6 +20,48 @@ async function upgradeProductColumns(DB: D1Database): Promise<void> {
       // The column already exists on this database.
     }
   }
+}
+
+/** Adds the customer-code columns to an accounting database that predates them. */
+async function upgradeAccountingColumns(DB: D1Database): Promise<void> {
+  for (const sql of ACCOUNTING_COLUMN_UPGRADES) {
+    try {
+      await DB.prepare(sql).run();
+    } catch {
+      // The column already exists on this database.
+    }
+  }
+}
+
+/** Gives every fixed customer of an older database a stable C-1001 style code. */
+async function backfillCustomerCodes(DB: D1Database): Promise<void> {
+  const { results } = await DB.prepare(
+    "SELECT id, code FROM customers WHERE code = '' OR code IS NULL ORDER BY created_at ASC, name ASC",
+  ).all<{ id: string; code: string | null }>();
+  if (results.length === 0) return;
+
+  const max = await DB.prepare(
+    "SELECT COALESCE(MAX(CAST(SUBSTR(code, 3) AS INTEGER)), 1000) AS next FROM customers WHERE code LIKE 'C-%'",
+  ).first<{ next: number }>();
+  let next = Number(max?.next ?? 1000) + 1;
+
+  await DB.batch(
+    results.map((row) =>
+      DB.prepare("UPDATE customers SET code = ? WHERE id = ?").bind(
+        `C-${next++}`,
+        row.id,
+      ),
+    ),
+  );
+}
+
+/** Copies the customer code onto old invoices that were filed before codes existed. */
+async function backfillInvoiceCustomerCodes(DB: D1Database): Promise<void> {
+  await DB.prepare(
+    `UPDATE invoices
+        SET customer_code = COALESCE((SELECT c.code FROM customers c WHERE c.id = invoices.customer_id), '')
+      WHERE (customer_code = '' OR customer_code IS NULL) AND customer_id IS NOT NULL`,
+  ).run();
 }
 
 async function seedExpenseCategories(DB: D1Database): Promise<void> {
@@ -73,6 +116,9 @@ async function bootstrap(): Promise<D1Database> {
   await DB.batch(SCHEMA_STATEMENTS.map((sql) => DB.prepare(sql)));
   await upgradeProductColumns(DB);
   await DB.batch(ACCOUNTING_STATEMENTS.map((sql) => DB.prepare(sql)));
+  await upgradeAccountingColumns(DB);
+  await backfillCustomerCodes(DB);
+  await backfillInvoiceCustomerCodes(DB);
   await seedExpenseCategories(DB);
 
   const row = await DB.prepare("SELECT COUNT(*) AS count FROM products").first<{

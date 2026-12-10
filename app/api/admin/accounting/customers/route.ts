@@ -28,8 +28,11 @@ export async function POST(request: Request) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   try {
-    const customer = await createCustomer(parsed.value);
-    return NextResponse.json({ customer }, { status: 201 });
+    const result = await createCustomer(parsed.value);
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    return NextResponse.json({ customer: result.customer }, { status: 201 });
   } catch (error) {
     console.error("createCustomer failed", error);
     return NextResponse.json({ error: "ثبت مشتری ناموفق بود." }, { status: 500 });

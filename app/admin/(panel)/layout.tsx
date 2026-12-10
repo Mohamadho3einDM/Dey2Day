@@ -18,8 +18,8 @@ export default async function AdminPanelLayout({
   if (!(await isAuthenticated())) redirect("/admin/login");
 
   return (
-    <div dir="rtl" lang="fa" className="flex min-h-dvh bg-[#f7f2ed]">
-      <aside className="sticky top-0 hidden h-dvh w-[264px] shrink-0 flex-col border-l border-plum/10 bg-white/60 p-6 backdrop-blur lg:flex">
+    <div dir="rtl" lang="fa" className="flex min-h-dvh bg-[#f7f2ed] print:bg-white">
+      <aside className="sticky top-0 hidden h-dvh w-[264px] shrink-0 flex-col border-l border-plum/10 bg-white/60 p-6 backdrop-blur lg:flex print:hidden">
         <Link href="/" className="flex items-center gap-3">
           <img
             src="/brand/dey-logo-256.webp"
@@ -54,7 +54,7 @@ export default async function AdminPanelLayout({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-plum/10 bg-cream/85 px-5 py-3 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-plum/10 bg-cream/85 px-5 py-3 backdrop-blur lg:hidden print:hidden">
           <Link href="/admin" className="font-display text-lg text-plum-deep">
             Dey<span className="text-lilac">2</span>day
           </Link>
@@ -64,7 +64,7 @@ export default async function AdminPanelLayout({
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 px-5 py-7 md:px-8 md:py-10">{children}</main>
+        <main className="min-w-0 flex-1 px-5 py-7 md:px-8 md:py-10 print:p-0">{children}</main>
       </div>
     </div>
   );

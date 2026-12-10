@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import { getCustomer } from "./customers";
 import { createPayment, recalcInvoiceStatus } from "./payments";
 import type { Invoice, InvoiceInput, InvoiceItem, InvoiceStatus } from "./types";
 
@@ -7,6 +8,7 @@ interface InvoiceRow {
   number: number;
   customer_id: string | null;
   customer_name: string;
+  customer_code: string;
   customer_phone: string;
   issue_date: string;
   note: string;
@@ -63,6 +65,7 @@ function mapInvoice(row: InvoiceRow, items: InvoiceItem[] = []): Invoice {
     number: Number(row.number),
     customerId: row.customer_id,
     customerName: row.customer_name,
+    customerCode: row.customer_code ?? "",
     customerPhone: row.customer_phone,
     issueDate: row.issue_date,
     note: row.note,
@@ -93,9 +96,11 @@ export async function listInvoices(filters: InvoiceFilters = {}): Promise<Invoic
   const params: (string | number)[] = [];
 
   if (filters.q) {
-    where.push("(i.customer_name LIKE ? OR i.note LIKE ? OR CAST(i.number AS TEXT) LIKE ?)");
+    where.push(
+      "(i.customer_name LIKE ? OR i.customer_code LIKE ? OR i.note LIKE ? OR CAST(i.number AS TEXT) LIKE ?)",
+    );
     const like = `%${filters.q.trim()}%`;
-    params.push(like, like, like);
+    params.push(like, like, like, like);
   }
   if (filters.status && filters.status !== "all") {
     if (filters.status === "open") {
@@ -216,20 +221,28 @@ export async function createInvoice(input: InvoiceInput): Promise<InvoiceMutatio
   const now = new Date().toISOString();
   const status: InvoiceStatus = input.status === "draft" ? "draft" : "issued";
 
+  // A fixed customer is the source of truth: name, code and phone come from
+  // the customer file, not from what the browser sent.
+  const customer = input.customerId ? await getCustomer(input.customerId) : null;
+  const customerName = customer?.name ?? input.customerName;
+  const customerPhone = customer?.phone ?? input.customerPhone;
+  const customerCode = customer?.code ?? "";
+
   await db.batch([
     db
       .prepare(
         `INSERT INTO invoices
-           (id, number, customer_id, customer_name, customer_phone, issue_date, note,
-            subtotal, discount, total, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, number, customer_id, customer_name, customer_code, customer_phone,
+            issue_date, note, subtotal, discount, total, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
         number,
         input.customerId,
-        input.customerName,
-        input.customerPhone,
+        customerName,
+        customerCode,
+        customerPhone,
         input.issueDate,
         input.note,
         subtotal,
@@ -282,19 +295,21 @@ export async function updateDraftInvoice(
 
   const { subtotal, total } = priceInvoice(input);
   const now = new Date().toISOString();
+  const customer = input.customerId ? await getCustomer(input.customerId) : null;
 
   await db.batch([
     db
       .prepare(
-        `UPDATE invoices SET customer_id = ?, customer_name = ?, customer_phone = ?,
-           issue_date = ?, note = ?, subtotal = ?, discount = ?, total = ?,
-           status = ?, updated_at = ?
+        `UPDATE invoices SET customer_id = ?, customer_name = ?, customer_code = ?,
+           customer_phone = ?, issue_date = ?, note = ?, subtotal = ?, discount = ?,
+           total = ?, status = ?, updated_at = ?
          WHERE id = ?`,
       )
       .bind(
         input.customerId,
-        input.customerName,
-        input.customerPhone,
+        customer?.name ?? input.customerName,
+        customer?.code ?? "",
+        customer?.phone ?? input.customerPhone,
         input.issueDate,
         input.note,
         subtotal,

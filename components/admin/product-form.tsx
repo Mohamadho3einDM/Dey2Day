@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
+import { parseMoney } from "@/lib/accounting/utils";
 import type { MediaType, Product } from "@/lib/types";
 import { DeleteProductButton } from "./delete-product-button";
 import { RichTextEditor } from "./rich-text-editor";
@@ -164,6 +165,10 @@ export function ProductForm({ product, categories }: ProductFormProps) {
     }
     if (!category.trim()) {
       setError("دسته‌بندی محصول را وارد کنید.");
+      return;
+    }
+    if (!isArchived && parseMoney(salePrice) <= 0) {
+      setError("قیمت فروش را وارد کنید. محصول فعال بدون قیمت در فاکتور استفاده نمی‌شود.");
       return;
     }
 
@@ -337,7 +342,7 @@ export function ProductForm({ product, categories }: ProductFormProps) {
 
               <div className="field">
                 <label htmlFor="sale-price" className="label">
-                  قیمت فروش (تومان)
+                  قیمت فروش (تومان) <span className="font-normal text-ink-soft/60">(الزامی)</span>
                 </label>
                 <input
                   id="sale-price"
@@ -347,10 +352,11 @@ export function ProductForm({ product, categories }: ProductFormProps) {
                   inputMode="numeric"
                   dir="ltr"
                   placeholder="850000"
+                  required={!isArchived}
                 />
                 <p className="text-[0.68rem] leading-5 text-ink-soft/70">
-                  این قیمت فقط پیش‌فرض فرم فاکتور است؛ مبلغ هر فاکتور جداگانه ذخیره
-                  می‌شود. خالی یا صفر یعنی «فروشی نیست».
+                  فرم فاکتور همین قیمت را خودکار پر می‌کند؛ مبلغ هر فاکتور جداگانه ذخیره
+                  می‌شود. محصول آرشیوی می‌تواند بدون قیمت بماند.
                 </p>
               </div>
 

@@ -97,6 +97,30 @@ export default async function AccountingDashboardPage() {
         ))}
       </div>
 
+      <section className="mt-6 rounded-3xl border border-plum/10 bg-white/70 p-5">
+        <h2 className="text-sm font-semibold text-plum-deep">راهنمای کوتاه</h2>
+        <ol className="mt-3 space-y-2 text-[0.78rem] leading-6 text-ink-soft">
+          <li>
+            <span className="font-medium text-ink">۱.</span> مشتری ثابت را یک بار در
+            «مشتریان» ثبت کنید؛ خودش یک کد اختصاصی مثل C-1001 می‌گیرد.
+          </li>
+          <li>
+            <span className="font-medium text-ink">۲.</span> هر قلم کالا را از «محصول جدید»
+            با قیمت فروش و واحد ثبت کنید؛ محصول فعال بدون قیمت ذخیره نمی‌شود.
+          </li>
+          <li>
+            <span className="font-medium text-ink">۳.</span> در «فاکتور جدید» مشتری را
+            انتخاب کنید، اقلام را بیاورید و فاکتور را قطعی کنید. قیمت هر قلم در همان
+            فاکتور نگه داشته می‌شود.
+          </li>
+          <li>
+            <span className="font-medium text-ink">۴.</span> بعد از قطعی‌شدن، از دکمهٔ «چاپ
+            فاکتور» نسخهٔ A4 بگیرید. فاکتور قطعی ویرایش نمی‌شود؛ برای اصلاح، لغو و فاکتور
+            تازه صادر کنید.
+          </li>
+        </ol>
+      </section>
+
       <div className="mt-7 grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
         <section className="overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
           <div className="flex items-center justify-between border-b border-plum/8 px-5 py-4">

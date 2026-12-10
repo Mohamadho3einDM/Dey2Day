@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { faNumber, toLatinDigits } from "@/lib/format";
 import type { Customer, SellableProduct } from "@/lib/accounting/types";
 import { PAYMENT_METHOD_LABELS } from "@/lib/accounting/utils";
@@ -22,6 +22,13 @@ interface DraftItem {
   discount: string;
 }
 
+interface NewCustomerDraft {
+  open: boolean;
+  code: string;
+  name: string;
+  phone: string;
+}
+
 function makeKey(): string {
   return Math.random().toString(36).slice(2, 10);
 }
@@ -33,23 +40,40 @@ function num(value: string): number {
 }
 
 function emptyItem(): DraftItem {
-  return { key: makeKey(), productId: "", title: "", unit: "عدد", quantity: "1", unitPrice: "", discount: "" };
+  return {
+    key: makeKey(),
+    productId: "",
+    title: "",
+    unit: "عدد",
+    quantity: "1",
+    unitPrice: "",
+    discount: "",
+  };
 }
 
-export function InvoiceForm({ customers, products, today }: InvoiceFormProps) {
+const CLOSED_CUSTOMER: NewCustomerDraft = { open: false, code: "", name: "", phone: "" };
+
+export function InvoiceForm({ customers: initialCustomers, products, today }: InvoiceFormProps) {
   const router = useRouter();
 
+  const [customers, setCustomers] = useState(initialCustomers);
   const [customerId, setCustomerId] = useState("");
-  const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
   const [issueDate, setIssueDate] = useState(today);
   const [note, setNote] = useState("");
   const [discount, setDiscount] = useState("");
   const [paid, setPaid] = useState("");
   const [method, setMethod] = useState("cash");
   const [items, setItems] = useState<DraftItem[]>([emptyItem()]);
+  const [newCustomer, setNewCustomer] = useState<NewCustomerDraft>(CLOSED_CUSTOMER);
   const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const selected = useMemo(
+    () => customers.find((entry) => entry.id === customerId) ?? null,
+    [customers, customerId],
+  );
 
   const updateItem = (key: string, patch: Partial<DraftItem>) => {
     setItems((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -58,14 +82,14 @@ export function InvoiceForm({ customers, products, today }: InvoiceFormProps) {
   const pickProduct = (key: string, productId: string) => {
     const product = products.find((entry) => entry.id === productId);
     if (!product) {
-      updateItem(key, { productId: "" });
+      updateItem(key, { productId: "", title: "", unitPrice: "" });
       return;
     }
     updateItem(key, {
       productId,
       title: product.title,
       unit: product.unit,
-      unitPrice: product.salePrice ? String(product.salePrice) : "",
+      unitPrice: product.salePrice > 0 ? String(product.salePrice) : "",
     });
   };
 
@@ -76,18 +100,66 @@ export function InvoiceForm({ customers, products, today }: InvoiceFormProps) {
   const total = Math.max(0, subtotal - num(discount));
   const remaining = Math.max(0, total - num(paid));
 
+  const createCustomer = async () => {
+    setError(null);
+    setNotice(null);
+
+    if (newCustomer.name.trim().length < 2) {
+      setError("نام مشتری تازه را بنویسید.");
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const response = await fetch("/api/admin/accounting/customers", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          code: newCustomer.code,
+          name: newCustomer.name,
+          phone: newCustomer.phone,
+          address: "",
+          note: "",
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { customer?: Customer; error?: string }
+        | null;
+
+      if (!response.ok || !data?.customer) {
+        setError(data?.error ?? "ثبت مشتری ناموفق بود.");
+        return;
+      }
+
+      setCustomers((rows) =>
+        [...rows.filter((row) => row.id !== data.customer!.id), data.customer!].sort((a, b) =>
+          a.code.localeCompare(b.code, "fa"),
+        ),
+      );
+      setCustomerId(data.customer.id);
+      setNewCustomer(CLOSED_CUSTOMER);
+      setNotice(`مشتری «${data.customer.name}» با کد ${data.customer.code} ثبت شد.`);
+      router.refresh();
+    } catch {
+      setError("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const submit = async (status: "issued" | "draft") => {
     setError(null);
+    setNotice(null);
 
-    if (!customerId && customerName.trim().length < 2) {
-      setError("مشتری را انتخاب کنید یا نام مشتری را بنویسید.");
+    if (!selected) {
+      setError("مشتری را از فهرست مشتریان ثبت‌شده انتخاب کنید.");
       return;
     }
 
     const payload = {
-      customerId: customerId || null,
-      customerName: customerName || "مشتری متفرقه",
-      customerPhone,
+      customerId: selected.id,
+      customerName: selected.name,
+      customerPhone: selected.phone,
       issueDate,
       note,
       discount,
@@ -139,39 +211,50 @@ export function InvoiceForm({ customers, products, today }: InvoiceFormProps) {
           {error}
         </p>
       )}
+      {notice && (
+        <p className="rounded-2xl border border-goose/30 bg-mint/40 px-4 py-3 text-[0.82rem] leading-6 text-plum-deep">
+          {notice}
+        </p>
+      )}
 
       <section className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
-        <h2 className="text-sm font-semibold text-plum-deep">مشتری و تاریخ</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-plum-deep">مشتری و تاریخ</h2>
+          <button
+            type="button"
+            onClick={() =>
+              setNewCustomer((draft) => (draft.open ? CLOSED_CUSTOMER : { ...draft, open: true }))
+            }
+            className="btn btn-ghost btn-sm"
+          >
+            {newCustomer.open ? "بستن فرم مشتری" : "+ ثبت مشتری تازه"}
+          </button>
+        </div>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <div className="field">
+          <div className="field sm:col-span-1">
             <label htmlFor="invoice-customer" className="label">
               مشتری ثبت‌شده
             </label>
             <select
               id="invoice-customer"
               value={customerId}
-              onChange={(event) => {
-                setCustomerId(event.target.value);
-                const found = customers.find((entry) => entry.id === event.target.value);
-                if (found) {
-                  setCustomerName(found.name);
-                  setCustomerPhone(found.phone);
-                }
-              }}
+              onChange={(event) => setCustomerId(event.target.value)}
               className="select"
+              required
             >
-              <option value="">— مشتری متفرقه —</option>
+              <option value="">— انتخاب مشتری —</option>
               {customers.map((customer) => (
                 <option key={customer.id} value={customer.id}>
+                  {customer.code ? `${customer.code} — ` : ""}
                   {customer.name}
                   {customer.phone ? ` — ${customer.phone}` : ""}
                 </option>
               ))}
             </select>
-            <p className="text-[0.68rem] text-ink-soft/70">
-              برای مشتری تازه، نام را در کادر بعدی بنویسید. می‌توانید اول از بخش مشتریان
-              ثبتش کنید.
+            <p className="text-[0.68rem] leading-5 text-ink-soft/70">
+              هر مشتری یک کد ثابت دارد. اگر مشتری تازه است، از دکمهٔ بالا ثبتش کنید تا برای
+              فاکتورهای بعدی هم بماند.
             </p>
           </div>
 
@@ -189,34 +272,89 @@ export function InvoiceForm({ customers, products, today }: InvoiceFormProps) {
               required
             />
           </div>
-
-          <div className="field">
-            <label htmlFor="invoice-name" className="label">
-              نام مشتری
-            </label>
-            <input
-              id="invoice-name"
-              value={customerName}
-              onChange={(event) => setCustomerName(event.target.value)}
-              className="input"
-              placeholder="مثلاً خانم رضایی"
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="invoice-phone" className="label">
-              شمارهٔ تماس
-            </label>
-            <input
-              id="invoice-phone"
-              value={customerPhone}
-              onChange={(event) => setCustomerPhone(event.target.value)}
-              className="input"
-              dir="ltr"
-              placeholder="۰۹۱۲…"
-            />
-          </div>
         </div>
+
+        {selected && (
+          <div className="mt-4 grid gap-2 rounded-2xl bg-cream/60 px-4 py-3 text-[0.78rem] sm:grid-cols-3">
+            <p>
+              <span className="text-ink-soft">کد مشتری: </span>
+              <span className="font-medium text-plum-deep" dir="ltr">
+                {selected.code || "—"}
+              </span>
+            </p>
+            <p>
+              <span className="text-ink-soft">نام: </span>
+              <span className="font-medium text-ink">{selected.name}</span>
+            </p>
+            <p>
+              <span className="text-ink-soft">تماس: </span>
+              <span className="text-ink" dir="ltr">
+                {selected.phone || "—"}
+              </span>
+            </p>
+          </div>
+        )}
+
+        {newCustomer.open && (
+          <div className="mt-4 rounded-2xl border border-plum/10 bg-cream/40 p-4">
+            <p className="text-[0.82rem] font-semibold text-plum-deep">مشتری تازه</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div className="field">
+                <label htmlFor="new-code" className="label">
+                  کد (خالی = خودکار)
+                </label>
+                <input
+                  id="new-code"
+                  value={newCustomer.code}
+                  onChange={(event) =>
+                    setNewCustomer({ ...newCustomer, code: event.target.value })
+                  }
+                  className="input"
+                  dir="ltr"
+                  placeholder="C-1006"
+                  maxLength={24}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="new-name" className="label">
+                  نام مشتری
+                </label>
+                <input
+                  id="new-name"
+                  value={newCustomer.name}
+                  onChange={(event) =>
+                    setNewCustomer({ ...newCustomer, name: event.target.value })
+                  }
+                  className="input"
+                  placeholder="مثلاً خانم رضایی"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="new-phone" className="label">
+                  شمارهٔ تماس
+                </label>
+                <input
+                  id="new-phone"
+                  value={newCustomer.phone}
+                  onChange={(event) =>
+                    setNewCustomer({ ...newCustomer, phone: event.target.value })
+                  }
+                  className="input"
+                  dir="ltr"
+                  placeholder="۰۹۱۲…"
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={createCustomer}
+              disabled={creating}
+              className="btn btn-primary btn-sm mt-3"
+            >
+              {creating ? "در حال ثبت…" : "ثبت مشتری و انتخاب"}
+            </button>
+          </div>
+        )}
       </section>
 
       <section className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
@@ -232,86 +370,103 @@ export function InvoiceForm({ customers, products, today }: InvoiceFormProps) {
         </div>
 
         <div className="mt-4 space-y-3">
-          {items.map((row, index) => (
-            <div key={row.key} className="rounded-2xl border border-plum/10 bg-cream/40 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[0.7rem] text-ink-soft/70">قلم {faNumber(index + 1)}</span>
-                <button
-                  type="button"
-                  onClick={() => setItems((rows) => rows.filter((entry) => entry.key !== row.key))}
-                  disabled={items.length === 1}
-                  className="text-[0.7rem] text-red-700/70 transition hover:text-red-700 disabled:opacity-30"
-                >
-                  حذف
-                </button>
-              </div>
-
-              <div className="mt-2 grid gap-2 md:grid-cols-12">
-                <div className="md:col-span-4">
-                  <select
-                    value={row.productId}
-                    onChange={(event) => pickProduct(row.key, event.target.value)}
-                    className="select py-2 text-[0.82rem]"
-                    aria-label="انتخاب محصول"
-                  >
-                    <option value="">— دستی —</option>
-                    {products.map((product) => (
-                      <option key={product.id} value={product.id}>
-                        {product.title}
-                      </option>
-                    ))}
-                  </select>
+          {items.map((row, index) => {
+            const lineTotal = Math.max(
+              0,
+              Math.round(num(row.quantity) * num(row.unitPrice)) - num(row.discount),
+            );
+            return (
+              <div key={row.key} className="rounded-2xl border border-plum/10 bg-cream/40 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[0.7rem] text-ink-soft/70">قلم {faNumber(index + 1)}</span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-[0.7rem] text-ink-soft">
+                      جمع: <span className="font-medium text-plum-deep">{faNumber(lineTotal)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setItems((rows) => rows.filter((entry) => entry.key !== row.key))}
+                      disabled={items.length === 1}
+                      className="text-[0.7rem] text-red-700/70 transition hover:text-red-700 disabled:opacity-30"
+                    >
+                      حذف
+                    </button>
+                  </div>
                 </div>
 
-                <input
-                  value={row.title}
-                  onChange={(event) => updateItem(row.key, { title: event.target.value })}
-                  className="input py-2 text-[0.82rem] md:col-span-3"
-                  placeholder="نام قلم"
-                  aria-label="نام قلم"
-                />
+                <div className="mt-2 grid gap-2 md:grid-cols-12">
+                  <div className="md:col-span-4">
+                    <select
+                      value={row.productId}
+                      onChange={(event) => pickProduct(row.key, event.target.value)}
+                      className="select py-2 text-[0.82rem]"
+                      aria-label="انتخاب محصول"
+                    >
+                      <option value="">— دستی —</option>
+                      {products.map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {product.title}
+                          {product.salePrice > 0 ? ` — ${faNumber(product.salePrice)}` : " — بدون قیمت"}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <input
-                  value={row.unit}
-                  onChange={(event) => updateItem(row.key, { unit: event.target.value })}
-                  className="input py-2 text-[0.82rem] md:col-span-1"
-                  placeholder="واحد"
-                  aria-label="واحد"
-                />
+                  <input
+                    value={row.title}
+                    onChange={(event) => updateItem(row.key, { title: event.target.value })}
+                    className="input py-2 text-[0.82rem] md:col-span-3"
+                    placeholder="نام قلم"
+                    aria-label="نام قلم"
+                  />
 
-                <input
-                  value={row.quantity}
-                  onChange={(event) => updateItem(row.key, { quantity: event.target.value })}
-                  className="input py-2 text-[0.82rem] md:col-span-1"
-                  placeholder="تعداد"
-                  dir="ltr"
-                  inputMode="decimal"
-                  aria-label="تعداد"
-                />
+                  <input
+                    value={row.unit}
+                    onChange={(event) => updateItem(row.key, { unit: event.target.value })}
+                    className="input py-2 text-[0.82rem] md:col-span-1"
+                    placeholder="واحد"
+                    aria-label="واحد"
+                  />
 
-                <input
-                  value={row.unitPrice}
-                  onChange={(event) => updateItem(row.key, { unitPrice: event.target.value })}
-                  className="input py-2 text-[0.82rem] md:col-span-2"
-                  placeholder="قیمت واحد"
-                  dir="ltr"
-                  inputMode="numeric"
-                  aria-label="قیمت واحد"
-                />
+                  <input
+                    value={row.quantity}
+                    onChange={(event) => updateItem(row.key, { quantity: event.target.value })}
+                    className="input py-2 text-[0.82rem] md:col-span-1"
+                    placeholder="تعداد"
+                    dir="ltr"
+                    inputMode="decimal"
+                    aria-label="تعداد"
+                  />
 
-                <input
-                  value={row.discount}
-                  onChange={(event) => updateItem(row.key, { discount: event.target.value })}
-                  className="input py-2 text-[0.82rem] md:col-span-1"
-                  placeholder="تخفیف"
-                  dir="ltr"
-                  inputMode="numeric"
-                  aria-label="تخفیف ردیف"
-                />
+                  <input
+                    value={row.unitPrice}
+                    onChange={(event) => updateItem(row.key, { unitPrice: event.target.value })}
+                    className="input py-2 text-[0.82rem] md:col-span-2"
+                    placeholder="قیمت واحد"
+                    dir="ltr"
+                    inputMode="numeric"
+                    aria-label="قیمت واحد"
+                  />
+
+                  <input
+                    value={row.discount}
+                    onChange={(event) => updateItem(row.key, { discount: event.target.value })}
+                    className="input py-2 text-[0.82rem] md:col-span-1"
+                    placeholder="تخفیف"
+                    dir="ltr"
+                    inputMode="numeric"
+                    aria-label="تخفیف ردیف"
+                  />
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
+
+        <p className="mt-3 text-[0.68rem] leading-5 text-ink-soft/70">
+          با انتخاب محصول، قیمت فروش ثبت‌شدهٔ آن خودکار پر می‌شود. قیمت هر قلم در همین فاکتور
+          ذخیره می‌شود و تغییر بعدی قیمت محصول، فاکتورهای قبلی را عوض نمی‌کند.
+        </p>
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">

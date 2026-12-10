@@ -51,9 +51,18 @@ export function validateCustomerInput(raw: unknown): Parsed<CustomerInput> {
   const name = clampText(data.name, 120);
   if (name.length < 2) return { ok: false, error: "نام مشتری را وارد کنید." };
 
+  const code = clampText(data.code, 24).toUpperCase();
+  if (code && !/^[A-Z0-9-]+$/.test(code)) {
+    return {
+      ok: false,
+      error: "کد مشتری فقط می‌تواند حرف انگلیسی، رقم و خط تیره داشته باشد.",
+    };
+  }
+
   return {
     ok: true,
     value: {
+      code,
       name,
       phone: clampText(data.phone, 32),
       address: clampText(data.address, 400),
@@ -113,7 +122,10 @@ export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
     typeof data.customerId === "string" && data.customerId ? data.customerId : null;
   const customerName = clampText(data.customerName, 120);
   if (!customerId && customerName.length < 2) {
-    return { ok: false, error: "مشتری را انتخاب کنید یا نام مشتری را بنویسید." };
+    return {
+      ok: false,
+      error: "مشتری را از فهرست مشتریان ثبت‌شده انتخاب کنید.",
+    };
   }
 
   const status =

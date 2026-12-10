@@ -9,6 +9,7 @@
 export const ACCOUNTING_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS customers (
     id         TEXT PRIMARY KEY,
+    code       TEXT NOT NULL DEFAULT '',
     name       TEXT NOT NULL,
     phone      TEXT NOT NULL DEFAULT '',
     address    TEXT NOT NULL DEFAULT '',
@@ -21,6 +22,7 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     number         INTEGER NOT NULL UNIQUE,
     customer_id    TEXT REFERENCES customers(id) ON DELETE SET NULL,
     customer_name  TEXT NOT NULL,
+    customer_code  TEXT NOT NULL DEFAULT '',
     customer_phone TEXT NOT NULL DEFAULT '',
     issue_date     TEXT NOT NULL,
     note           TEXT NOT NULL DEFAULT '',
@@ -112,6 +114,15 @@ export const ACCOUNTING_STATEMENTS: string[] = [
  * `ADD COLUMN IF NOT EXISTS`, so the bootstrap runs these one by one and
  * ignores "duplicate column name".
  */
+/**
+ * Columns added after the first accounting release: a customer code so the
+ * owner can file a fixed customer, and a copy of that code on the invoice.
+ */
+export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
+  "ALTER TABLE customers ADD COLUMN code TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE invoices ADD COLUMN customer_code TEXT NOT NULL DEFAULT ''",
+];
+
 export const PRODUCT_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE products ADD COLUMN sale_price INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE products ADD COLUMN unit TEXT NOT NULL DEFAULT 'عدد'",

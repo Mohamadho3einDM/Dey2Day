@@ -84,7 +84,7 @@ export default async function InvoiceListPage({ searchParams }: PageProps) {
           name="q"
           defaultValue={q}
           className="input"
-          placeholder="جست‌وجو در نام مشتری، شمارهٔ فاکتور یا توضیحات…"
+          placeholder="جست‌وجو در نام یا کد مشتری، شمارهٔ فاکتور یا توضیحات…"
           aria-label="جست‌وجوی فاکتور"
         />
         <button type="submit" className="btn btn-ghost btn-sm shrink-0">
@@ -118,7 +118,14 @@ export default async function InvoiceListPage({ searchParams }: PageProps) {
                     <td className="whitespace-nowrap px-4 py-3 text-ink-soft">
                       {formatFaDate(invoice.issueDate)}
                     </td>
-                    <td className="px-4 py-3 text-ink">{invoice.customerName}</td>
+                    <td className="px-4 py-3 text-ink">
+                      {invoice.customerName}
+                      {invoice.customerCode && (
+                        <span className="mt-0.5 block text-[0.66rem] text-ink-soft/70" dir="ltr">
+                          {invoice.customerCode}
+                        </span>
+                      )}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 text-ink">
                       {formatMoney(invoice.total)}
                     </td>

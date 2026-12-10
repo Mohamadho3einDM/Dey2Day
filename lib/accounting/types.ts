@@ -12,6 +12,8 @@ export type PaymentDirection = "in" | "out";
 
 export interface Customer {
   id: string;
+  /** Short fixed code the owner uses to file this customer, e.g. C-1001. */
+  code: string;
   name: string;
   phone: string;
   address: string;
@@ -24,6 +26,8 @@ export interface Customer {
 }
 
 export interface CustomerInput {
+  /** Empty means "give me the next free code". */
+  code: string;
   name: string;
   phone: string;
   address: string;
@@ -48,6 +52,7 @@ export interface Invoice {
   number: number;
   customerId: string | null;
   customerName: string;
+  customerCode: string;
   customerPhone: string;
   issueDate: string;
   note: string;

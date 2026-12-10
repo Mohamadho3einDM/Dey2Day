@@ -10,13 +10,18 @@ interface CustomersManagerProps {
 }
 
 interface Draft {
+  code: string;
   name: string;
   phone: string;
   address: string;
   note: string;
 }
 
-const EMPTY: Draft = { name: "", phone: "", address: "", note: "" };
+const EMPTY: Draft = { code: "", name: "", phone: "", address: "", note: "" };
+
+function byCode(a: Customer, b: Customer): number {
+  return a.code.localeCompare(b.code, "en");
+}
 
 export function CustomersManager({ customers: initial }: CustomersManagerProps) {
   const router = useRouter();
@@ -67,9 +72,13 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
 
       setCustomers((rows) => {
         const others = rows.filter((row) => row.id !== data.customer!.id);
-        return [...others, data.customer!].sort((a, b) => a.name.localeCompare(b.name, "fa"));
+        return [...others, data.customer!].sort(byCode);
       });
-      setNotice(editingId ? "تغییرات مشتری ذخیره شد." : `مشتری «${data.customer.name}» ثبت شد.`);
+      setNotice(
+        editingId
+          ? "تغییرات مشتری ذخیره شد."
+          : `مشتری «${data.customer.name}» با کد ${data.customer.code} ثبت شد.`,
+      );
       setForm(EMPTY);
       setEditingId(null);
       router.refresh();
@@ -83,6 +92,7 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
   const edit = (customer: Customer) => {
     setEditingId(customer.id);
     setForm({
+      code: customer.code,
       name: customer.name,
       phone: customer.phone,
       address: customer.address,
@@ -137,6 +147,23 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
         </div>
 
         <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="field">
+            <label htmlFor="c-code" className="label">
+              کد مشتری <span className="font-normal text-ink-soft/60">(خالی = خودکار)</span>
+            </label>
+            <input
+              id="c-code"
+              value={form.code}
+              onChange={(event) => setForm({ ...form, code: event.target.value })}
+              className="input"
+              dir="ltr"
+              maxLength={24}
+              placeholder="C-1001"
+            />
+            <p className="text-[0.68rem] leading-5 text-ink-soft/70">
+              این کد ثابت می‌ماند و در فاکتور چاپ می‌شود.
+            </p>
+          </div>
           <div className="field">
             <label htmlFor="c-name" className="label">
               نام مشتری
@@ -222,7 +249,8 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
             <table className="w-full min-w-[680px] border-collapse">
               <thead>
                 <tr className="text-[0.68rem] text-ink-soft/70">
-                  <th className="px-5 py-3 text-start font-medium">نام</th>
+                  <th className="px-5 py-3 text-start font-medium">کد</th>
+                  <th className="px-4 py-3 text-start font-medium">نام</th>
                   <th className="px-4 py-3 text-start font-medium">تماس</th>
                   <th className="px-4 py-3 text-start font-medium">فاکتورها</th>
                   <th className="px-4 py-3 text-start font-medium">مانده</th>
@@ -232,7 +260,10 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
               <tbody className="divide-y divide-plum/6">
                 {customers.map((customer) => (
                   <tr key={customer.id} className="text-[0.82rem]">
-                    <td className="px-5 py-3">
+                    <td className="whitespace-nowrap px-5 py-3 font-medium text-plum-deep" dir="ltr">
+                      {customer.code || "—"}
+                    </td>
+                    <td className="px-4 py-3">
                       <p className="font-medium text-ink">{customer.name}</p>
                       {customer.address && (
                         <p className="mt-0.5 text-[0.68rem] text-ink-soft/70">{customer.address}</p>

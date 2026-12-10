@@ -1,8 +1,10 @@
+import type { D1Database } from "@cloudflare/workers-types";
 import { getDb } from "@/lib/db";
 import type { Customer, CustomerInput } from "./types";
 
 interface CustomerRow {
   id: string;
+  code: string;
   name: string;
   phone: string;
   address: string;
@@ -34,6 +36,7 @@ function mapCustomer(row: CustomerRow): Customer {
   const paid = Number(row.paid ?? 0);
   return {
     id: row.id,
+    code: row.code ?? "",
     name: row.name,
     phone: row.phone,
     address: row.address,
@@ -45,15 +48,26 @@ function mapCustomer(row: CustomerRow): Customer {
   };
 }
 
+/** The next free code, shaped like C-1001. */
+export async function nextCustomerCode(db: D1Database): Promise<string> {
+  const row = await db
+    .prepare(
+      "SELECT COALESCE(MAX(CAST(SUBSTR(code, 3) AS INTEGER)), 1000) AS next FROM customers WHERE code LIKE 'C-%'",
+    )
+    .first<{ next: number }>();
+  return `C-${Number(row?.next ?? 1000) + 1}`;
+}
+
 export async function listCustomers(q?: string): Promise<Customer[]> {
   const db = await getDb();
   const search = q?.trim();
   const sql = search
-    ? `${SELECT_CUSTOMERS} WHERE c.name LIKE ? OR c.phone LIKE ? ORDER BY c.name ASC`
-    : `${SELECT_CUSTOMERS} ORDER BY c.name ASC`;
+    ? `${SELECT_CUSTOMERS} WHERE c.name LIKE ? OR c.phone LIKE ? OR c.code LIKE ?
+         ORDER BY c.code ASC, c.name ASC`
+    : `${SELECT_CUSTOMERS} ORDER BY c.code ASC, c.name ASC`;
   const statement = db.prepare(sql);
   const { results } = await (search
-    ? statement.bind(`%${search}%`, `%${search}%`)
+    ? statement.bind(`%${search}%`, `%${search}%`, `%${search}%`)
     : statement
   ).all<CustomerRow>();
   return results.map(mapCustomer);
@@ -68,41 +82,87 @@ export async function getCustomer(id: string): Promise<Customer | null> {
   return row ? mapCustomer(row) : null;
 }
 
-export async function createCustomer(input: CustomerInput): Promise<Customer> {
+export async function findCustomerByCode(code: string): Promise<Customer | null> {
+  const trimmed = code.trim();
+  if (!trimmed) return null;
+  const db = await getDb();
+  const row = await db
+    .prepare(`${SELECT_CUSTOMERS} WHERE c.code = ? COLLATE NOCASE`)
+    .bind(trimmed)
+    .first<CustomerRow>();
+  return row ? mapCustomer(row) : null;
+}
+
+export type CustomerMutation =
+  | { ok: true; customer: Customer }
+  | { ok: false; error: string; status: number };
+
+async function codeIsTaken(db: D1Database, code: string, exceptId?: string): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT id FROM customers WHERE code = ? COLLATE NOCASE AND id <> ?")
+    .bind(code, exceptId ?? "")
+    .first<{ id: string }>();
+  return Boolean(row);
+}
+
+export async function createCustomer(input: CustomerInput): Promise<CustomerMutation> {
   const db = await getDb();
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
 
+  const requested = input.code.trim();
+  const code = requested || (await nextCustomerCode(db));
+  if (await codeIsTaken(db, code)) {
+    return {
+      ok: false,
+      error: `کد «${code}» برای مشتری دیگری ثبت شده است.`,
+      status: 409,
+    };
+  }
+
   await db
     .prepare(
-      `INSERT INTO customers (id, name, phone, address, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO customers (id, code, name, phone, address, note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(id, input.name, input.phone, input.address, input.note, now, now)
+    .bind(id, code, input.name, input.phone, input.address, input.note, now, now)
     .run();
 
   const created = await getCustomer(id);
-  if (!created) throw new Error("مشتری ساخته شد اما بازیابی نشد.");
-  return created;
+  if (!created) {
+    return { ok: false, error: "مشتری ساخته شد اما بازیابی نشد.", status: 500 };
+  }
+  return { ok: true, customer: created };
 }
 
 export async function updateCustomer(
   id: string,
   input: CustomerInput,
-): Promise<Customer | null> {
+): Promise<CustomerMutation> {
   const db = await getDb();
   const existing = await getCustomer(id);
-  if (!existing) return null;
+  if (!existing) return { ok: false, error: "مشتری پیدا نشد.", status: 404 };
+
+  const code = input.code.trim() || existing.code || (await nextCustomerCode(db));
+  if (code !== existing.code && (await codeIsTaken(db, code, id))) {
+    return {
+      ok: false,
+      error: `کد «${code}» برای مشتری دیگری ثبت شده است.`,
+      status: 409,
+    };
+  }
 
   await db
     .prepare(
-      `UPDATE customers SET name = ?, phone = ?, address = ?, note = ?, updated_at = ?
+      `UPDATE customers SET code = ?, name = ?, phone = ?, address = ?, note = ?, updated_at = ?
         WHERE id = ?`,
     )
-    .bind(input.name, input.phone, input.address, input.note, new Date().toISOString(), id)
+    .bind(code, input.name, input.phone, input.address, input.note, new Date().toISOString(), id)
     .run();
 
-  return getCustomer(id);
+  const updated = await getCustomer(id);
+  if (!updated) return { ok: false, error: "ویرایش مشتری ناموفق بود.", status: 500 };
+  return { ok: true, customer: updated };
 }
 
 export type CustomerDeletion =
