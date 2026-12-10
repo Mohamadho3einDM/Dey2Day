@@ -3,8 +3,8 @@
 import { useState } from "react";
 
 /**
- * The brand wordmark. Hover or tap it and it turns over from "Dey2day"
- * to "Deytoday"; hover or tap again and it turns back.
+ * The brand wordmark. It reads "Deytoday" at rest; hover or tap it and it
+ * turns over to "Dey2day", then turns back.
  */
 export function BrandWordmark({
   className = "",
@@ -33,13 +33,13 @@ export function BrandWordmark({
         }}
       >
         <span className="[grid-area:1/1] whitespace-nowrap [backface-visibility:hidden]">
-          Dey<span className={accentClassName}>2</span>day
+          Dey<span className={accentClassName}>to</span>day
         </span>
         <span
           aria-hidden="true"
           className="[grid-area:1/1] whitespace-nowrap [backface-visibility:hidden] [transform:rotateY(180deg)]"
         >
-          Dey<span className={accentClassName}>to</span>day
+          Dey<span className={accentClassName}>2</span>day
         </span>
       </span>
     </span>
