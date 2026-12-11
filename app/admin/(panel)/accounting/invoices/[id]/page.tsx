@@ -128,6 +128,11 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
                     <span className="text-ink-soft">
                       {formatFaDate(payment.paidAt)} —{" "}
                       {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
+                      {payment.method === "cheque" && payment.chequeNumber && (
+                        <span className="block text-[0.68rem] text-ink-soft/70">
+                          {`شماره چک ${payment.chequeNumber} — ${payment.chequeBank} — ${payment.chequeOwner}`}
+                        </span>
+                      )}
                     </span>
                     <span className="shrink-0 font-medium text-ink">
                       {formatMoney(payment.amount)}

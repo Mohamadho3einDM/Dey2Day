@@ -7,6 +7,7 @@ import type {
   InvoiceItemInput,
   PaymentInput,
 } from "./types";
+import type { ChequeDetails } from "./types";
 import {
   clampText,
   isValidIsoDate,
@@ -17,7 +18,8 @@ import {
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
-const METHODS = new Set(["cash", "card", "transfer", "other"]);
+const METHODS = new Set(["cash", "card", "transfer", "cheque", "other"]);
+const DEPOSIT_METHODS = new Set(["cash", "card", "transfer"]);
 const INVOICE_STATUSES = new Set(["draft", "issued"]);
 const ORDER_STATUSES = new Set([
   "registered",
@@ -33,8 +35,29 @@ function body(raw: unknown): Record<string, unknown> | null {
   return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
 }
 
-function method(value: unknown): "cash" | "card" | "transfer" | "other" {
+function method(value: unknown): PaymentInput["method"] {
   return typeof value === "string" && METHODS.has(value) ? (value as never) : "cash";
+}
+
+/** Cheque details of a form; only the cheque method keeps them. */
+function chequeFields(data: Record<string, unknown>): ChequeDetails {
+  return {
+    chequeNumber: clampText(data.chequeNumber, 40),
+    chequeBank: clampText(data.chequeBank, 80),
+    chequeOwner: clampText(data.chequeOwner, 120),
+    chequeNationalId: clampText(data.chequeNationalId, 20),
+  };
+}
+
+function chequeProblem(method: string, cheque: ChequeDetails): string | null {
+  if (method !== "cheque") return null;
+  if (!cheque.chequeNumber) return "شماره چک را وارد کنید.";
+  if (!cheque.chequeBank) return "بانک صادرکنندهٔ چک را وارد کنید.";
+  if (cheque.chequeOwner.length < 2) return "نام صاحب چک را وارد کنید.";
+  if (!/^\d{8,10}$/.test(cheque.chequeNationalId)) {
+    return "کد ملی صاحب چک را درست وارد کنید.";
+  }
+  return null;
 }
 
 function isoDate(value: unknown, field: string): Parsed<string> {
@@ -135,6 +158,12 @@ export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
       : "issued";
 
   const paid = status === "draft" ? 0 : parseMoney(data.paid);
+  const invoiceMethod = method(data.method);
+  const cheque = chequeFields(data);
+  if (paid > 0) {
+    const problem = chequeProblem(invoiceMethod, cheque);
+    if (problem) return { ok: false, error: problem };
+  }
 
   return {
     ok: true,
@@ -146,7 +175,8 @@ export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
       note: clampText(data.note, 1000),
       discount: parseMoney(data.discount),
       paid,
-      method: method(data.method),
+      method: invoiceMethod,
+      cheque,
       status,
       items: items.value,
     },
@@ -171,12 +201,18 @@ export function validatePaymentInput(raw: unknown): Parsed<PaymentInput> {
     return { ok: false, error: "برای ثبت دریافت، فاکتور یا مشتری را مشخص کنید." };
   }
 
+  const paymentMethod = method(data.method);
+  const cheque = chequeFields(data);
+  const problem = chequeProblem(paymentMethod, cheque);
+  if (problem) return { ok: false, error: problem };
+
   return {
     ok: true,
     value: {
       direction,
       amount,
-      method: method(data.method),
+      method: paymentMethod,
+      ...cheque,
       paidAt: date.value,
       invoiceId,
       customerId: typeof data.customerId === "string" && data.customerId ? data.customerId : null,
@@ -300,6 +336,11 @@ export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
     return { ok: false, error: "بیعانه نمی‌تواند از مبلغ توافق‌شده بیشتر باشد." };
   }
 
+  const depositMethod = method(data.depositMethod);
+  if (!DEPOSIT_METHODS.has(depositMethod)) {
+    return { ok: false, error: "روش پرداخت بیعانه را انتخاب کنید." };
+  }
+
   const categories = [...new Set(items.value.map((item) => item.category).filter(Boolean))];
   const flavors = [...new Set(items.value.map((item) => item.flavor).filter(Boolean))];
 
@@ -326,6 +367,7 @@ export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
       agreedPrice,
       discount,
       deposit,
+      depositMethod,
       note: clampText(data.note, 1000),
     },
   };

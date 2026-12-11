@@ -29,6 +29,10 @@ export function InvoiceActions({
   const router = useRouter();
   const [amount, setAmount] = useState(remaining > 0 ? String(remaining) : "");
   const [method, setMethod] = useState("cash");
+  const [chequeNumber, setChequeNumber] = useState("");
+  const [chequeBank, setChequeBank] = useState("");
+  const [chequeOwner, setChequeOwner] = useState("");
+  const [chequeNationalId, setChequeNationalId] = useState("");
   const [paidAt, setPaidAt] = useState(today);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +52,10 @@ export function InvoiceActions({
           invoiceId,
           amount,
           method,
+          chequeNumber,
+          chequeBank,
+          chequeOwner,
+          chequeNationalId,
           paidAt,
         }),
       });
@@ -59,6 +67,10 @@ export function InvoiceActions({
       }
       setNotice("دریافت ثبت شد و وضعیت فاکتور به‌روز شد.");
       setAmount("");
+      setChequeNumber("");
+      setChequeBank("");
+      setChequeOwner("");
+      setChequeNationalId("");
       router.refresh();
     } catch {
       setError("ارتباط با سرور برقرار نشد.");
@@ -165,6 +177,63 @@ export function InvoiceActions({
               <JalaliDatePicker id="pay-date" value={paidAt} onChange={setPaidAt} />
             </div>
           </div>
+
+          {method === "cheque" && (
+            <div className="grid gap-3 rounded-2xl border border-plum/15 bg-cream/40 p-3.5 sm:grid-cols-2">
+              <div className="field">
+                <label htmlFor="pay-cheque-number" className="label">
+                  شماره چک
+                </label>
+                <input
+                  id="pay-cheque-number"
+                  value={chequeNumber}
+                  onChange={(event) => setChequeNumber(event.target.value)}
+                  className="input"
+                  dir="ltr"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="pay-cheque-bank" className="label">
+                  بانک صادرکننده
+                </label>
+                <input
+                  id="pay-cheque-bank"
+                  value={chequeBank}
+                  onChange={(event) => setChequeBank(event.target.value)}
+                  className="input"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="pay-cheque-owner" className="label">
+                  نام و نام خانوادگی صاحب چک
+                </label>
+                <input
+                  id="pay-cheque-owner"
+                  value={chequeOwner}
+                  onChange={(event) => setChequeOwner(event.target.value)}
+                  className="input"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="pay-cheque-nid" className="label">
+                  کد ملی صاحب چک
+                </label>
+                <input
+                  id="pay-cheque-nid"
+                  value={chequeNationalId}
+                  onChange={(event) => setChequeNationalId(event.target.value.replace(/\D/g, ""))}
+                  className="input"
+                  dir="ltr"
+                  inputMode="numeric"
+                  maxLength={10}
+                  required
+                />
+              </div>
+            </div>
+          )}
 
           <button type="submit" className="btn btn-primary btn-sm w-full" disabled={busy}>
             {busy ? "در حال ثبت…" : "ثبت دریافت"}

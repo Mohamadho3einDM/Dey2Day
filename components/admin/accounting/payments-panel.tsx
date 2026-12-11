@@ -32,6 +32,10 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
   const [invoiceId, setInvoiceId] = useState("");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("cash");
+  const [chequeNumber, setChequeNumber] = useState("");
+  const [chequeBank, setChequeBank] = useState("");
+  const [chequeOwner, setChequeOwner] = useState("");
+  const [chequeNationalId, setChequeNationalId] = useState("");
   const [paidAt, setPaidAt] = useState(today);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
@@ -61,6 +65,10 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
           invoiceId: direction === "in" ? invoiceId : null,
           amount,
           method,
+          chequeNumber,
+          chequeBank,
+          chequeOwner,
+          chequeNationalId,
           paidAt,
           title,
           note,
@@ -75,6 +83,10 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
 
       setNotice("پرداخت ثبت شد.");
       setAmount("");
+      setChequeNumber("");
+      setChequeBank("");
+      setChequeOwner("");
+      setChequeNationalId("");
       setTitle("");
       setNote("");
       router.refresh();
@@ -214,6 +226,63 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
             </select>
           </div>
 
+          {method === "cheque" && (
+            <div className="grid gap-4 rounded-2xl border border-plum/15 bg-cream/40 p-4 sm:col-span-2 sm:grid-cols-2">
+              <div className="field">
+                <label htmlFor="p-cheque-number" className="label">
+                  شماره چک
+                </label>
+                <input
+                  id="p-cheque-number"
+                  value={chequeNumber}
+                  onChange={(event) => setChequeNumber(event.target.value)}
+                  className="input"
+                  dir="ltr"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="p-cheque-bank" className="label">
+                  بانک صادرکننده
+                </label>
+                <input
+                  id="p-cheque-bank"
+                  value={chequeBank}
+                  onChange={(event) => setChequeBank(event.target.value)}
+                  className="input"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="p-cheque-owner" className="label">
+                  نام و نام خانوادگی صاحب چک
+                </label>
+                <input
+                  id="p-cheque-owner"
+                  value={chequeOwner}
+                  onChange={(event) => setChequeOwner(event.target.value)}
+                  className="input"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="p-cheque-nid" className="label">
+                  کد ملی صاحب چک
+                </label>
+                <input
+                  id="p-cheque-nid"
+                  value={chequeNationalId}
+                  onChange={(event) => setChequeNationalId(event.target.value.replace(/\D/g, ""))}
+                  className="input"
+                  dir="ltr"
+                  inputMode="numeric"
+                  maxLength={10}
+                  required
+                />
+              </div>
+            </div>
+          )}
+
           <div className="field">
             <label htmlFor="p-note" className="label">
               توضیح (اختیاری)
@@ -297,6 +366,11 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
                     <td className="px-4 py-3 text-ink-soft">{payment.customerName ?? "—"}</td>
                     <td className="px-4 py-3 text-ink-soft">
                       {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
+                      {payment.method === "cheque" && payment.chequeNumber && (
+                        <span className="block text-[0.65rem] text-ink-soft/70">
+                          {`چک ${payment.chequeNumber} — ${payment.chequeBank}`}
+                        </span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
                       {formatMoney(payment.amount)}

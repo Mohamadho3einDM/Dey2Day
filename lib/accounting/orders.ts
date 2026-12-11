@@ -1,6 +1,12 @@
 import { getDb } from "@/lib/db";
 import { createInvoice } from "./invoices";
-import type { CakeOrder, CakeOrderInput, CakeOrderItem, OrderStatus } from "./types";
+import type {
+  CakeOrder,
+  CakeOrderInput,
+  CakeOrderItem,
+  OrderStatus,
+  PaymentMethod,
+} from "./types";
 import { todayIso } from "./utils";
 
 interface OrderRow {
@@ -24,6 +30,7 @@ interface OrderRow {
   agreed_price: number;
   discount: number;
   deposit: number;
+  deposit_method: PaymentMethod;
   status: OrderStatus;
   note: string;
   invoice_id: string | null;
@@ -100,6 +107,7 @@ function mapOrder(row: OrderRow): CakeOrder {
     agreedPrice: Number(row.agreed_price),
     discount: Number(row.discount),
     deposit: Number(row.deposit),
+    depositMethod: row.deposit_method ?? "cash",
     status: row.status,
     note: row.note,
     invoiceId: row.invoice_id,
@@ -183,9 +191,9 @@ export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
       `INSERT INTO orders
          (id, number, customer_id, customer_name, customer_phone, recipient_name,
           recipient_phone, category, title, flavor, weight_grams, layers, cake_text, items,
-          order_date, delivery_date, delivery_time, agreed_price, discount, deposit, status,
-          note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?)`,
+          order_date, delivery_date, delivery_time, agreed_price, discount, deposit,
+          deposit_method, status, note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?)`,
     )
     .bind(
       id,
@@ -208,6 +216,7 @@ export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
       input.agreedPrice,
       input.discount,
       input.deposit,
+      input.depositMethod,
       input.note,
       now,
       now,
@@ -270,7 +279,8 @@ export async function convertOrderToInvoice(id: string): Promise<OrderConversion
     note: `از سفارش شمارهٔ ${order.number}${detail ? ` — ${detail}` : ""}`,
     discount: order.discount,
     paid: Math.min(order.deposit, order.agreedPrice),
-    method: "cash",
+    method: order.depositMethod,
+    cheque: { chequeNumber: "", chequeBank: "", chequeOwner: "", chequeNationalId: "" },
     status: "issued",
     items: order.items.map((item) => ({
       productId: item.productId,

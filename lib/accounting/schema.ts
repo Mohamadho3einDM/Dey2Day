@@ -51,7 +51,11 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     direction   TEXT NOT NULL CHECK (direction IN ('in', 'out')),
     amount      INTEGER NOT NULL CHECK (amount > 0),
     method      TEXT NOT NULL DEFAULT 'cash'
-                CHECK (method IN ('cash', 'card', 'transfer', 'other')),
+                CHECK (method IN ('cash', 'card', 'transfer', 'cheque', 'other')),
+    cheque_number      TEXT NOT NULL DEFAULT '',
+    cheque_bank        TEXT NOT NULL DEFAULT '',
+    cheque_owner       TEXT NOT NULL DEFAULT '',
+    cheque_national_id TEXT NOT NULL DEFAULT '',
     paid_at     TEXT NOT NULL,
     invoice_id  TEXT REFERENCES invoices(id) ON DELETE SET NULL,
     customer_id TEXT REFERENCES customers(id) ON DELETE SET NULL,
@@ -95,6 +99,7 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     agreed_price   INTEGER NOT NULL DEFAULT 0,
     discount       INTEGER NOT NULL DEFAULT 0,
     deposit        INTEGER NOT NULL DEFAULT 0,
+    deposit_method TEXT NOT NULL DEFAULT 'cash',
     status         TEXT NOT NULL DEFAULT 'registered'
                    CHECK (status IN ('registered', 'confirmed', 'preparing', 'ready',
                                      'delivered', 'settled', 'canceled')),
@@ -133,6 +138,11 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE orders ADD COLUMN recipient_name TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE orders ADD COLUMN recipient_phone TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE orders ADD COLUMN discount INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE orders ADD COLUMN deposit_method TEXT NOT NULL DEFAULT 'cash'",
+  "ALTER TABLE payments ADD COLUMN cheque_number TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE payments ADD COLUMN cheque_bank TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE payments ADD COLUMN cheque_owner TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE payments ADD COLUMN cheque_national_id TEXT NOT NULL DEFAULT ''",
 ];
 
 export const PRODUCT_COLUMN_UPGRADES: string[] = [

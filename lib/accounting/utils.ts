@@ -109,7 +109,15 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   cash: "نقدی",
   card: "کارت‌خوان",
   transfer: "انتقال بانکی",
+  cheque: "چک",
   other: "سایر",
+};
+
+/** The three ways a deposit is taken when the order is registered. */
+export const DEPOSIT_METHOD_LABELS: Record<string, string> = {
+  cash: "نقدی",
+  card: "دستگاه پوز",
+  transfer: "کارت به کارت",
 };
 
 export const ORDER_STATUS_TONES: Record<string, string> = {

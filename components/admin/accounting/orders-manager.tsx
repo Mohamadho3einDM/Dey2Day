@@ -7,6 +7,7 @@ import { faNumber, formatFaDate } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
 import type { CakeOrder, Customer, SellableProduct } from "@/lib/accounting/types";
 import {
+  DEPOSIT_METHOD_LABELS,
   ORDER_STATUS_FLOW,
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TONES,
@@ -99,6 +100,7 @@ export function OrdersManager({
   const [deliveryTime, setDeliveryTime] = useState("");
   const [discount, setDiscount] = useState("");
   const [deposit, setDeposit] = useState("");
+  const [depositMethod, setDepositMethod] = useState("cash");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -165,6 +167,7 @@ export function OrdersManager({
           deliveryTime,
           discount,
           deposit,
+          depositMethod,
           note,
         }),
       });
@@ -180,6 +183,7 @@ export function OrdersManager({
       setCakeText("");
       setDiscount("");
       setDeposit("");
+      setDepositMethod("cash");
       setNote("");
       router.refresh();
     } catch {
@@ -667,6 +671,24 @@ export function OrdersManager({
               />
             </div>
 
+            <div className="field">
+              <label htmlFor="o-deposit-method" className="label">
+                روش پرداخت بیعانه
+              </label>
+              <select
+                id="o-deposit-method"
+                value={depositMethod}
+                onChange={(event) => setDepositMethod(event.target.value)}
+                className="select"
+              >
+                {Object.entries(DEPOSIT_METHOD_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="field lg:col-span-3">
               <label htmlFor="o-note" className="label">
                 توضیحات ظاهری و سفارش
@@ -773,7 +795,11 @@ export function OrdersManager({
                       توافق: {formatMoney(order.agreedPrice)}
                       {order.discount > 0 ? ` — تخفیف: ${formatMoney(order.discount)}` : ""}
                       {" "}— بیعانه:{" "}
-                      {formatMoney(order.deposit)} — مانده:{" "}
+                      {formatMoney(order.deposit)}
+                      {order.deposit > 0
+                        ? ` (${DEPOSIT_METHOD_LABELS[order.depositMethod] ?? order.depositMethod})`
+                        : ""}{" "}
+                      — مانده:{" "}
                       {formatMoney(Math.max(0, order.agreedPrice - order.deposit))}
                     </p>
                   </div>

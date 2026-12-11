@@ -10,12 +10,22 @@ export function InvoiceDocument({ invoice }: { invoice: Invoice }) {
   return (
     <article className="invoice-sheet min-w-0 rounded-3xl border border-plum/10 bg-white p-5 text-ink sm:p-7">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-plum/10 pb-4">
-        <div>
-          <p className="font-display text-xl text-plum-deep">
-            Dey<span className="text-lilac">2</span>day
-          </p>
-          <p className="mt-1 text-[0.72rem] text-ink-soft">قنادی دی — آرشیو و کارگاه</p>
-          <p className="mt-0.5 text-[0.68rem] text-ink-soft/70">مازندران، تنکابن</p>
+        <div className="flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/dey-logo-256.webp"
+            alt="لوگوی قنادی دی"
+            width={64}
+            height={64}
+            className="h-14 w-14 shrink-0 rounded-full object-cover sm:h-16 sm:w-16"
+          />
+          <div>
+            <p className="font-display text-xl text-plum-deep">
+              Dey<span className="text-lilac">2</span>day
+            </p>
+            <p className="mt-1 text-[0.72rem] text-ink-soft">قنادی دی — آرشیو و کارگاه</p>
+            <p className="mt-0.5 text-[0.68rem] text-ink-soft/70">مازندران، تنکابن</p>
+          </div>
         </div>
         <div className="text-start sm:text-end">
           <p className="text-[0.7rem] text-ink-soft">فاکتور فروش</p>

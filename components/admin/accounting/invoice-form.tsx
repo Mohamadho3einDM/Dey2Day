@@ -63,6 +63,10 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
   const [discount, setDiscount] = useState("");
   const [paid, setPaid] = useState("");
   const [method, setMethod] = useState("cash");
+  const [chequeNumber, setChequeNumber] = useState("");
+  const [chequeBank, setChequeBank] = useState("");
+  const [chequeOwner, setChequeOwner] = useState("");
+  const [chequeNationalId, setChequeNationalId] = useState("");
   const [items, setItems] = useState<DraftItem[]>([emptyItem()]);
   const [newCustomer, setNewCustomer] = useState<NewCustomerDraft>(CLOSED_CUSTOMER);
   const [saving, setSaving] = useState(false);
@@ -165,6 +169,10 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
       discount,
       paid,
       method,
+      chequeNumber,
+      chequeBank,
+      chequeOwner,
+      chequeNationalId,
       status,
       items: items.map((row) => ({
         productId: row.productId || null,
@@ -537,6 +545,63 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
                 ))}
               </select>
             </div>
+
+            {method === "cheque" && (
+              <div className="grid gap-3 rounded-2xl border border-plum/15 bg-white/70 p-4 sm:grid-cols-2">
+                <div className="field">
+                  <label htmlFor="invoice-cheque-number" className="label">
+                    شماره چک
+                  </label>
+                  <input
+                    id="invoice-cheque-number"
+                    value={chequeNumber}
+                    onChange={(event) => setChequeNumber(event.target.value)}
+                    className="input"
+                    dir="ltr"
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="invoice-cheque-bank" className="label">
+                    بانک صادرکننده
+                  </label>
+                  <input
+                    id="invoice-cheque-bank"
+                    value={chequeBank}
+                    onChange={(event) => setChequeBank(event.target.value)}
+                    className="input"
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="invoice-cheque-owner" className="label">
+                    نام و نام خانوادگی صاحب چک
+                  </label>
+                  <input
+                    id="invoice-cheque-owner"
+                    value={chequeOwner}
+                    onChange={(event) => setChequeOwner(event.target.value)}
+                    className="input"
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="invoice-cheque-nid" className="label">
+                    کد ملی صاحب چک
+                  </label>
+                  <input
+                    id="invoice-cheque-nid"
+                    value={chequeNationalId}
+                    onChange={(event) => setChequeNationalId(event.target.value.replace(/\D/g, ""))}
+                    className="input"
+                    dir="ltr"
+                    inputMode="numeric"
+                    maxLength={10}
+                    required
+                  />
+                </div>
+              </div>
+            )}
 
             <dl className="space-y-2 rounded-2xl bg-white/70 p-4 text-[0.82rem]">
               <div className="flex justify-between">

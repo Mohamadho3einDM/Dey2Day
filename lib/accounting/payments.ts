@@ -5,7 +5,11 @@ interface PaymentRow {
   id: string;
   direction: "in" | "out";
   amount: number;
-  method: "cash" | "card" | "transfer" | "other";
+  method: "cash" | "card" | "transfer" | "cheque" | "other";
+  cheque_number: string;
+  cheque_bank: string;
+  cheque_owner: string;
+  cheque_national_id: string;
   paid_at: string;
   invoice_id: string | null;
   invoice_number: number | null;
@@ -28,6 +32,10 @@ function mapPayment(row: PaymentRow): Payment {
     direction: row.direction,
     amount: Number(row.amount),
     method: row.method,
+    chequeNumber: row.cheque_number ?? "",
+    chequeBank: row.cheque_bank ?? "",
+    chequeOwner: row.cheque_owner ?? "",
+    chequeNationalId: row.cheque_national_id ?? "",
     paidAt: row.paid_at,
     invoiceId: row.invoice_id,
     invoiceNumber: row.invoice_number === null ? null : Number(row.invoice_number),
@@ -190,14 +198,19 @@ export async function createPayment(input: PaymentInput): Promise<PaymentMutatio
   await db
     .prepare(
       `INSERT INTO payments
-         (id, direction, amount, method, paid_at, invoice_id, customer_id, title, note, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, direction, amount, method, cheque_number, cheque_bank, cheque_owner,
+          cheque_national_id, paid_at, invoice_id, customer_id, title, note, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       id,
       input.direction,
       input.amount,
       input.method,
+      input.chequeNumber ?? "",
+      input.chequeBank ?? "",
+      input.chequeOwner ?? "",
+      input.chequeNationalId ?? "",
       input.paidAt,
       input.invoiceId ?? null,
       customerId ?? null,

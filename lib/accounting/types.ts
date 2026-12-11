@@ -7,7 +7,7 @@ export type OrderStatus =
   | "delivered"
   | "settled"
   | "canceled";
-export type PaymentMethod = "cash" | "card" | "transfer" | "other";
+export type PaymentMethod = "cash" | "card" | "transfer" | "cheque" | "other";
 export type PaymentDirection = "in" | "out";
 
 export interface Customer {
@@ -85,11 +85,20 @@ export interface InvoiceInput {
   discount: number;
   paid: number;
   method: PaymentMethod;
+  cheque: ChequeDetails;
   status: "draft" | "issued";
   items: InvoiceItemInput[];
 }
 
-export interface Payment {
+/** Paper cheque details, filled only when the payment method is «چک». */
+export interface ChequeDetails {
+  chequeNumber: string;
+  chequeBank: string;
+  chequeOwner: string;
+  chequeNationalId: string;
+}
+
+export interface Payment extends ChequeDetails {
   id: string;
   direction: PaymentDirection;
   amount: number;
@@ -104,7 +113,7 @@ export interface Payment {
   createdAt: string;
 }
 
-export interface PaymentInput {
+export interface PaymentInput extends ChequeDetails {
   direction: PaymentDirection;
   amount: number;
   method: PaymentMethod;
@@ -176,6 +185,8 @@ export interface CakeOrder {
   /** Toman taken off the whole order, like the invoice discount. */
   discount: number;
   deposit: number;
+  /** How the customer paid the deposit: cash, card reader or card-to-card. */
+  depositMethod: PaymentMethod;
   status: OrderStatus;
   note: string;
   invoiceId: string | null;
@@ -202,6 +213,7 @@ export interface CakeOrderInput {
   agreedPrice: number;
   discount: number;
   deposit: number;
+  depositMethod: PaymentMethod;
   note: string;
 }
 

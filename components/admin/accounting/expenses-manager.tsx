@@ -198,11 +198,13 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
               onChange={(event) => setMethod(event.target.value)}
               className="select"
             >
-              {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
+              {Object.entries(PAYMENT_METHOD_LABELS)
+                .filter(([value]) => value !== "cheque")
+                .map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
             </select>
           </div>
 
