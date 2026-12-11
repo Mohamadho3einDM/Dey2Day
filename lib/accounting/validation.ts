@@ -275,6 +275,17 @@ export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
   const customerName = clampText(data.customerName, 120);
   if (customerName.length < 2) return { ok: false, error: "نام مشتری را وارد کنید." };
 
+  const customerPhone = clampText(data.customerPhone, 32);
+  if (!customerPhone) return { ok: false, error: "موبایل مشتری را وارد کنید." };
+
+  const recipientName = clampText(data.recipientName, 120);
+  if (recipientName.length < 2) {
+    return { ok: false, error: "نام تحویل‌گیرنده را وارد کنید." };
+  }
+
+  const recipientPhone = clampText(data.recipientPhone, 32);
+  if (!recipientPhone) return { ok: false, error: "موبایل تحویل‌گیرنده را وارد کنید." };
+
   const items = parseOrderItems(data.items, data);
   if (!items.ok) return items;
 
@@ -298,7 +309,9 @@ export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
     value: {
       customerId: typeof data.customerId === "string" && data.customerId ? data.customerId : null,
       customerName,
-      customerPhone: clampText(data.customerPhone, 32),
+      customerPhone,
+      recipientName,
+      recipientPhone,
       category: categories.join("، ").slice(0, 120),
       title: items.value
         .map((item) => item.title)

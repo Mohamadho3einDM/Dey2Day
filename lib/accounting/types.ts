@@ -155,6 +155,9 @@ export interface CakeOrder {
   customerId: string | null;
   customerName: string;
   customerPhone: string;
+  /** Person who takes the order; the customer unless someone else collects it. */
+  recipientName: string;
+  recipientPhone: string;
   /** Product category this order was taken from, e.g. «کیک‌ها». */
   category: string;
   title: string;
@@ -182,6 +185,8 @@ export interface CakeOrderInput {
   customerId: string | null;
   customerName: string;
   customerPhone: string;
+  recipientName: string;
+  recipientPhone: string;
   category: string;
   title: string;
   flavor: string;

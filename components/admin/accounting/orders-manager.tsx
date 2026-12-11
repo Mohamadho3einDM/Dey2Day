@@ -61,6 +61,16 @@ function lineTotal(item: FormItem): number {
   return (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
 }
 
+/** Thousands separators for a money input, e.g. 1500000 becomes 1,500,000. */
+function moneyText(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  return digits ? Number(digits).toLocaleString("en-US") : "";
+}
+
+function digitsOnly(value: string): string {
+  return value.replace(/\D/g, "");
+}
+
 export function OrdersManager({
   orders,
   customers,
@@ -73,6 +83,9 @@ export function OrdersManager({
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [items, setItems] = useState<FormItem[]>([blankItem()]);
+  const [sameRecipient, setSameRecipient] = useState(true);
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
   const [cakeText, setCakeText] = useState("");
   const [deliveryDate, setDeliveryDate] = useState(today);
   const [deliveryTime, setDeliveryTime] = useState("");
@@ -83,6 +96,8 @@ export function OrdersManager({
   const [notice, setNotice] = useState<string | null>(null);
 
   const total = items.reduce((sum, item) => sum + lineTotal(item), 0);
+  /** The cake text only makes sense when at least one line is a cake. */
+  const hasCake = items.some((item) => isCake(item.category));
 
   const patchItem = (key: string, patch: Partial<FormItem>) => {
     setItems((current) =>
@@ -121,6 +136,8 @@ export function OrdersManager({
           customerId: customerId || null,
           customerName,
           customerPhone,
+          recipientName: sameRecipient ? customerName : recipientName,
+          recipientPhone: sameRecipient ? customerPhone : recipientPhone,
           items: items.map((item) => ({
             productId:
               item.productId && item.productId !== CUSTOM_PRODUCT ? item.productId : null,
@@ -132,7 +149,7 @@ export function OrdersManager({
             flavor: isCake(item.category) ? item.flavor : "",
             weightGrams: isCake(item.category) ? item.weightGrams : "",
           })),
-          cakeText,
+          cakeText: hasCake ? cakeText : "",
           deliveryDate,
           deliveryTime,
           deposit,
@@ -289,8 +306,58 @@ export function OrdersManager({
                 onChange={(event) => setCustomerPhone(event.target.value)}
                 className="input"
                 dir="ltr"
+                inputMode="tel"
+                placeholder="09120000000"
+                required
               />
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-plum/10 bg-lilac-soft/25 p-3.5">
+            <label className="flex items-center gap-2 text-[0.76rem] text-ink-soft">
+              <input
+                type="checkbox"
+                checked={sameRecipient}
+                onChange={(event) => setSameRecipient(event.target.checked)}
+                className="size-4 rounded border-plum/30"
+              />
+              تحویل‌گیرنده خود مشتری است
+            </label>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <div className="field">
+                <label htmlFor="o-recipient" className="label">
+                  نام تحویل‌گیرنده
+                </label>
+                <input
+                  id="o-recipient"
+                  value={sameRecipient ? customerName : recipientName}
+                  onChange={(event) => setRecipientName(event.target.value)}
+                  readOnly={sameRecipient}
+                  className="input"
+                  required
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="o-recipient-phone" className="label">
+                  موبایل تحویل‌گیرنده
+                </label>
+                <input
+                  id="o-recipient-phone"
+                  value={sameRecipient ? customerPhone : recipientPhone}
+                  onChange={(event) => setRecipientPhone(event.target.value)}
+                  readOnly={sameRecipient}
+                  className="input"
+                  dir="ltr"
+                  inputMode="tel"
+                  placeholder="09120000000"
+                  required
+                />
+              </div>
+            </div>
+            <p className="mt-2 text-[0.66rem] leading-5 text-ink-soft/70">
+              اگر شخص دیگری سفارش را تحویل می‌گیرد، تیک را بردارید و اطلاعات او را بنویسید.
+            </p>
           </div>
 
           <div className="space-y-3">
@@ -411,14 +478,15 @@ export function OrdersManager({
                     <div className="field">
                       <label className="label">قیمت واحد (تومان)</label>
                       <input
-                        value={item.unitPrice}
+                        value={moneyText(item.unitPrice)}
                         onChange={(event) =>
-                          patchItem(item.key, { unitPrice: event.target.value })
+                          patchItem(item.key, { unitPrice: digitsOnly(event.target.value) })
                         }
                         className="input"
                         dir="ltr"
                         inputMode="numeric"
-                        placeholder="۰"
+                        placeholder="0"
+                        required
                       />
                     </div>
 
@@ -434,6 +502,7 @@ export function OrdersManager({
                             className="input"
                             dir="ltr"
                             inputMode="numeric"
+                            required
                           />
                         </div>
 
@@ -446,6 +515,7 @@ export function OrdersManager({
                             }
                             className="input"
                             placeholder="شکلات و فندق"
+                            required
                           />
                         </div>
 
@@ -460,6 +530,7 @@ export function OrdersManager({
                             dir="ltr"
                             inputMode="numeric"
                             placeholder="1500"
+                            required
                           />
                         </div>
                       </>
@@ -502,6 +573,7 @@ export function OrdersManager({
                 className="input"
                 dir="ltr"
                 placeholder="17:30"
+                required
               />
             </div>
 
@@ -515,30 +587,35 @@ export function OrdersManager({
               </p>
             </div>
 
-            <div className="field lg:col-span-2">
-              <label htmlFor="o-text" className="label">
-                متن روی کیک
-              </label>
-              <input
-                id="o-text"
-                value={cakeText}
-                onChange={(event) => setCakeText(event.target.value)}
-                className="input"
-                placeholder="تولدت مبارک، سارا"
-              />
-            </div>
+            {hasCake && (
+              <div className="field lg:col-span-2">
+                <label htmlFor="o-text" className="label">
+                  متن روی کیک
+                </label>
+                <input
+                  id="o-text"
+                  value={cakeText}
+                  onChange={(event) => setCakeText(event.target.value)}
+                  className="input"
+                  placeholder="تولدت مبارک، سارا"
+                  required
+                />
+              </div>
+            )}
 
-            <div className="field">
+            <div className={hasCake ? "field" : "field lg:col-span-2"}>
               <label htmlFor="o-deposit" className="label">
                 بیعانه (تومان)
               </label>
               <input
                 id="o-deposit"
-                value={deposit}
-                onChange={(event) => setDeposit(event.target.value)}
+                value={moneyText(deposit)}
+                onChange={(event) => setDeposit(digitsOnly(event.target.value))}
                 className="input"
                 dir="ltr"
                 inputMode="numeric"
+                placeholder="0"
+                required
               />
             </div>
 
@@ -553,6 +630,7 @@ export function OrdersManager({
                 className="textarea"
                 rows={3}
                 placeholder="رنگ گل‌ها، طرح، حساسیت غذایی…"
+                required
               />
             </div>
           </div>
@@ -615,6 +693,12 @@ export function OrdersManager({
                       {formatFaDate(order.deliveryDate)}
                       {order.deliveryTime ? `، ساعت ${order.deliveryTime}` : ""}
                     </p>
+                    {order.recipientName && order.recipientName !== order.customerName && (
+                      <p className="mt-1 text-[0.74rem] text-ink-soft">
+                        تحویل‌گیرنده: {order.recipientName}
+                        {order.recipientPhone ? ` — ${order.recipientPhone}` : ""}
+                      </p>
+                    )}
                     <ul className="mt-1 space-y-0.5">
                       {order.items.map((item, index) => (
                         <li
