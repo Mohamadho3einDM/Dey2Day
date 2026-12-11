@@ -135,6 +135,20 @@ export interface ExpenseInput {
   note: string;
 }
 
+/** One line of a custom order, e.g. «۱۰ عدد کوکی» or «۱ کیک دو طبقه». */
+export interface CakeOrderItem {
+  productId: string | null;
+  /** Product category the line came from; empty for a product outside the menu. */
+  category: string;
+  title: string;
+  quantity: number;
+  /** Cake tiers; 0 when the line is not a cake. */
+  layers: number;
+  flavor: string;
+  weightGrams: number;
+  unitPrice: number;
+}
+
 export interface CakeOrder {
   id: string;
   number: number;
@@ -148,6 +162,8 @@ export interface CakeOrder {
   weightGrams: number;
   layers: number;
   cakeText: string;
+  /** Lines of this order; old orders get one line from their own fields. */
+  items: CakeOrderItem[];
   /** Day the owner took the order; filled automatically on save. */
   orderDate: string;
   deliveryDate: string;
@@ -172,6 +188,7 @@ export interface CakeOrderInput {
   weightGrams: number;
   layers: number;
   cakeText: string;
+  items: CakeOrderItem[];
   deliveryDate: string;
   deliveryTime: string;
   agreedPrice: number;

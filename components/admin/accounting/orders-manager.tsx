@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { faNumber, formatFaDate } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
-import type { CakeOrder, Customer } from "@/lib/accounting/types";
+import type { CakeOrder, Customer, SellableProduct } from "@/lib/accounting/types";
 import {
   ORDER_STATUS_FLOW,
   ORDER_STATUS_LABELS,
@@ -18,28 +18,94 @@ interface OrdersManagerProps {
   customers: Customer[];
   /** Product category names, used as the order type. */
   categories: string[];
+  /** Products of the archive, grouped by category in the form. */
+  products: SellableProduct[];
   today: string;
 }
 
-export function OrdersManager({ orders, customers, categories, today }: OrdersManagerProps) {
+/** One editable line of the order form; quantity and price stay as text. */
+interface FormItem {
+  key: string;
+  category: string;
+  productId: string;
+  title: string;
+  quantity: string;
+  unitPrice: string;
+  layers: string;
+  flavor: string;
+  weightGrams: string;
+}
+
+const CUSTOM_PRODUCT = "__custom__";
+
+function blankItem(): FormItem {
+  return {
+    key: crypto.randomUUID(),
+    category: "",
+    productId: "",
+    title: "",
+    quantity: "1",
+    unitPrice: "",
+    layers: "1",
+    flavor: "",
+    weightGrams: "",
+  };
+}
+
+/** Only cake lines ask for tiers. */
+function isCake(category: string): boolean {
+  return category.includes("کیک");
+}
+
+function lineTotal(item: FormItem): number {
+  return (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
+}
+
+export function OrdersManager({
+  orders,
+  customers,
+  categories,
+  products,
+  today,
+}: OrdersManagerProps) {
   const router = useRouter();
   const [customerId, setCustomerId] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [category, setCategory] = useState("");
-  const [title, setTitle] = useState("");
-  const [flavor, setFlavor] = useState("");
-  const [weightGrams, setWeightGrams] = useState("");
-  const [layers, setLayers] = useState("1");
+  const [items, setItems] = useState<FormItem[]>([blankItem()]);
   const [cakeText, setCakeText] = useState("");
   const [deliveryDate, setDeliveryDate] = useState(today);
   const [deliveryTime, setDeliveryTime] = useState("");
-  const [agreedPrice, setAgreedPrice] = useState("");
   const [deposit, setDeposit] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const total = items.reduce((sum, item) => sum + lineTotal(item), 0);
+
+  const patchItem = (key: string, patch: Partial<FormItem>) => {
+    setItems((current) =>
+      current.map((item) => (item.key === key ? { ...item, ...patch } : item)),
+    );
+  };
+
+  const changeCategory = (key: string, category: string) => {
+    patchItem(key, { category, productId: "", title: "", unitPrice: "" });
+  };
+
+  const changeProduct = (key: string, productId: string) => {
+    if (productId === CUSTOM_PRODUCT) {
+      patchItem(key, { productId: CUSTOM_PRODUCT, title: "", unitPrice: "" });
+      return;
+    }
+    const product = products.find((entry) => entry.id === productId);
+    patchItem(key, {
+      productId,
+      title: product?.title ?? "",
+      unitPrice: product ? String(product.salePrice) : "",
+    });
+  };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -55,15 +121,20 @@ export function OrdersManager({ orders, customers, categories, today }: OrdersMa
           customerId: customerId || null,
           customerName,
           customerPhone,
-          category,
-          title: category || title,
-          flavor,
-          weightGrams,
-          layers,
+          items: items.map((item) => ({
+            productId:
+              item.productId && item.productId !== CUSTOM_PRODUCT ? item.productId : null,
+            category: item.category,
+            title: item.title,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            layers: isCake(item.category) ? item.layers : 0,
+            flavor: isCake(item.category) ? item.flavor : "",
+            weightGrams: isCake(item.category) ? item.weightGrams : "",
+          })),
           cakeText,
           deliveryDate,
           deliveryTime,
-          agreedPrice,
           deposit,
           note,
         }),
@@ -76,13 +147,9 @@ export function OrdersManager({ orders, customers, categories, today }: OrdersMa
       }
 
       setNotice("سفارش ثبت شد.");
-      setTitle("");
-      setCategory("");
-      setFlavor("");
+      setItems([blankItem()]);
       setCakeText("");
-      setAgreedPrice("");
       setDeposit("");
-      setWeightGrams("");
       setNote("");
       router.refresh();
     } catch {
@@ -167,226 +234,330 @@ export function OrdersManager({ orders, customers, categories, today }: OrdersMa
       <section className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
         <h2 className="text-sm font-semibold text-plum-deep">سفارش سفارشی تازه</h2>
         <p className="mt-1 text-[0.72rem] leading-6 text-ink-soft">
-          برای کیک تولد و سفارش‌های خاص. سفارش از فاکتور جدا می‌ماند و هر وقت خواستید به
-          فاکتور تبدیل می‌شود.
+          برای کیک تولد و سفارش‌های خاص. هر تعداد محصول را در یک سفارش ثبت کنید. سفارش از
+          فاکتور جدا می‌ماند و هر وقت خواستید به فاکتور تبدیل می‌شود.
         </p>
 
-        <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="field">
-            <label htmlFor="o-customer" className="label">
-              مشتری ثبت‌شده
-            </label>
-            <select
-              id="o-customer"
-              value={customerId}
-              onChange={(event) => {
-                setCustomerId(event.target.value);
-                const found = customers.find((entry) => entry.id === event.target.value);
-                if (found) {
-                  setCustomerName(found.name);
-                  setCustomerPhone(found.phone);
-                }
-              }}
-              className="select"
-            >
-              <option value="">— مشتری تازه —</option>
-              {customers.map((customer) => (
-                <option key={customer.id} value={customer.id}>
-                  {customer.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="o-name" className="label">
-              نام مشتری
-            </label>
-            <input
-              id="o-name"
-              value={customerName}
-              onChange={(event) => setCustomerName(event.target.value)}
-              className="input"
-              required
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="o-phone" className="label">
-              موبایل
-            </label>
-            <input
-              id="o-phone"
-              value={customerPhone}
-              onChange={(event) => setCustomerPhone(event.target.value)}
-              className="input"
-              dir="ltr"
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="o-category" className="label">
-              نوع سفارش
-            </label>
-            <select
-              id="o-category"
-              value={category}
-              onChange={(event) => setCategory(event.target.value)}
-              className="select"
-            >
-              <option value="">— محصول تازه خارج از منو —</option>
-              {categories.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <p className="text-[0.66rem] leading-5 text-ink-soft/70">
-              از دسته‌بندی محصولات خوانده می‌شود. اگر سفارش در منو نیست، همین‌جا محصول تازه
-              را ثبت کنید.
-            </p>
-          </div>
-
-          {category === "" && (
+        <form onSubmit={submit} className="mt-4 space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="field">
-              <label htmlFor="o-title" className="label">
-                نام محصول تازه
+              <label htmlFor="o-customer" className="label">
+                مشتری ثبت‌شده
+              </label>
+              <select
+                id="o-customer"
+                value={customerId}
+                onChange={(event) => {
+                  setCustomerId(event.target.value);
+                  const found = customers.find((entry) => entry.id === event.target.value);
+                  if (found) {
+                    setCustomerName(found.name);
+                    setCustomerPhone(found.phone);
+                  }
+                }}
+                className="select"
+              >
+                <option value="">— مشتری تازه —</option>
+                {customers.map((customer) => (
+                  <option key={customer.id} value={customer.id}>
+                    {customer.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="o-name" className="label">
+                نام مشتری
               </label>
               <input
-                id="o-title"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                id="o-name"
+                value={customerName}
+                onChange={(event) => setCustomerName(event.target.value)}
                 className="input"
-                placeholder="کیک تولد شکلاتی"
                 required
               />
             </div>
-          )}
 
-          <div className="field">
-            <label htmlFor="o-flavor" className="label">
-              طعم
-            </label>
-            <input
-              id="o-flavor"
-              value={flavor}
-              onChange={(event) => setFlavor(event.target.value)}
-              className="input"
-              placeholder="شکلات و فندق"
-            />
+            <div className="field">
+              <label htmlFor="o-phone" className="label">
+                موبایل
+              </label>
+              <input
+                id="o-phone"
+                value={customerPhone}
+                onChange={(event) => setCustomerPhone(event.target.value)}
+                className="input"
+                dir="ltr"
+              />
+            </div>
           </div>
 
-          <div className="field">
-            <label htmlFor="o-weight" className="label">
-              وزن (گرم)
-            </label>
-            <input
-              id="o-weight"
-              value={weightGrams}
-              onChange={(event) => setWeightGrams(event.target.value)}
-              className="input"
-              dir="ltr"
-              inputMode="numeric"
-              placeholder="1500"
-            />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[0.8rem] font-semibold text-plum-deep">محصول‌های سفارش</h3>
+              <button
+                type="button"
+                onClick={() => setItems((current) => [...current, blankItem()])}
+                className="rounded-xl border border-plum/20 px-3 py-1.5 text-[0.74rem] text-plum hover:bg-lilac-soft"
+              >
+                + افزودن محصول
+              </button>
+            </div>
+
+            {items.map((item, index) => {
+              const categoryProducts = products.filter(
+                (product) => product.category === item.category,
+              );
+              const custom = item.productId === CUSTOM_PRODUCT;
+              const showNameInput = item.category === "" || categoryProducts.length === 0 || custom;
+
+              return (
+                <div
+                  key={item.key}
+                  className="rounded-2xl border border-plum/10 bg-lilac-soft/25 p-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[0.72rem] font-semibold text-plum/80">
+                      قلم {faNumber(index + 1)}
+                    </span>
+                    {items.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setItems((current) =>
+                            current.filter((entry) => entry.key !== item.key),
+                          )
+                        }
+                        className="rounded-lg px-2 py-1 text-[0.7rem] text-red-700/70 hover:bg-red-50"
+                      >
+                        حذف
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="field">
+                      <label className="label">دسته‌بندی</label>
+                      <select
+                        value={item.category}
+                        onChange={(event) => changeCategory(item.key, event.target.value)}
+                        className="select"
+                      >
+                        <option value="">— محصول تازه خارج از منو —</option>
+                        {categories.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="field">
+                      <label className="label">محصول</label>
+                      {categoryProducts.length > 0 && !custom ? (
+                        <select
+                          value={item.productId}
+                          onChange={(event) => changeProduct(item.key, event.target.value)}
+                          className="select"
+                          required
+                        >
+                          <option value="">— انتخاب محصول —</option>
+                          {categoryProducts.map((product) => (
+                            <option key={product.id} value={product.id}>
+                              {product.title} — {formatMoney(product.salePrice)}
+                            </option>
+                          ))}
+                          <option value={CUSTOM_PRODUCT}>— محصول دیگر خارج از منو —</option>
+                        </select>
+                      ) : (
+                        <input
+                          value={item.title}
+                          onChange={(event) =>
+                            patchItem(item.key, { title: event.target.value })
+                          }
+                          className="input"
+                          placeholder="نام محصول تازه"
+                          required
+                        />
+                      )}
+                      {custom && categoryProducts.length > 0 && (
+                        <input
+                          value={item.title}
+                          onChange={(event) =>
+                            patchItem(item.key, { title: event.target.value })
+                          }
+                          className="input mt-2"
+                          placeholder="نام محصول تازه"
+                          required
+                        />
+                      )}
+                    </div>
+
+                    <div className="field">
+                      <label className="label">تعداد</label>
+                      <input
+                        value={item.quantity}
+                        onChange={(event) =>
+                          patchItem(item.key, { quantity: event.target.value })
+                        }
+                        className="input"
+                        dir="ltr"
+                        inputMode="numeric"
+                        required
+                      />
+                    </div>
+
+                    <div className="field">
+                      <label className="label">قیمت واحد (تومان)</label>
+                      <input
+                        value={item.unitPrice}
+                        onChange={(event) =>
+                          patchItem(item.key, { unitPrice: event.target.value })
+                        }
+                        className="input"
+                        dir="ltr"
+                        inputMode="numeric"
+                        placeholder="۰"
+                      />
+                    </div>
+
+                    {isCake(item.category) && (
+                      <>
+                        <div className="field">
+                          <label className="label">تعداد طبقات</label>
+                          <input
+                            value={item.layers}
+                            onChange={(event) =>
+                              patchItem(item.key, { layers: event.target.value })
+                            }
+                            className="input"
+                            dir="ltr"
+                            inputMode="numeric"
+                          />
+                        </div>
+
+                        <div className="field">
+                          <label className="label">طعم</label>
+                          <input
+                            value={item.flavor}
+                            onChange={(event) =>
+                              patchItem(item.key, { flavor: event.target.value })
+                            }
+                            className="input"
+                            placeholder="شکلات و فندق"
+                          />
+                        </div>
+
+                        <div className="field">
+                          <label className="label">وزن (گرم)</label>
+                          <input
+                            value={item.weightGrams}
+                            onChange={(event) =>
+                              patchItem(item.key, { weightGrams: event.target.value })
+                            }
+                            className="input"
+                            dir="ltr"
+                            inputMode="numeric"
+                            placeholder="1500"
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <p className="mt-2 text-[0.66rem] leading-5 text-ink-soft/70">
+                    {item.category === ""
+                      ? "محصول خارج از منو را با نام و قیمت خودش ثبت کنید."
+                      : categoryProducts.length === 0
+                        ? "در این دسته محصولی ثبت نشده است؛ نام محصول تازه را بنویسید."
+                        : "محصول را از همین دسته انتخاب کنید."}
+                  </p>
+                </div>
+              );
+            })}
           </div>
 
-          <div className="field">
-            <label htmlFor="o-layers" className="label">
-              تعداد طبقات
-            </label>
-            <input
-              id="o-layers"
-              value={layers}
-              onChange={(event) => setLayers(event.target.value)}
-              className="input"
-              dir="ltr"
-              inputMode="numeric"
-            />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="field">
+              <label htmlFor="o-date" className="label">
+                تاریخ تحویل
+              </label>
+              <JalaliDatePicker
+                id="o-date"
+                value={deliveryDate}
+                onChange={setDeliveryDate}
+              />
+              <p className="text-[0.66rem] leading-5 text-ink-soft/70">تقویم شمسی.</p>
+            </div>
+
+            <div className="field">
+              <label htmlFor="o-time" className="label">
+                ساعت تحویل
+              </label>
+              <input
+                id="o-time"
+                value={deliveryTime}
+                onChange={(event) => setDeliveryTime(event.target.value)}
+                className="input"
+                dir="ltr"
+                placeholder="17:30"
+              />
+            </div>
+
+            <div className="field">
+              <span className="label">جمع سفارش</span>
+              <p className="rounded-xl border border-plum/10 bg-white px-3 py-2 text-[0.85rem] font-semibold text-plum-deep">
+                {formatMoney(total)}
+              </p>
+              <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+                از تعداد × قیمت واحد هر قلم حساب می‌شود.
+              </p>
+            </div>
+
+            <div className="field lg:col-span-2">
+              <label htmlFor="o-text" className="label">
+                متن روی کیک
+              </label>
+              <input
+                id="o-text"
+                value={cakeText}
+                onChange={(event) => setCakeText(event.target.value)}
+                className="input"
+                placeholder="تولدت مبارک، سارا"
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="o-deposit" className="label">
+                بیعانه (تومان)
+              </label>
+              <input
+                id="o-deposit"
+                value={deposit}
+                onChange={(event) => setDeposit(event.target.value)}
+                className="input"
+                dir="ltr"
+                inputMode="numeric"
+              />
+            </div>
+
+            <div className="field lg:col-span-3">
+              <label htmlFor="o-note" className="label">
+                توضیحات ظاهری و سفارش
+              </label>
+              <textarea
+                id="o-note"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                className="textarea"
+                rows={3}
+                placeholder="رنگ گل‌ها، طرح، حساسیت غذایی…"
+              />
+            </div>
           </div>
 
-          <div className="field">
-            <label htmlFor="o-date" className="label">
-              تاریخ تحویل
-            </label>
-            <JalaliDatePicker
-              id="o-date"
-              value={deliveryDate}
-              onChange={setDeliveryDate}
-            />
-            <p className="text-[0.66rem] leading-5 text-ink-soft/70">تقویم شمسی.</p>
-          </div>
-
-          <div className="field">
-            <label htmlFor="o-time" className="label">
-              ساعت تحویل
-            </label>
-            <input
-              id="o-time"
-              value={deliveryTime}
-              onChange={(event) => setDeliveryTime(event.target.value)}
-              className="input"
-              dir="ltr"
-              placeholder="17:30"
-            />
-          </div>
-
-          <div className="field lg:col-span-2">
-            <label htmlFor="o-text" className="label">
-              متن روی کیک
-            </label>
-            <input
-              id="o-text"
-              value={cakeText}
-              onChange={(event) => setCakeText(event.target.value)}
-              className="input"
-              placeholder="تولدت مبارک، سارا"
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="o-price" className="label">
-              مبلغ توافق‌شده (تومان)
-            </label>
-            <input
-              id="o-price"
-              value={agreedPrice}
-              onChange={(event) => setAgreedPrice(event.target.value)}
-              className="input"
-              dir="ltr"
-              inputMode="numeric"
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="o-deposit" className="label">
-              بیعانه (تومان)
-            </label>
-            <input
-              id="o-deposit"
-              value={deposit}
-              onChange={(event) => setDeposit(event.target.value)}
-              className="input"
-              dir="ltr"
-              inputMode="numeric"
-            />
-          </div>
-
-          <div className="field lg:col-span-3">
-            <label htmlFor="o-note" className="label">
-              توضیحات ظاهری و سفارش
-            </label>
-            <textarea
-              id="o-note"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              className="textarea"
-              rows={3}
-              placeholder="رنگ گل‌ها، طرح، حساسیت غذایی…"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 lg:col-span-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
               {busy ? "در حال ثبت…" : "ثبت سفارش"}
             </button>
@@ -444,16 +615,25 @@ export function OrdersManager({ orders, customers, categories, today }: OrdersMa
                       {formatFaDate(order.deliveryDate)}
                       {order.deliveryTime ? `، ساعت ${order.deliveryTime}` : ""}
                     </p>
-                    <p className="mt-1 text-[0.7rem] text-ink-soft/80">
-                      {[
-                        order.flavor,
-                        order.weightGrams ? `${faNumber(order.weightGrams)} گرم` : "",
-                        `${faNumber(order.layers)} طبقه`,
-                        order.cakeText ? `متن: ${order.cakeText}` : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" — ")}
-                    </p>
+                    <ul className="mt-1 space-y-0.5">
+                      {order.items.map((item, index) => (
+                        <li
+                          key={`${order.id}-${index}`}
+                          className="text-[0.72rem] text-ink-soft/90"
+                        >
+                          {faNumber(item.quantity)} × {item.title}
+                          {item.layers > 0 ? ` — ${faNumber(item.layers)} طبقه` : ""}
+                          {item.flavor ? ` — ${item.flavor}` : ""}
+                          {item.weightGrams ? ` — ${faNumber(item.weightGrams)} گرم` : ""}
+                          {item.unitPrice > 0 ? ` — ${formatMoney(item.unitPrice)}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                    {order.cakeText && (
+                      <p className="mt-1 text-[0.7rem] text-ink-soft/80">
+                        متن کیک: {order.cakeText}
+                      </p>
+                    )}
                     {order.note && (
                       <p className="mt-1 text-[0.7rem] leading-5 text-ink-soft/80">{order.note}</p>
                     )}

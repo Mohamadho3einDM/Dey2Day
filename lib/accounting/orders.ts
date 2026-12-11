@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db";
 import { createInvoice } from "./invoices";
-import type { CakeOrder, CakeOrderInput, OrderStatus } from "./types";
+import type { CakeOrder, CakeOrderInput, CakeOrderItem, OrderStatus } from "./types";
 import { todayIso } from "./utils";
 
 interface OrderRow {
@@ -15,6 +15,7 @@ interface OrderRow {
   weight_grams: number;
   layers: number;
   cake_text: string;
+  items: string | null;
   order_date: string;
   delivery_date: string;
   delivery_time: string;
@@ -33,6 +34,47 @@ const SELECT_ORDERS = `
     FROM orders o
     LEFT JOIN invoices i ON i.id = o.invoice_id`;
 
+function parseStoredItems(raw: string | null): CakeOrderItem[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object")
+      .map((entry) => ({
+        productId: typeof entry.productId === "string" && entry.productId ? entry.productId : null,
+        category: String(entry.category ?? ""),
+        title: String(entry.title ?? ""),
+        quantity: Number(entry.quantity) || 1,
+        layers: Number(entry.layers) || 0,
+        flavor: String(entry.flavor ?? ""),
+        weightGrams: Number(entry.weightGrams) || 0,
+        unitPrice: Number(entry.unitPrice) || 0,
+      }))
+      .filter((item) => item.title.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+/** Orders saved before multi-line orders keep one line built from their own fields. */
+function itemsOf(row: OrderRow): CakeOrderItem[] {
+  const stored = parseStoredItems(row.items);
+  if (stored.length > 0) return stored;
+  return [
+    {
+      productId: null,
+      category: row.category,
+      title: row.title,
+      quantity: 1,
+      layers: Number(row.layers),
+      flavor: row.flavor,
+      weightGrams: Number(row.weight_grams),
+      unitPrice: Number(row.agreed_price),
+    },
+  ];
+}
+
 function mapOrder(row: OrderRow): CakeOrder {
   return {
     id: row.id,
@@ -46,6 +88,7 @@ function mapOrder(row: OrderRow): CakeOrder {
     weightGrams: Number(row.weight_grams),
     layers: Number(row.layers),
     cakeText: row.cake_text,
+    items: itemsOf(row),
     orderDate: row.order_date,
     deliveryDate: row.delivery_date,
     deliveryTime: row.delivery_time,
@@ -133,9 +176,9 @@ export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
     .prepare(
       `INSERT INTO orders
          (id, number, customer_id, customer_name, customer_phone, category, title, flavor,
-          weight_grams, layers, cake_text, order_date, delivery_date, delivery_time,
+          weight_grams, layers, cake_text, items, order_date, delivery_date, delivery_time,
           agreed_price, deposit, status, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?)`,
     )
     .bind(
       id,
@@ -149,6 +192,7 @@ export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
       input.weightGrams,
       input.layers,
       input.cakeText,
+      JSON.stringify(input.items),
       todayIso(),
       input.deliveryDate,
       input.deliveryTime,
@@ -204,8 +248,8 @@ export async function convertOrderToInvoice(id: string): Promise<OrderConversion
     return { ok: false, error: "ابتدا مبلغ توافق‌شده را در سفارش ثبت کنید.", status: 400 };
   }
 
-  const detail = [order.flavor, order.weightGrams ? `${order.weightGrams} گرم` : ""]
-    .filter(Boolean)
+  const detail = order.items
+    .map((item) => `${item.quantity} × ${item.title}`)
     .join(" — ");
 
   const result = await createInvoice({
@@ -218,16 +262,14 @@ export async function convertOrderToInvoice(id: string): Promise<OrderConversion
     paid: Math.min(order.deposit, order.agreedPrice),
     method: "cash",
     status: "issued",
-    items: [
-      {
-        productId: null,
-        title: order.title,
-        unit: "عدد",
-        quantity: 1,
-        unitPrice: order.agreedPrice,
-        discount: 0,
-      },
-    ],
+    items: order.items.map((item) => ({
+      productId: item.productId,
+      title: item.title,
+      unit: "عدد",
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      discount: 0,
+    })),
   });
 
   if (!result.ok) return { ok: false, error: result.error, status: result.status };

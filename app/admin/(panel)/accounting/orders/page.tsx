@@ -3,6 +3,7 @@ import { OrdersManager } from "@/components/admin/accounting/orders-manager";
 import { listCategories } from "@/lib/categories";
 import { listCustomers } from "@/lib/accounting/customers";
 import { listOrders } from "@/lib/accounting/orders";
+import { listSellableProducts } from "@/lib/accounting/products";
 import type { OrderStatus } from "@/lib/accounting/types";
 import { todayIso } from "@/lib/accounting/utils";
 
@@ -25,10 +26,11 @@ interface PageProps {
 
 export default async function OrdersPage({ searchParams }: PageProps) {
   const { status = "all" } = await searchParams;
-  const [orders, customers, categories] = await Promise.all([
+  const [orders, customers, categories, products] = await Promise.all([
     listOrders({ status: status as OrderStatus | "all" | "open" }),
     listCustomers(),
     listCategories(),
+    listSellableProducts(),
   ]);
   const categoryNames = categories
     .filter((category) => category.isActive)
@@ -70,6 +72,7 @@ export default async function OrdersPage({ searchParams }: PageProps) {
           orders={orders}
           customers={customers}
           categories={categoryNames}
+          products={products}
           today={todayIso()}
         />
       </div>

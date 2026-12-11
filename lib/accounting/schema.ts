@@ -86,6 +86,7 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     weight_grams   INTEGER NOT NULL DEFAULT 0,
     layers         INTEGER NOT NULL DEFAULT 1,
     cake_text      TEXT NOT NULL DEFAULT '',
+    items          TEXT NOT NULL DEFAULT '[]',
     delivery_date  TEXT NOT NULL,
     delivery_time  TEXT NOT NULL DEFAULT '',
     order_date     TEXT NOT NULL DEFAULT '',
@@ -125,6 +126,7 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE invoices ADD COLUMN customer_code TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE orders ADD COLUMN category TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE orders ADD COLUMN order_date TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE orders ADD COLUMN items TEXT NOT NULL DEFAULT '[]'",
 ];
 
 export const PRODUCT_COLUMN_UPGRADES: string[] = [

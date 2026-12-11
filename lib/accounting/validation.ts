@@ -1,5 +1,6 @@
 import type {
   CakeOrderInput,
+  CakeOrderItem,
   CustomerInput,
   ExpenseInput,
   InvoiceInput,
@@ -211,6 +212,62 @@ export function validateExpenseInput(raw: unknown): Parsed<ExpenseInput> {
   };
 }
 
+function parseOrderItems(raw: unknown, data: Record<string, unknown>): Parsed<CakeOrderItem[]> {
+  const rows = Array.isArray(raw)
+    ? raw
+    : [
+        {
+          productId: null,
+          category: data.category,
+          title: data.title,
+          quantity: data.quantity,
+          layers: data.layers,
+          flavor: data.flavor,
+          weightGrams: data.weightGrams,
+          unitPrice: data.agreedPrice,
+        },
+      ];
+  if (rows.length === 0) {
+    return { ok: false, error: "حداقل یک محصول به سفارش اضافه کنید." };
+  }
+  if (rows.length > 40) {
+    return { ok: false, error: "حداکثر ۴۰ قلم در هر سفارش مجاز است." };
+  }
+
+  const items: CakeOrderItem[] = [];
+  for (const row of rows) {
+    const entry = body(row);
+    if (!entry) continue;
+
+    const category = clampText(entry.category, 120);
+    const title = clampText(entry.title, 160) || category;
+    if (title.length < 2) {
+      return { ok: false, error: "نام محصول هر قلم را انتخاب یا بنویسید." };
+    }
+
+    const quantity = Math.round(parseQuantity(entry.quantity));
+    if (quantity <= 0) {
+      return { ok: false, error: `تعداد «${title}» را وارد کنید.` };
+    }
+
+    const unitPrice = parseMoney(entry.unitPrice);
+    items.push({
+      productId:
+        typeof entry.productId === "string" && entry.productId ? entry.productId : null,
+      category,
+      title,
+      quantity,
+      layers: Math.round(parseQuantity(entry.layers)),
+      flavor: clampText(entry.flavor, 120),
+      weightGrams: Math.round(parseQuantity(entry.weightGrams)),
+      unitPrice,
+    });
+  }
+
+  if (items.length === 0) return { ok: false, error: "حداقل یک قلم معتبر لازم است." };
+  return { ok: true, value: items };
+}
+
 export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
   const data = body(raw);
   if (!data) return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
@@ -218,20 +275,23 @@ export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
   const customerName = clampText(data.customerName, 120);
   if (customerName.length < 2) return { ok: false, error: "نام مشتری را وارد کنید." };
 
-  const category = clampText(data.category, 120);
-  const title = clampText(data.title, 160) || category;
-  if (title.length < 2) {
-    return { ok: false, error: "نوع سفارش یا نام محصول تازه را بنویسید." };
-  }
+  const items = parseOrderItems(data.items, data);
+  if (!items.ok) return items;
 
   const date = isoDate(data.deliveryDate, "تاریخ تحویل");
   if (!date.ok) return date;
 
-  const agreedPrice = parseMoney(data.agreedPrice);
+  const agreedPrice = items.value.reduce(
+    (sum, item) => sum + item.quantity * item.unitPrice,
+    0,
+  );
   const deposit = parseMoney(data.deposit);
   if (deposit > agreedPrice) {
     return { ok: false, error: "بیعانه نمی‌تواند از مبلغ توافق‌شده بیشتر باشد." };
   }
+
+  const categories = [...new Set(items.value.map((item) => item.category).filter(Boolean))];
+  const flavors = [...new Set(items.value.map((item) => item.flavor).filter(Boolean))];
 
   return {
     ok: true,
@@ -239,12 +299,16 @@ export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
       customerId: typeof data.customerId === "string" && data.customerId ? data.customerId : null,
       customerName,
       customerPhone: clampText(data.customerPhone, 32),
-      category,
-      title,
-      flavor: clampText(data.flavor, 120),
-      weightGrams: Math.round(parseQuantity(data.weightGrams)),
-      layers: Math.max(1, Math.round(parseQuantity(data.layers) || 1)),
+      category: categories.join("، ").slice(0, 120),
+      title: items.value
+        .map((item) => item.title)
+        .join("، ")
+        .slice(0, 160),
+      flavor: flavors.join("، ").slice(0, 120),
+      weightGrams: items.value.reduce((sum, item) => sum + item.weightGrams, 0),
+      layers: Math.max(0, ...items.value.map((item) => item.layers)),
       cakeText: clampText(data.cakeText, 160),
+      items: items.value,
       deliveryDate: date.value,
       deliveryTime: clampText(data.deliveryTime, 16),
       agreedPrice,
