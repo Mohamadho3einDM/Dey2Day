@@ -2,7 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
 import { PAYMENT_METHOD_LABELS, formatMoney } from "@/lib/accounting/utils";
+
+/** Thousands separators for a money input, e.g. 1500000 becomes 1,500,000. */
+function moneyText(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  return digits ? Number(digits).toLocaleString("en-US") : "";
+}
 
 interface InvoiceActionsProps {
   invoiceId: string;
@@ -123,8 +130,8 @@ export function InvoiceActions({
             </label>
             <input
               id="pay-amount"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
+              value={moneyText(amount)}
+              onChange={(event) => setAmount(event.target.value.replace(/\D/g, ""))}
               className="input"
               dir="ltr"
               inputMode="numeric"
@@ -155,14 +162,7 @@ export function InvoiceActions({
               <label htmlFor="pay-date" className="label">
                 تاریخ
               </label>
-              <input
-                id="pay-date"
-                type="date"
-                value={paidAt}
-                onChange={(event) => setPaidAt(event.target.value)}
-                className="input"
-                dir="ltr"
-              />
+              <JalaliDatePicker id="pay-date" value={paidAt} onChange={setPaidAt} />
             </div>
           </div>
 

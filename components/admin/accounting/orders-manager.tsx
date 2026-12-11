@@ -38,6 +38,14 @@ interface FormItem {
 
 const CUSTOM_PRODUCT = "__custom__";
 
+/** Delivery clock in 30 minute steps, from 9:00 to 23:30. */
+const DELIVERY_TIMES: string[] = Array.from({ length: 30 }, (_, index) => {
+  const minutes = 9 * 60 + index * 30;
+  const hour = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const minute = String(minutes % 60).padStart(2, "0");
+  return `${hour}:${minute}`;
+});
+
 function blankItem(): FormItem {
   return {
     key: crypto.randomUUID(),
@@ -89,13 +97,16 @@ export function OrdersManager({
   const [cakeText, setCakeText] = useState("");
   const [deliveryDate, setDeliveryDate] = useState(today);
   const [deliveryTime, setDeliveryTime] = useState("");
+  const [discount, setDiscount] = useState("");
   const [deposit, setDeposit] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const total = items.reduce((sum, item) => sum + lineTotal(item), 0);
+  const subtotal = items.reduce((sum, item) => sum + lineTotal(item), 0);
+  const discountAmount = Math.min(Number(discount) || 0, subtotal);
+  const total = Math.max(0, subtotal - discountAmount);
   /** The cake text only makes sense when at least one line is a cake. */
   const hasCake = items.some((item) => isCake(item.category));
 
@@ -152,6 +163,7 @@ export function OrdersManager({
           cakeText: hasCake ? cakeText : "",
           deliveryDate,
           deliveryTime,
+          discount,
           deposit,
           note,
         }),
@@ -166,6 +178,7 @@ export function OrdersManager({
       setNotice("سفارش ثبت شد.");
       setItems([blankItem()]);
       setCakeText("");
+      setDiscount("");
       setDeposit("");
       setNote("");
       router.refresh();
@@ -566,24 +579,59 @@ export function OrdersManager({
               <label htmlFor="o-time" className="label">
                 ساعت تحویل
               </label>
-              <input
+              <select
                 id="o-time"
                 value={deliveryTime}
                 onChange={(event) => setDeliveryTime(event.target.value)}
-                className="input"
+                className="select"
                 dir="ltr"
-                placeholder="17:30"
                 required
-              />
+              >
+                <option value="">— انتخاب ساعت —</option>
+                {DELIVERY_TIMES.map((time) => (
+                  <option key={time} value={time}>
+                    {time}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="field">
               <span className="label">جمع سفارش</span>
               <p className="rounded-xl border border-plum/10 bg-white px-3 py-2 text-[0.85rem] font-semibold text-plum-deep">
-                {formatMoney(total)}
+                {formatMoney(subtotal)}
               </p>
               <p className="text-[0.66rem] leading-5 text-ink-soft/70">
                 از تعداد × قیمت واحد هر قلم حساب می‌شود.
+              </p>
+            </div>
+
+            <div className="field">
+              <label htmlFor="o-discount" className="label">
+                تخفیف (تومان)
+              </label>
+              <input
+                id="o-discount"
+                value={moneyText(discount)}
+                onChange={(event) => setDiscount(digitsOnly(event.target.value))}
+                className="input"
+                dir="ltr"
+                inputMode="numeric"
+                placeholder="0"
+                required
+              />
+              <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+                به فاکتور همین سفارش منتقل می‌شود.
+              </p>
+            </div>
+
+            <div className="field">
+              <span className="label">مبلغ نهایی</span>
+              <p className="rounded-xl border border-plum/10 bg-white px-3 py-2 text-[0.85rem] font-semibold text-plum-deep">
+                {formatMoney(total)}
+              </p>
+              <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+                جمع سفارش منهای تخفیف.
               </p>
             </div>
 
@@ -603,7 +651,7 @@ export function OrdersManager({
               </div>
             )}
 
-            <div className={hasCake ? "field" : "field lg:col-span-2"}>
+            <div className="field">
               <label htmlFor="o-deposit" className="label">
                 بیعانه (تومان)
               </label>
@@ -722,7 +770,9 @@ export function OrdersManager({
                       <p className="mt-1 text-[0.7rem] leading-5 text-ink-soft/80">{order.note}</p>
                     )}
                     <p className="mt-1.5 text-[0.74rem] text-ink-soft">
-                      توافق: {formatMoney(order.agreedPrice)} — بیعانه:{" "}
+                      توافق: {formatMoney(order.agreedPrice)}
+                      {order.discount > 0 ? ` — تخفیف: ${formatMoney(order.discount)}` : ""}
+                      {" "}— بیعانه:{" "}
                       {formatMoney(order.deposit)} — مانده:{" "}
                       {formatMoney(Math.max(0, order.agreedPrice - order.deposit))}
                     </p>

@@ -292,10 +292,9 @@ export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
   const date = isoDate(data.deliveryDate, "تاریخ تحویل");
   if (!date.ok) return date;
 
-  const agreedPrice = items.value.reduce(
-    (sum, item) => sum + item.quantity * item.unitPrice,
-    0,
-  );
+  const gross = items.value.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+  const discount = Math.min(parseMoney(data.discount), gross);
+  const agreedPrice = Math.max(0, gross - discount);
   const deposit = parseMoney(data.deposit);
   if (deposit > agreedPrice) {
     return { ok: false, error: "بیعانه نمی‌تواند از مبلغ توافق‌شده بیشتر باشد." };
@@ -325,6 +324,7 @@ export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
       deliveryDate: date.value,
       deliveryTime: clampText(data.deliveryTime, 16),
       agreedPrice,
+      discount,
       deposit,
       note: clampText(data.note, 1000),
     },

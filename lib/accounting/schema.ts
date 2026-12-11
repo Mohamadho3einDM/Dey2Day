@@ -93,6 +93,7 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     delivery_time  TEXT NOT NULL DEFAULT '',
     order_date     TEXT NOT NULL DEFAULT '',
     agreed_price   INTEGER NOT NULL DEFAULT 0,
+    discount       INTEGER NOT NULL DEFAULT 0,
     deposit        INTEGER NOT NULL DEFAULT 0,
     status         TEXT NOT NULL DEFAULT 'registered'
                    CHECK (status IN ('registered', 'confirmed', 'preparing', 'ready',
@@ -131,6 +132,7 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE orders ADD COLUMN items TEXT NOT NULL DEFAULT '[]'",
   "ALTER TABLE orders ADD COLUMN recipient_name TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE orders ADD COLUMN recipient_phone TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE orders ADD COLUMN discount INTEGER NOT NULL DEFAULT 0",
 ];
 
 export const PRODUCT_COLUMN_UPGRADES: string[] = [

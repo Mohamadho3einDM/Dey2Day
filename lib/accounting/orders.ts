@@ -22,6 +22,7 @@ interface OrderRow {
   delivery_date: string;
   delivery_time: string;
   agreed_price: number;
+  discount: number;
   deposit: number;
   status: OrderStatus;
   note: string;
@@ -97,6 +98,7 @@ function mapOrder(row: OrderRow): CakeOrder {
     deliveryDate: row.delivery_date,
     deliveryTime: row.delivery_time,
     agreedPrice: Number(row.agreed_price),
+    discount: Number(row.discount),
     deposit: Number(row.deposit),
     status: row.status,
     note: row.note,
@@ -181,9 +183,9 @@ export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
       `INSERT INTO orders
          (id, number, customer_id, customer_name, customer_phone, recipient_name,
           recipient_phone, category, title, flavor, weight_grams, layers, cake_text, items,
-          order_date, delivery_date, delivery_time, agreed_price, deposit, status, note,
-          created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?)`,
+          order_date, delivery_date, delivery_time, agreed_price, discount, deposit, status,
+          note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?)`,
     )
     .bind(
       id,
@@ -204,6 +206,7 @@ export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
       input.deliveryDate,
       input.deliveryTime,
       input.agreedPrice,
+      input.discount,
       input.deposit,
       input.note,
       now,
@@ -265,7 +268,7 @@ export async function convertOrderToInvoice(id: string): Promise<OrderConversion
     customerPhone: order.customerPhone,
     issueDate: todayIso(),
     note: `از سفارش شمارهٔ ${order.number}${detail ? ` — ${detail}` : ""}`,
-    discount: 0,
+    discount: order.discount,
     paid: Math.min(order.deposit, order.agreedPrice),
     method: "cash",
     status: "issued",

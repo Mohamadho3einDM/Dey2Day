@@ -171,7 +171,10 @@ export interface CakeOrder {
   orderDate: string;
   deliveryDate: string;
   deliveryTime: string;
+  /** Sum of the lines minus the discount; this is what the customer pays. */
   agreedPrice: number;
+  /** Toman taken off the whole order, like the invoice discount. */
+  discount: number;
   deposit: number;
   status: OrderStatus;
   note: string;
@@ -197,6 +200,7 @@ export interface CakeOrderInput {
   deliveryDate: string;
   deliveryTime: string;
   agreedPrice: number;
+  discount: number;
   deposit: number;
   note: string;
 }
