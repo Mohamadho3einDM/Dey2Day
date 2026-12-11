@@ -218,8 +218,11 @@ export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
   const customerName = clampText(data.customerName, 120);
   if (customerName.length < 2) return { ok: false, error: "نام مشتری را وارد کنید." };
 
-  const title = clampText(data.title, 160);
-  if (title.length < 2) return { ok: false, error: "نوع کیک یا سفارش را بنویسید." };
+  const category = clampText(data.category, 120);
+  const title = clampText(data.title, 160) || category;
+  if (title.length < 2) {
+    return { ok: false, error: "نوع سفارش یا نام محصول تازه را بنویسید." };
+  }
 
   const date = isoDate(data.deliveryDate, "تاریخ تحویل");
   if (!date.ok) return date;
@@ -236,6 +239,7 @@ export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
       customerId: typeof data.customerId === "string" && data.customerId ? data.customerId : null,
       customerName,
       customerPhone: clampText(data.customerPhone, 32),
+      category,
       title,
       flavor: clampText(data.flavor, 120),
       weightGrams: Math.round(parseQuantity(data.weightGrams)),

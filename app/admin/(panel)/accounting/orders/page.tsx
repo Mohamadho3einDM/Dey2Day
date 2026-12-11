@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { OrdersManager } from "@/components/admin/accounting/orders-manager";
+import { listCategories } from "@/lib/categories";
 import { listCustomers } from "@/lib/accounting/customers";
 import { listOrders } from "@/lib/accounting/orders";
 import type { OrderStatus } from "@/lib/accounting/types";
@@ -24,10 +25,14 @@ interface PageProps {
 
 export default async function OrdersPage({ searchParams }: PageProps) {
   const { status = "all" } = await searchParams;
-  const [orders, customers] = await Promise.all([
+  const [orders, customers, categories] = await Promise.all([
     listOrders({ status: status as OrderStatus | "all" | "open" }),
     listCustomers(),
+    listCategories(),
   ]);
+  const categoryNames = categories
+    .filter((category) => category.isActive)
+    .map((category) => category.name);
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -61,7 +66,12 @@ export default async function OrdersPage({ searchParams }: PageProps) {
       </div>
 
       <div className="mt-6">
-        <OrdersManager orders={orders} customers={customers} today={todayIso()} />
+        <OrdersManager
+          orders={orders}
+          customers={customers}
+          categories={categoryNames}
+          today={todayIso()}
+        />
       </div>
     </div>
   );

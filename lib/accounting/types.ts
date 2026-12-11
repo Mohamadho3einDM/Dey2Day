@@ -141,11 +141,15 @@ export interface CakeOrder {
   customerId: string | null;
   customerName: string;
   customerPhone: string;
+  /** Product category this order was taken from, e.g. «کیک‌ها». */
+  category: string;
   title: string;
   flavor: string;
   weightGrams: number;
   layers: number;
   cakeText: string;
+  /** Day the owner took the order; filled automatically on save. */
+  orderDate: string;
   deliveryDate: string;
   deliveryTime: string;
   agreedPrice: number;
@@ -162,6 +166,7 @@ export interface CakeOrderInput {
   customerId: string | null;
   customerName: string;
   customerPhone: string;
+  category: string;
   title: string;
   flavor: string;
   weightGrams: number;

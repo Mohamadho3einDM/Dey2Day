@@ -64,6 +64,13 @@ async function backfillInvoiceCustomerCodes(DB: D1Database): Promise<void> {
   ).run();
 }
 
+/** Fills the order date of older orders from the day they were saved. */
+async function backfillOrderDates(DB: D1Database): Promise<void> {
+  await DB.prepare(
+    "UPDATE orders SET order_date = SUBSTR(created_at, 1, 10) WHERE order_date = '' OR order_date IS NULL",
+  ).run();
+}
+
 async function seedExpenseCategories(DB: D1Database): Promise<void> {
   const row = await DB.prepare("SELECT COUNT(*) AS count FROM expense_categories").first<{
     count: number;
@@ -119,6 +126,7 @@ async function bootstrap(): Promise<D1Database> {
   await upgradeAccountingColumns(DB);
   await backfillCustomerCodes(DB);
   await backfillInvoiceCustomerCodes(DB);
+  await backfillOrderDates(DB);
   await seedExpenseCategories(DB);
 
   const row = await DB.prepare("SELECT COUNT(*) AS count FROM products").first<{

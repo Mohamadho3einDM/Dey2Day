@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { faNumber, formatFaDate } from "@/lib/format";
+import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
 import type { CakeOrder, Customer } from "@/lib/accounting/types";
 import {
   ORDER_STATUS_FLOW,
@@ -15,14 +16,17 @@ import {
 interface OrdersManagerProps {
   orders: CakeOrder[];
   customers: Customer[];
+  /** Product category names, used as the order type. */
+  categories: string[];
   today: string;
 }
 
-export function OrdersManager({ orders, customers, today }: OrdersManagerProps) {
+export function OrdersManager({ orders, customers, categories, today }: OrdersManagerProps) {
   const router = useRouter();
   const [customerId, setCustomerId] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [category, setCategory] = useState("");
   const [title, setTitle] = useState("");
   const [flavor, setFlavor] = useState("");
   const [weightGrams, setWeightGrams] = useState("");
@@ -51,7 +55,8 @@ export function OrdersManager({ orders, customers, today }: OrdersManagerProps) 
           customerId: customerId || null,
           customerName,
           customerPhone,
-          title,
+          category,
+          title: category || title,
           flavor,
           weightGrams,
           layers,
@@ -72,6 +77,7 @@ export function OrdersManager({ orders, customers, today }: OrdersManagerProps) 
 
       setNotice("سفارش ثبت شد.");
       setTitle("");
+      setCategory("");
       setFlavor("");
       setCakeText("");
       setAgreedPrice("");
@@ -219,18 +225,43 @@ export function OrdersManager({ orders, customers, today }: OrdersManagerProps) 
           </div>
 
           <div className="field">
-            <label htmlFor="o-title" className="label">
+            <label htmlFor="o-category" className="label">
               نوع سفارش
             </label>
-            <input
-              id="o-title"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              className="input"
-              placeholder="کیک تولد شکلاتی"
-              required
-            />
+            <select
+              id="o-category"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              className="select"
+            >
+              <option value="">— محصول تازه خارج از منو —</option>
+              {categories.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+              از دسته‌بندی محصولات خوانده می‌شود. اگر سفارش در منو نیست، همین‌جا محصول تازه
+              را ثبت کنید.
+            </p>
           </div>
+
+          {category === "" && (
+            <div className="field">
+              <label htmlFor="o-title" className="label">
+                نام محصول تازه
+              </label>
+              <input
+                id="o-title"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                className="input"
+                placeholder="کیک تولد شکلاتی"
+                required
+              />
+            </div>
+          )}
 
           <div className="field">
             <label htmlFor="o-flavor" className="label">
@@ -278,15 +309,12 @@ export function OrdersManager({ orders, customers, today }: OrdersManagerProps) 
             <label htmlFor="o-date" className="label">
               تاریخ تحویل
             </label>
-            <input
+            <JalaliDatePicker
               id="o-date"
-              type="date"
               value={deliveryDate}
-              onChange={(event) => setDeliveryDate(event.target.value)}
-              className="input"
-              dir="ltr"
-              required
+              onChange={setDeliveryDate}
             />
+            <p className="text-[0.66rem] leading-5 text-ink-soft/70">تقویم شمسی.</p>
           </div>
 
           <div className="field">
@@ -358,10 +386,13 @@ export function OrdersManager({ orders, customers, today }: OrdersManagerProps) 
             />
           </div>
 
-          <div className="lg:col-span-3">
+          <div className="flex flex-wrap items-center gap-3 lg:col-span-3">
             <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
               {busy ? "در حال ثبت…" : "ثبت سفارش"}
             </button>
+            <span className="text-[0.7rem] text-ink-soft/80">
+              تاریخ سفارش هنگام ثبت، خودکار امروز ثبت می‌شود.
+            </span>
           </div>
         </form>
 
@@ -403,6 +434,9 @@ export function OrdersManager({ orders, customers, today }: OrdersManagerProps) 
                       >
                         {ORDER_STATUS_LABELS[order.status] ?? order.status}
                       </span>
+                    </p>
+                    <p className="mt-1 text-[0.7rem] text-ink-soft/80">
+                      تاریخ سفارش: {formatFaDate(order.orderDate || order.createdAt.slice(0, 10))}
                     </p>
                     <p className="mt-1 text-[0.74rem] text-ink-soft">
                       {order.customerName}

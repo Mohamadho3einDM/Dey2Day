@@ -9,11 +9,13 @@ interface OrderRow {
   customer_id: string | null;
   customer_name: string;
   customer_phone: string;
+  category: string;
   title: string;
   flavor: string;
   weight_grams: number;
   layers: number;
   cake_text: string;
+  order_date: string;
   delivery_date: string;
   delivery_time: string;
   agreed_price: number;
@@ -38,11 +40,13 @@ function mapOrder(row: OrderRow): CakeOrder {
     customerId: row.customer_id,
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
+    category: row.category,
     title: row.title,
     flavor: row.flavor,
     weightGrams: Number(row.weight_grams),
     layers: Number(row.layers),
     cakeText: row.cake_text,
+    orderDate: row.order_date,
     deliveryDate: row.delivery_date,
     deliveryTime: row.delivery_time,
     agreedPrice: Number(row.agreed_price),
@@ -128,10 +132,10 @@ export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
   await db
     .prepare(
       `INSERT INTO orders
-         (id, number, customer_id, customer_name, customer_phone, title, flavor,
-          weight_grams, layers, cake_text, delivery_date, delivery_time,
+         (id, number, customer_id, customer_name, customer_phone, category, title, flavor,
+          weight_grams, layers, cake_text, order_date, delivery_date, delivery_time,
           agreed_price, deposit, status, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?)`,
     )
     .bind(
       id,
@@ -139,11 +143,13 @@ export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
       input.customerId,
       input.customerName,
       input.customerPhone,
+      input.category,
       input.title,
       input.flavor,
       input.weightGrams,
       input.layers,
       input.cakeText,
+      todayIso(),
       input.deliveryDate,
       input.deliveryTime,
       input.agreedPrice,
