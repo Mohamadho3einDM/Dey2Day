@@ -9,6 +9,7 @@ interface CustomerRow {
   phone: string;
   address: string;
   note: string;
+  is_deleted: number;
   created_at: string;
   updated_at: string;
   billed: number;
@@ -42,6 +43,7 @@ function mapCustomer(row: CustomerRow): Customer {
     phone: row.phone,
     address: row.address,
     note: row.note,
+    isDeleted: Boolean(row.is_deleted),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     balance: billed - paid,
@@ -59,13 +61,23 @@ export async function nextCustomerCode(db: MySqlDatabase): Promise<string> {
   return `C-${Number(row?.next ?? 1000) + 1}`;
 }
 
-export async function listCustomers(q?: string): Promise<Customer[]> {
+export interface CustomerListOptions {
+  /** The customer page shows deleted names so the owner can restore them. */
+  includeDeleted?: boolean;
+}
+
+export async function listCustomers(
+  q?: string,
+  options: CustomerListOptions = {},
+): Promise<Customer[]> {
   const db = await getDb();
   const search = q?.trim();
-  const sql = search
-    ? `${SELECT_CUSTOMERS} WHERE c.name LIKE ? OR c.phone LIKE ? OR c.code LIKE ?
-         ORDER BY c.code ASC, c.name ASC`
-    : `${SELECT_CUSTOMERS} ORDER BY c.code ASC, c.name ASC`;
+  const where: string[] = [];
+  if (search) where.push("(c.name LIKE ? OR c.phone LIKE ? OR c.code LIKE ?)");
+  if (!options.includeDeleted) where.push("c.is_deleted = 0");
+  const sql = `${SELECT_CUSTOMERS}${
+    where.length > 0 ? ` WHERE ${where.join(" AND ")}` : ""
+  } ORDER BY c.code ASC, c.name ASC`;
   const statement = db.prepare(sql);
   const { results } = await (search
     ? statement.bind(`%${search}%`, `%${search}%`, `%${search}%`)
@@ -170,19 +182,34 @@ export type CustomerDeletion =
   | { ok: true }
   | { ok: false; error: string; status: number };
 
+/**
+ * Hides a customer from new invoices and the customer list. The row is never
+ * dropped, so old invoices, payments and balances stay intact.
+ */
 export async function deleteCustomer(id: string): Promise<CustomerDeletion> {
   const db = await getDb();
   const customer = await getCustomer(id);
   if (!customer) return { ok: false, error: "مشتری پیدا نشد.", status: 404 };
 
-  if (customer.invoiceCount > 0) {
-    return {
-      ok: false,
-      error: "برای این مشتری فاکتور ثبت شده است؛ حذف ممکن نیست.",
-      status: 409,
-    };
-  }
-
-  await db.prepare("DELETE FROM customers WHERE id = ?").bind(id).run();
+  await db
+    .prepare("UPDATE customers SET is_deleted = 1, updated_at = ? WHERE id = ?")
+    .bind(new Date().toISOString(), id)
+    .run();
   return { ok: true };
+}
+
+/** Brings a hidden customer back to the list. */
+export async function restoreCustomer(id: string): Promise<CustomerMutation> {
+  const db = await getDb();
+  const customer = await getCustomer(id);
+  if (!customer) return { ok: false, error: "مشتری پیدا نشد.", status: 404 };
+
+  await db
+    .prepare("UPDATE customers SET is_deleted = 0, updated_at = ? WHERE id = ?")
+    .bind(new Date().toISOString(), id)
+    .run();
+
+  const restored = await getCustomer(id);
+  if (!restored) return { ok: false, error: "بازگردانی مشتری ناموفق بود.", status: 500 };
+  return { ok: true, customer: restored };
 }

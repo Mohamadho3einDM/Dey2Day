@@ -301,8 +301,9 @@ export function OrdersManager({
               >
                 <option value="">— مشتری تازه —</option>
                 {customers.map((customer) => (
-                  <option key={customer.id} value={customer.id}>
+                  <option key={customer.id} value={customer.id} disabled={customer.isDeleted}>
                     {customer.name}
+                    {customer.isDeleted ? " (حذف‌شده)" : ""}
                   </option>
                 ))}
               </select>

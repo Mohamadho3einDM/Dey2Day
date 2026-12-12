@@ -20,6 +20,8 @@ export interface Customer {
   note: string;
   createdAt: string;
   updatedAt: string;
+  /** Soft delete: hidden from new invoices, kept for old records. */
+  isDeleted: boolean;
   /** Open balance: invoice totals minus received payments. */
   balance: number;
   invoiceCount: number;

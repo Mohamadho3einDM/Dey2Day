@@ -106,7 +106,12 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
   const remove = async (customer: Customer) => {
     setError(null);
     setNotice(null);
-    if (!window.confirm(`مشتری «${customer.name}» حذف شود؟`)) return;
+    if (
+      !window.confirm(
+        `مشتری «${customer.name}» از فهرست حذف شود؟ فاکتورها و سابقهٔ حسابش باقی می‌مانند.`,
+      )
+    )
+      return;
 
     setBusy(true);
     try {
@@ -120,8 +125,10 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
         return;
       }
 
-      setCustomers((rows) => rows.filter((row) => row.id !== customer.id));
-      setNotice(`مشتری «${customer.name}» حذف شد.`);
+      setCustomers((rows) =>
+        rows.map((row) => (row.id === customer.id ? { ...row, isDeleted: true } : row)),
+      );
+      setNotice(`مشتری «${customer.name}» از فهرست حذف شد. سابقه‌اش باقی است.`);
       router.refresh();
     } catch {
       setError("ارتباط با سرور برقرار نشد.");
@@ -130,7 +137,41 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
     }
   };
 
-  const totalDebt = customers.reduce((sum, row) => sum + Math.max(0, row.balance), 0);
+  const restore = async (customer: Customer) => {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/admin/accounting/customers/${customer.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ restore: true }),
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { customer?: Customer; error?: string }
+        | null;
+
+      if (!response.ok || !data?.customer) {
+        setError(data?.error ?? "بازگردانی مشتری ناموفق بود.");
+        return;
+      }
+
+      setCustomers((rows) =>
+        rows.map((row) => (row.id === customer.id ? data.customer! : row)),
+      );
+      setNotice(`مشتری «${customer.name}» بازگردانده شد.`);
+      router.refresh();
+    } catch {
+      setError("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const totalDebt = customers.reduce(
+    (sum, row) => (row.isDeleted ? sum : sum + Math.max(0, row.balance)),
+    0,
+  );
 
   return (
     <div className="space-y-6">
@@ -259,12 +300,22 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
               </thead>
               <tbody className="divide-y divide-plum/6">
                 {customers.map((customer) => (
-                  <tr key={customer.id} className="text-[0.82rem]">
+                  <tr
+                    key={customer.id}
+                    className={`text-[0.82rem] ${customer.isDeleted ? "opacity-60" : ""}`}
+                  >
                     <td className="whitespace-nowrap px-5 py-3 font-medium text-plum-deep" dir="ltr">
                       {customer.code || "—"}
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-medium text-ink">{customer.name}</p>
+                      <p className="font-medium text-ink">
+                        {customer.name}
+                        {customer.isDeleted && (
+                          <span className="ms-2 rounded-full bg-plum/10 px-2 py-0.5 text-[0.62rem] text-plum/70">
+                            حذف‌شده
+                          </span>
+                        )}
+                      </p>
                       {customer.address && (
                         <p className="mt-0.5 text-[0.68rem] text-ink-soft/70">{customer.address}</p>
                       )}
@@ -293,13 +344,25 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
                         >
                           ویرایش
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => remove(customer)}
-                          className="rounded-lg px-2 py-1 text-[0.72rem] text-red-700/70 hover:bg-red-50"
-                        >
-                          حذف
-                        </button>
+                        {customer.isDeleted ? (
+                          <button
+                            type="button"
+                            onClick={() => restore(customer)}
+                            disabled={busy}
+                            className="rounded-lg px-2 py-1 text-[0.72rem] text-plum hover:bg-lilac-soft disabled:opacity-40"
+                          >
+                            بازگردانی
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => remove(customer)}
+                            disabled={busy}
+                            className="rounded-lg px-2 py-1 text-[0.72rem] text-red-700/70 hover:bg-red-50 disabled:opacity-40"
+                          >
+                            حذف
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

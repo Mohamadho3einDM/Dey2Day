@@ -59,6 +59,7 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     phone      VARCHAR(64) NOT NULL DEFAULT '',
     address    TEXT NOT NULL,
     note       TEXT NOT NULL,
+    is_deleted TINYINT(1) NOT NULL DEFAULT 0,
     created_at VARCHAR(32) NOT NULL,
     updated_at VARCHAR(32) NOT NULL,
     INDEX idx_customers_name (name)
@@ -201,6 +202,8 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE payments ADD COLUMN transfer_card VARCHAR(64) NOT NULL DEFAULT ''",
   "ALTER TABLE payments ADD COLUMN transfer_tracking VARCHAR(64) NOT NULL DEFAULT ''",
   "ALTER TABLE invoices ADD COLUMN previous_balance BIGINT NOT NULL DEFAULT 0",
+  // Deleting a customer only hides it; invoices and payments keep their rows.
+  "ALTER TABLE customers ADD COLUMN is_deleted TINYINT(1) NOT NULL DEFAULT 0",
 ];
 
 export const PRODUCT_COLUMN_UPGRADES: string[] = [
@@ -209,6 +212,8 @@ export const PRODUCT_COLUMN_UPGRADES: string[] = [
   // One product can sell by several units, e.g. «عدد، باکس کوچک، باکس بزرگ».
   "ALTER TABLE products MODIFY COLUMN unit VARCHAR(191) NOT NULL DEFAULT 'عدد'",
   "ALTER TABLE products ADD COLUMN sku VARCHAR(64) NOT NULL DEFAULT ''",
+  // Deleting a product only hides it; invoice lines keep their snapshot.
+  "ALTER TABLE products ADD COLUMN is_deleted TINYINT(1) NOT NULL DEFAULT 0",
 ];
 
 /** Starting expense buckets; the owner can add more from the expenses page. */

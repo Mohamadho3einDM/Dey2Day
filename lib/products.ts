@@ -18,6 +18,7 @@ interface ProductRow {
   baking_history: string;
   ingredients: string;
   is_archived: number;
+  is_deleted: number;
   is_featured: number;
   sale_price: number;
   unit: string;
@@ -55,6 +56,7 @@ function mapProduct(row: ProductRow, media: MediaItem[]): Product {
     bakingHistory: row.baking_history,
     ingredients: row.ingredients,
     isArchived: Boolean(row.is_archived),
+    isDeleted: Boolean(row.is_deleted),
     isFeatured: Boolean(row.is_featured),
     salePrice: Number(row.sale_price ?? 0),
     unit: row.unit || "عدد",
@@ -106,6 +108,9 @@ export async function listProducts(filters: ProductFilters = {}): Promise<Produc
     where.push("category IN (SELECT name FROM categories WHERE is_active = 1)");
   }
 
+  // A deleted product leaves the site, but its row stays for old invoices.
+  if (!filters.includeDeleted) where.push("is_deleted = 0");
+
   if (filters.status === "active") where.push("is_archived = 0");
   if (filters.status === "archived") where.push("is_archived = 1");
   if (filters.featured) where.push("is_featured = 1");
@@ -131,17 +136,24 @@ export async function listProducts(filters: ProductFilters = {}): Promise<Produc
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
-  return getProductBy("slug", slug);
+  return getProductBy("slug", slug, false);
 }
 
+/** Admin lookups still find a deleted product, so it can be restored. */
 export async function getProductById(id: string): Promise<Product | null> {
-  return getProductBy("id", id);
+  return getProductBy("id", id, true);
 }
 
-async function getProductBy(column: "id" | "slug", value: string): Promise<Product | null> {
+async function getProductBy(
+  column: "id" | "slug",
+  value: string,
+  includeDeleted: boolean,
+): Promise<Product | null> {
   const db = await getDb();
   const row = await db
-    .prepare(`SELECT * FROM products WHERE ${column} = ?`)
+    .prepare(
+      `SELECT * FROM products WHERE ${column} = ?${includeDeleted ? "" : " AND is_deleted = 0"}`,
+    )
     .bind(value)
     .first<ProductRow>();
   if (!row) return null;
@@ -167,7 +179,8 @@ export async function getArchiveStats() {
          COALESCE(SUM(CASE WHEN is_archived = 1 THEN 1 ELSE 0 END), 0) AS archived,
          COALESCE(SUM(CASE WHEN is_archived = 0 THEN 1 ELSE 0 END), 0) AS active,
          COALESCE(SUM(CASE WHEN is_featured = 1 THEN 1 ELSE 0 END), 0) AS featured
-       FROM products`,
+       FROM products
+       WHERE is_deleted = 0`,
     )
     .first<{ total: number; archived: number; active: number; featured: number }>();
 
@@ -313,8 +326,19 @@ export async function setArchived(id: string, isArchived: boolean): Promise<Prod
   return getProductById(id);
 }
 
-export async function deleteProduct(id: string): Promise<boolean> {
+/**
+ * Hides a product or brings it back. The row is never dropped, because old
+ * invoice lines and orders point at it and must keep working.
+ */
+export async function setDeleted(id: string, isDeleted: boolean): Promise<Product | null> {
   const db = await getDb();
-  const result = await db.prepare("DELETE FROM products WHERE id = ?").bind(id).run();
-  return Number(result.meta.changes ?? 0) > 0;
+  await db
+    .prepare("UPDATE products SET is_deleted = ?, updated_at = ? WHERE id = ?")
+    .bind(isDeleted ? 1 : 0, new Date().toISOString(), id)
+    .run();
+  return getProductById(id);
+}
+
+export async function deleteProduct(id: string): Promise<boolean> {
+  return (await setDeleted(id, true)) !== null;
 }

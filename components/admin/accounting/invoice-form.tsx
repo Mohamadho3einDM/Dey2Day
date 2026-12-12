@@ -276,9 +276,10 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
             >
               <option value="">— انتخاب مشتری —</option>
               {customers.map((customer) => (
-                <option key={customer.id} value={customer.id}>
+                <option key={customer.id} value={customer.id} disabled={customer.isDeleted}>
                   {customer.code ? `${customer.code} — ` : ""}
                   {customer.name}
+                  {customer.isDeleted ? " (حذف‌شده)" : ""}
                   {customer.phone ? ` — ${customer.phone}` : ""}
                 </option>
               ))}

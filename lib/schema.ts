@@ -20,6 +20,7 @@ export const SCHEMA_STATEMENTS: string[] = [
     baking_history TEXT NOT NULL,
     ingredients    TEXT NOT NULL,
     is_archived    TINYINT(1) NOT NULL DEFAULT 0,
+    is_deleted     TINYINT(1) NOT NULL DEFAULT 0,
     is_featured    TINYINT(1) NOT NULL DEFAULT 0,
     sale_price     BIGINT NOT NULL DEFAULT 0,
     unit           VARCHAR(191) NOT NULL DEFAULT 'عدد',
@@ -27,6 +28,7 @@ export const SCHEMA_STATEMENTS: string[] = [
     created_at     VARCHAR(32) NOT NULL,
     updated_at     VARCHAR(32) NOT NULL,
     INDEX idx_products_archived (is_archived),
+    INDEX idx_products_deleted (is_deleted),
     INDEX idx_products_category (category),
     INDEX idx_products_baking_date (baking_date)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,

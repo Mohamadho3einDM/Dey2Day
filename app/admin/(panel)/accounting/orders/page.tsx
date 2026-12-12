@@ -28,7 +28,8 @@ export default async function OrdersPage({ searchParams }: PageProps) {
   const { status = "all" } = await searchParams;
   const [orders, customers, categories, products] = await Promise.all([
     listOrders({ status: status as OrderStatus | "all" | "open" }),
-    listCustomers(),
+    // Deleted customers stay in the list, so an old order keeps showing its name.
+    listCustomers(undefined, { includeDeleted: true }),
     listCategories(),
     listSellableProducts(),
   ]);

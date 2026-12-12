@@ -4,7 +4,7 @@ import { listCustomers } from "@/lib/accounting/customers";
 export const dynamic = "force-dynamic";
 
 export default async function CustomersPage() {
-  const customers = await listCustomers();
+  const customers = await listCustomers(undefined, { includeDeleted: true });
 
   return (
     <div className="mx-auto max-w-5xl">

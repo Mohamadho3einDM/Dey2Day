@@ -5,7 +5,11 @@ import { faNumber, formatFaDate } from "@/lib/format";
 import { getArchiveStats, listProducts } from "@/lib/products";
 
 export default async function AdminDashboardPage() {
-  const products = await listProducts({ status: "all", includeInactiveCategories: true });
+  const products = await listProducts({
+    status: "all",
+    includeInactiveCategories: true,
+    includeDeleted: true,
+  });
   const stats = await getArchiveStats();
 
   const cards = [
@@ -121,6 +125,11 @@ export default async function AdminDashboardPage() {
                           <div className="min-w-0">
                             <p className="truncate text-[0.84rem] font-semibold text-ink">
                               {product.title}
+                              {product.isDeleted && (
+                                <span className="ms-2 rounded-full bg-plum/10 px-2 py-0.5 text-[0.62rem] font-normal text-plum/70">
+                                  حذف‌شده
+                                </span>
+                              )}
                             </p>
                             <p dir="ltr" className="truncate text-[0.65rem] text-ink-soft/60">
                               /{product.slug}
@@ -174,6 +183,7 @@ export default async function AdminDashboardPage() {
                           <DeleteProductButton
                             productId={product.id}
                             title={product.title}
+                            deleted={product.isDeleted}
                             compact
                           />
                         </div>

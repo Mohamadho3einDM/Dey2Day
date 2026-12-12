@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAuthenticated } from "@/lib/auth";
-import { deleteCustomer, updateCustomer } from "@/lib/accounting/customers";
+import { deleteCustomer, restoreCustomer, updateCustomer } from "@/lib/accounting/customers";
 import { validateCustomerInput } from "@/lib/accounting/validation";
 
 export const runtime = "nodejs";
@@ -14,6 +14,17 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 
   const body = await request.json().catch(() => null);
+
+  // Bring a hidden customer back to the list.
+  if (body && (body as { restore?: boolean }).restore === true) {
+    const { id } = await params;
+    const result = await restoreCustomer(id);
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    return NextResponse.json({ customer: result.customer });
+  }
+
   const parsed = validateCustomerInput(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 

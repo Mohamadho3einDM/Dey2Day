@@ -18,6 +18,8 @@ export interface Product {
   bakingHistory: string;
   ingredients: string;
   isArchived: boolean;
+  /** Soft delete: gone from the site, kept for old invoices and orders. */
+  isDeleted: boolean;
   isFeatured: boolean;
   /** Selling price in whole Toman; 0 means «not for sale». */
   salePrice: number;
@@ -64,4 +66,6 @@ export interface ProductFilters {
   limit?: number;
   /** Admin views keep products whose category is switched off. */
   includeInactiveCategories?: boolean;
+  /** Admin views show soft-deleted products so they can be restored. */
+  includeDeleted?: boolean;
 }

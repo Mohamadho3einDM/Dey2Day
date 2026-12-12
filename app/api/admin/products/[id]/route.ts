@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { isAuthenticated } from "@/lib/auth";
-import { deleteProduct, getProductById, setArchived, updateProduct } from "@/lib/products";
+import {
+  deleteProduct,
+  getProductById,
+  setArchived,
+  setDeleted,
+  updateProduct,
+} from "@/lib/products";
 import { validateProductInput } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -34,6 +40,13 @@ export async function PATCH(request: Request, { params }: Params) {
 
   if (!body) {
     return NextResponse.json({ error: "داده‌های ارسالی معتبر نیست." }, { status: 400 });
+  }
+
+  // Bring a soft-deleted product back to the site.
+  if (body.statusOnly === true && typeof body.isDeleted === "boolean") {
+    const product = await setDeleted(id, body.isDeleted);
+    if (!product) return NextResponse.json({ error: "محصول پیدا نشد." }, { status: 404 });
+    return NextResponse.json({ product });
   }
 
   // Lightweight status toggle used by the dashboard switch.
