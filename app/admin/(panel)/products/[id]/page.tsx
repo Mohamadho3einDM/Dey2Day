@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { ProductForm } from "@/components/admin/product-form";
+import { requirePage } from "@/lib/admin-access";
 import { listCategoryNames } from "@/lib/categories";
 import { getProductById } from "@/lib/products";
 
@@ -8,6 +9,7 @@ interface EditProductPageProps {
 }
 
 export default async function EditProductPage({ params }: EditProductPageProps) {
+  await requirePage("products");
   const { id } = await params;
   const product = await getProductById(id);
   if (!product) notFound();

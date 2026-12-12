@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { guard as guardAccess } from "@/lib/auth";
 import { createCategory, listCategories } from "@/lib/categories";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function guard() {
-  if (await isAuthenticated()) return null;
-  return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
+  const access = await guardAccess("categories");
+  return access.ok ? null : access.response;
 }
 
 export async function GET() {

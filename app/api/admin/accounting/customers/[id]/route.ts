@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { guard } from "@/lib/auth";
 import { deleteCustomer, restoreCustomer, updateCustomer } from "@/lib/accounting/customers";
 import { validateCustomerInput } from "@/lib/accounting/validation";
 
@@ -9,9 +9,8 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, { params }: Params) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("customers");
+  if (!access.ok) return access.response;
 
   const body = await request.json().catch(() => null);
 
@@ -37,9 +36,8 @@ export async function PATCH(request: Request, { params }: Params) {
 }
 
 export async function DELETE(_request: Request, { params }: Params) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("customers");
+  if (!access.ok) return access.response;
 
   const { id } = await params;
   const result = await deleteCustomer(id);

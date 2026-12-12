@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { actorOf, guard } from "@/lib/auth";
 import { createPayment, deletePayment, listPayments } from "@/lib/accounting/payments";
 import { validatePaymentInput } from "@/lib/accounting/validation";
 
@@ -7,9 +7,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("payments");
+  if (!access.ok) return access.response;
 
   const params = new URL(request.url).searchParams;
   const direction = params.get("direction");
@@ -29,16 +28,15 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("payments");
+  if (!access.ok) return access.response;
 
   const body = await request.json().catch(() => null);
   const parsed = validatePaymentInput(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   try {
-    const result = await createPayment(parsed.value);
+    const result = await createPayment(parsed.value, actorOf(access.session));
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ payment: result.payment }, { status: 201 });
   } catch (error) {
@@ -48,9 +46,8 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("payments");
+  if (!access.ok) return access.response;
 
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "شناسهٔ پرداخت لازم است." }, { status: 400 });

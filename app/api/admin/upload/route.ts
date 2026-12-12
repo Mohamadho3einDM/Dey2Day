@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { guard } from "@/lib/auth";
 import { IMAGE_TYPES, MAX_UPLOAD_BYTES, saveUpload } from "@/lib/uploads";
 
 export const runtime = "nodejs";
@@ -7,9 +7,8 @@ export const runtime = "nodejs";
 const MAX_FILES = 8;
 
 export async function POST(request: Request) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("products");
+  if (!access.ok) return access.response;
 
   const form = await request.formData().catch(() => null);
   if (!form) {

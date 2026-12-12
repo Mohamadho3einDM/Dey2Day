@@ -393,6 +393,9 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
                       {customer.address2 && (
                         <p className="text-[0.68rem] text-ink-soft/50">{customer.address2}</p>
                       )}
+                      <p className="mt-0.5 text-[0.66rem] text-ink-soft/60">
+                        ثبت‌کننده: {customer.createdByName || "—"}
+                      </p>
                     </td>
                     <td className="px-4 py-3 text-ink-soft" dir="ltr">
                       <p>{customer.phone || "—"}</p>

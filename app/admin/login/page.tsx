@@ -74,7 +74,7 @@ export default async function AdminLoginPage() {
             ورود به پنل مدیریت
           </h1>
           <p className="mt-3 text-sm leading-7 text-ink-soft">
-            برای ثبت و ویرایش محصولات آرشیو، گذرواژهٔ مدیر را وارد کنید.
+            نام کاربری و گذرواژهٔ خود را وارد کنید. مدیر می‌تواند با گذرواژهٔ پنل هم وارد شود.
           </p>
 
           <LoginForm />

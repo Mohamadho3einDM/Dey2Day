@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { actorOf, guard } from "@/lib/auth";
 import {
   cancelInvoice,
   deleteInvoice,
@@ -14,9 +14,8 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Params) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("invoices");
+  if (!access.ok) return access.response;
 
   const { id } = await params;
   const invoice = await getInvoice(id);
@@ -25,9 +24,8 @@ export async function GET(_request: Request, { params }: Params) {
 }
 
 export async function PATCH(request: Request, { params }: Params) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("invoices");
+  if (!access.ok) return access.response;
 
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -42,15 +40,14 @@ export async function PATCH(request: Request, { params }: Params) {
   const parsed = validateInvoiceInput(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  const result = await updateDraftInvoice(id, parsed.value);
+  const result = await updateDraftInvoice(id, parsed.value, actorOf(access.session));
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ invoice: result.invoice });
 }
 
 export async function DELETE(_request: Request, { params }: Params) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("invoices");
+  if (!access.ok) return access.response;
 
   const { id } = await params;
   const removed = await deleteInvoice(id);

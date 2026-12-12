@@ -47,6 +47,8 @@ export function paymentsTableSql(name = "payments"): string {
     customer_id        VARCHAR(64) NULL,
     title              VARCHAR(255) NOT NULL DEFAULT '',
     note               TEXT NOT NULL,
+    created_by         VARCHAR(64) NOT NULL DEFAULT '',
+    created_by_name    VARCHAR(191) NOT NULL DEFAULT '',
     created_at         VARCHAR(32) NOT NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 }
@@ -63,6 +65,8 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     address2   TEXT NOT NULL,
     note       TEXT NOT NULL,
     is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+    created_by VARCHAR(64) NOT NULL DEFAULT '',
+    created_by_name VARCHAR(191) NOT NULL DEFAULT '',
     created_at VARCHAR(32) NOT NULL,
     updated_at VARCHAR(32) NOT NULL,
     INDEX idx_customers_name (name)
@@ -84,6 +88,8 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     previous_balance BIGINT NOT NULL DEFAULT 0,
     carry_previous   BIGINT NOT NULL DEFAULT 0,
     status           VARCHAR(16) NOT NULL DEFAULT 'issued',
+    created_by       VARCHAR(64) NOT NULL DEFAULT '',
+    created_by_name  VARCHAR(191) NOT NULL DEFAULT '',
     created_at       VARCHAR(32) NOT NULL,
     updated_at       VARCHAR(32) NOT NULL,
     INDEX idx_invoices_issue_date (issue_date),
@@ -117,6 +123,8 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     spent_at   VARCHAR(32) NOT NULL,
     method     VARCHAR(16) NOT NULL DEFAULT 'cash',
     note       TEXT NOT NULL,
+    created_by      VARCHAR(64) NOT NULL DEFAULT '',
+    created_by_name VARCHAR(191) NOT NULL DEFAULT '',
     created_at VARCHAR(32) NOT NULL,
     INDEX idx_expenses_spent_at (spent_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
@@ -154,6 +162,8 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     status          VARCHAR(16) NOT NULL DEFAULT 'registered',
     note            TEXT NOT NULL,
     invoice_id      VARCHAR(64) NULL,
+    created_by      VARCHAR(64) NOT NULL DEFAULT '',
+    created_by_name VARCHAR(191) NOT NULL DEFAULT '',
     created_at      VARCHAR(32) NOT NULL,
     updated_at      VARCHAR(32) NOT NULL,
     INDEX idx_orders_delivery (delivery_date),
@@ -212,6 +222,17 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE customers ADD COLUMN kind VARCHAR(16) NOT NULL DEFAULT 'person'",
   "ALTER TABLE customers ADD COLUMN phone2 VARCHAR(64) NOT NULL DEFAULT ''",
   "ALTER TABLE customers ADD COLUMN address2 TEXT NOT NULL",
+  // Who typed each record, so the owner can see the person behind the data.
+  "ALTER TABLE customers ADD COLUMN created_by VARCHAR(64) NOT NULL DEFAULT ''",
+  "ALTER TABLE customers ADD COLUMN created_by_name VARCHAR(191) NOT NULL DEFAULT ''",
+  "ALTER TABLE invoices ADD COLUMN created_by VARCHAR(64) NOT NULL DEFAULT ''",
+  "ALTER TABLE invoices ADD COLUMN created_by_name VARCHAR(191) NOT NULL DEFAULT ''",
+  "ALTER TABLE orders ADD COLUMN created_by VARCHAR(64) NOT NULL DEFAULT ''",
+  "ALTER TABLE orders ADD COLUMN created_by_name VARCHAR(191) NOT NULL DEFAULT ''",
+  "ALTER TABLE payments ADD COLUMN created_by VARCHAR(64) NOT NULL DEFAULT ''",
+  "ALTER TABLE payments ADD COLUMN created_by_name VARCHAR(191) NOT NULL DEFAULT ''",
+  "ALTER TABLE expenses ADD COLUMN created_by VARCHAR(64) NOT NULL DEFAULT ''",
+  "ALTER TABLE expenses ADD COLUMN created_by_name VARCHAR(191) NOT NULL DEFAULT ''",
 ];
 
 export const PRODUCT_COLUMN_UPGRADES: string[] = [

@@ -1,10 +1,12 @@
 import { ExpensesManager } from "@/components/admin/accounting/expenses-manager";
+import { requirePage } from "@/lib/admin-access";
 import { listExpenseCategories, listExpenses } from "@/lib/accounting/expenses";
 import { todayIso } from "@/lib/accounting/utils";
 
 export const dynamic = "force-dynamic";
 
 export default async function ExpensesPage() {
+  await requirePage("expenses");
   const [expenses, categories] = await Promise.all([listExpenses({ limit: 100 }), listExpenseCategories()]);
 
   return (

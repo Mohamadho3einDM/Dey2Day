@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import type { Actor } from "../permissions";
 import { createInvoice } from "./invoices";
 import type {
   CakeOrder,
@@ -37,6 +38,7 @@ interface OrderRow {
   note: string;
   invoice_id: string | null;
   invoice_number: number | null;
+  created_by_name: string;
   created_at: string;
   updated_at: string;
 }
@@ -116,6 +118,7 @@ function mapOrder(row: OrderRow): CakeOrder {
     carryPrevious: Number(row.carry_previous ?? 0) === 1,
     invoiceId: row.invoice_id,
     invoiceNumber: row.invoice_number === null ? null : Number(row.invoice_number),
+    createdByName: row.created_by_name ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -181,7 +184,10 @@ export async function getOrder(id: string): Promise<CakeOrder | null> {
   return row ? mapOrder(row) : null;
 }
 
-export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
+export async function createOrder(
+  input: CakeOrderInput,
+  actor?: Actor,
+): Promise<CakeOrder> {
   const db = await getDb();
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -196,8 +202,9 @@ export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
          (id, number, customer_id, customer_name, customer_phone, recipient_name,
           recipient_phone, category, title, flavor, weight_grams, layers, cake_text, items,
           order_date, delivery_date, delivery_time, agreed_price, discount, with_tax,
-          deposit, deposit_method, carry_previous, status, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?)`
+          deposit, deposit_method, carry_previous, status, note,
+          created_by, created_by_name, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -224,6 +231,8 @@ export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
       input.depositMethod,
       input.carryPrevious ? 1 : 0,
       input.note,
+      actor?.id ?? "",
+      actor?.name ?? "",
       now,
       now,
     )
@@ -263,7 +272,10 @@ export type OrderConversion =
  * Turns a custom cake order into a sales invoice and keeps the deposit as the
  * first payment. The order keeps its own record for the production timeline.
  */
-export async function convertOrderToInvoice(id: string): Promise<OrderConversion> {
+export async function convertOrderToInvoice(
+  id: string,
+  actor?: Actor,
+): Promise<OrderConversion> {
   const order = await getOrder(id);
   if (!order) return { ok: false, error: "سفارش پیدا نشد.", status: 404 };
   if (order.invoiceId) {
@@ -305,7 +317,7 @@ export async function convertOrderToInvoice(id: string): Promise<OrderConversion
       unitPrice: item.unitPrice,
       discount: 0,
     })),
-  });
+  }, actor);
 
   if (!result.ok) return { ok: false, error: result.error, status: result.status };
 

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkPassword, isAuthenticated } from "@/lib/auth";
+import { checkPassword, getSession } from "@/lib/auth";
 import { savePassword } from "@/lib/admin-password";
 
 export const runtime = "nodejs";
@@ -14,8 +14,12 @@ interface Body {
 }
 
 export async function POST(request: Request) {
-  if (!(await isAuthenticated())) {
+  const session = await getSession();
+  if (!session) {
     return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
+  }
+  if (session.role !== "owner") {
+    return NextResponse.json({ error: "برای این کار دسترسی ندارید." }, { status: 403 });
   }
 
   const body = (await request.json().catch(() => null)) as Body | null;

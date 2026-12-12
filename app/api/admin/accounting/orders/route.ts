@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { actorOf, guard } from "@/lib/auth";
 import { createOrder, listOrders } from "@/lib/accounting/orders";
 import { validateOrderInput } from "@/lib/accounting/validation";
 import type { OrderStatus } from "@/lib/accounting/types";
@@ -20,9 +20,8 @@ const STATUSES = new Set([
 ]);
 
 export async function GET(request: Request) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("orders");
+  if (!access.ok) return access.response;
 
   const params = new URL(request.url).searchParams;
   const rawStatus = params.get("status") ?? "all";
@@ -43,16 +42,15 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("orders");
+  if (!access.ok) return access.response;
 
   const body = await request.json().catch(() => null);
   const parsed = validateOrderInput(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   try {
-    const order = await createOrder(parsed.value);
+    const order = await createOrder(parsed.value, actorOf(access.session));
     return NextResponse.json({ order }, { status: 201 });
   } catch (error) {
     console.error("createOrder failed", error);

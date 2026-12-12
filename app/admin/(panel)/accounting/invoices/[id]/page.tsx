@@ -4,6 +4,7 @@ import { InvoiceActions } from "@/components/admin/accounting/invoice-actions";
 import { InvoiceDocument } from "@/components/admin/accounting/invoice-document";
 import { PrintButton } from "@/components/admin/accounting/print-button";
 import { faNumber, formatFaDate } from "@/lib/format";
+import { requirePage } from "@/lib/admin-access";
 import { getInvoice } from "@/lib/accounting/invoices";
 import { listPayments } from "@/lib/accounting/payments";
 import {
@@ -21,6 +22,7 @@ interface PageProps {
 }
 
 export default async function InvoiceDetailPage({ params }: PageProps) {
+  await requirePage("invoices");
   const { id } = await params;
   const invoice = await getInvoice(id);
   if (!invoice) notFound();
@@ -70,6 +72,9 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
             {invoice.customerName}
             {invoice.customerCode ? ` (${invoice.customerCode})` : ""} —{" "}
             {formatFaDate(invoice.issueDate)}
+          </p>
+          <p className="mt-1 text-[0.72rem] text-ink-soft/80">
+            ثبت‌کننده: {invoice.createdByName || "—"}
           </p>
         </div>
 

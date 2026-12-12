@@ -1,5 +1,6 @@
 import type { MySqlDatabase } from "../mysql";
 import { getDb } from "@/lib/db";
+import type { Actor } from "../permissions";
 import type { Customer, CustomerInput } from "./types";
 
 interface CustomerRow {
@@ -13,6 +14,7 @@ interface CustomerRow {
   address2: string;
   note: string;
   is_deleted: number;
+  created_by_name: string;
   created_at: string;
   updated_at: string;
   billed: number;
@@ -51,6 +53,7 @@ function mapCustomer(row: CustomerRow): Customer {
     address2: row.address2 ?? "",
     note: row.note,
     isDeleted: Boolean(row.is_deleted),
+    createdByName: row.created_by_name ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     balance: billed - paid,
@@ -127,7 +130,10 @@ async function codeIsTaken(db: MySqlDatabase, code: string, exceptId?: string): 
   return Boolean(row);
 }
 
-export async function createCustomer(input: CustomerInput): Promise<CustomerMutation> {
+export async function createCustomer(
+  input: CustomerInput,
+  actor?: Actor,
+): Promise<CustomerMutation> {
   const db = await getDb();
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -145,8 +151,9 @@ export async function createCustomer(input: CustomerInput): Promise<CustomerMuta
   await db
     .prepare(
       `INSERT INTO customers
-         (id, code, kind, name, phone, phone2, address, address2, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, code, kind, name, phone, phone2, address, address2, note,
+          created_by, created_by_name, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       id,
@@ -158,6 +165,8 @@ export async function createCustomer(input: CustomerInput): Promise<CustomerMuta
       input.address,
       input.address2,
       input.note,
+      actor?.id ?? "",
+      actor?.name ?? "",
       now,
       now,
     )

@@ -401,6 +401,9 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
                   <tr key={payment.id} className="text-[0.8rem]">
                     <td className="whitespace-nowrap px-5 py-3 text-ink-soft">
                       {formatFaDate(payment.paidAt)}
+                      <span className="block text-[0.64rem] text-ink-soft/60">
+                        ثبت‌کننده: {payment.createdByName || "—"}
+                      </span>
                     </td>
                     <td className="px-4 py-3">
                       <span

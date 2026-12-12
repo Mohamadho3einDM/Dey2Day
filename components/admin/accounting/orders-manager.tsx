@@ -824,6 +824,8 @@ export function OrdersManager({
                     </p>
                     <p className="mt-1 text-[0.7rem] text-ink-soft/80">
                       تاریخ سفارش: {formatFaDate(order.orderDate || order.createdAt.slice(0, 10))}
+                      {" — ثبت‌کننده: "}
+                      {order.createdByName || "—"}
                     </p>
                     <p className="mt-1 text-[0.74rem] text-ink-soft">
                       {order.customerName}

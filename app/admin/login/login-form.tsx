@@ -5,6 +5,7 @@ import { useState } from "react";
 
 export function LoginForm() {
   const router = useRouter();
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +20,7 @@ export function LoginForm() {
       const response = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ username, password }),
       });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
 
@@ -40,8 +41,27 @@ export function LoginForm() {
   return (
     <form onSubmit={submit} className="mt-8 space-y-4">
       <div className="field">
+        <label htmlFor="admin-username" className="label">
+          نام کاربری
+        </label>
+        <input
+          id="admin-username"
+          type="text"
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          className="input"
+          dir="ltr"
+          placeholder="maryam"
+          autoComplete="username"
+        />
+        <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+          برای ورود با گذرواژهٔ مدیر، این فیلد را خالی بگذارید.
+        </p>
+      </div>
+
+      <div className="field">
         <label htmlFor="admin-password" className="label">
-          گذرواژهٔ مدیر
+          گذرواژه
         </label>
         <div className="relative">
           <input

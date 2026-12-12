@@ -1,4 +1,5 @@
 import { PaymentsPanel } from "@/components/admin/accounting/payments-panel";
+import { requirePage } from "@/lib/admin-access";
 import { listInvoices } from "@/lib/accounting/invoices";
 import { listPayments } from "@/lib/accounting/payments";
 import { todayIso } from "@/lib/accounting/utils";
@@ -6,6 +7,7 @@ import { todayIso } from "@/lib/accounting/utils";
 export const dynamic = "force-dynamic";
 
 export default async function PaymentsPage() {
+  await requirePage("payments");
   const [payments, openInvoices] = await Promise.all([
     listPayments({ limit: 100 }),
     listInvoices({ status: "open", limit: 200 }),

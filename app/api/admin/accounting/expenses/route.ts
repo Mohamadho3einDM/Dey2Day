@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { actorOf, guard } from "@/lib/auth";
 import {
   createExpense,
   createExpenseCategory,
@@ -13,9 +13,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("expenses");
+  if (!access.ok) return access.response;
 
   const params = new URL(request.url).searchParams;
   const [expenses, categories] = await Promise.all([
@@ -36,9 +35,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("expenses");
+  if (!access.ok) return access.response;
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: "داده‌های ارسالی معتبر نیست." }, { status: 400 });
@@ -55,7 +53,7 @@ export async function POST(request: Request) {
 
   try {
     await createExpenseCategory(parsed.value.category);
-    const expense = await createExpense(parsed.value);
+    const expense = await createExpense(parsed.value, actorOf(access.session));
     return NextResponse.json({ expense }, { status: 201 });
   } catch (error) {
     console.error("createExpense failed", error);
@@ -64,9 +62,8 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("expenses");
+  if (!access.ok) return access.response;
 
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "شناسهٔ هزینه لازم است." }, { status: 400 });

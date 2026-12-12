@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { OrdersManager } from "@/components/admin/accounting/orders-manager";
+import { requirePage } from "@/lib/admin-access";
 import { listCategories } from "@/lib/categories";
 import { listCustomers } from "@/lib/accounting/customers";
 import { listOrders } from "@/lib/accounting/orders";
@@ -25,6 +26,7 @@ interface PageProps {
 }
 
 export default async function OrdersPage({ searchParams }: PageProps) {
+  await requirePage("orders");
   const { status = "all" } = await searchParams;
   const [orders, customers, categories, products] = await Promise.all([
     listOrders({ status: status as OrderStatus | "all" | "open" }),

@@ -11,6 +11,7 @@ import {
 import { getEnv } from "./cloudflare";
 import { SCHEMA_STATEMENTS } from "./schema";
 import { SEED_PRODUCTS } from "./seed-data";
+import { USER_STATEMENTS } from "./users-table";
 import { slugify } from "./validation";
 
 let ready: Promise<MySqlDatabase> | null = null;
@@ -181,6 +182,7 @@ async function bootstrap(): Promise<MySqlDatabase> {
   await normalizeProductSlugs(DB);
   await DB.batch(ACCOUNTING_STATEMENTS.map((sql) => DB.prepare(sql)));
   await upgradeAccountingColumns(DB);
+  await DB.batch(USER_STATEMENTS.map((sql) => DB.prepare(sql)));
   await rebuildPaymentsMethodCheck(DB);
   await DB.batch(PAYMENT_ALLOCATION_STATEMENTS.map((sql) => DB.prepare(sql)));
   await backfillCustomerCodes(DB);

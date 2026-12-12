@@ -4,7 +4,10 @@ import {
   checkPassword,
   createSessionToken,
   sessionCookieOptions,
+  type Session,
 } from "@/lib/auth";
+import { PERMISSIONS } from "@/lib/permissions";
+import { verifyUserPassword } from "@/lib/users";
 
 export const runtime = "nodejs";
 
@@ -32,18 +35,39 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = (await request.json().catch(() => null)) as { password?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as
+    | { username?: unknown; password?: unknown }
+    | null;
   const password = typeof body?.password === "string" ? body.password : "";
+  const username = typeof body?.username === "string" ? body.username.trim() : "";
 
-  if (!(await checkPassword(password))) {
+  let session: Session | null = null;
+
+  if (username) {
+    // A named panel user: the password is checked against their own hash.
+    const user = await verifyUserPassword(username, password);
+    if (user) {
+      session = {
+        userId: user.id,
+        name: user.name,
+        role: user.role,
+        permissions: user.role === "owner" ? [...PERMISSIONS] : user.permissions,
+      };
+    }
+  } else if (await checkPassword(password)) {
+    // The single panel password still signs in as the owner.
+    session = { userId: null, name: "مدیر", role: "owner", permissions: [...PERMISSIONS] };
+  }
+
+  if (!session) {
     const fresh = record && record.resetAt > now ? record : { count: 0, resetAt: now + WINDOW_MS };
     fresh.count += 1;
     attempts.set(key, fresh);
-    return NextResponse.json({ error: "گذرواژه نادرست است." }, { status: 401 });
+    return NextResponse.json({ error: "گذرواژه یا نام کاربری نادرست است." }, { status: 401 });
   }
 
   attempts.delete(key);
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(SESSION_COOKIE, await createSessionToken(), sessionCookieOptions);
+  response.cookies.set(SESSION_COOKIE, await createSessionToken(session), sessionCookieOptions);
   return response;
 }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { Permission } from "@/lib/permissions";
 
 interface NavLink {
   href: string;
@@ -9,12 +10,22 @@ interface NavLink {
   exact: boolean;
   /** Shown in the narrow mobile header as well. */
   primary?: boolean;
+  /** Hidden from a user who may not use this part. */
+  permission?: Permission;
+  /** Only the owner sees it. */
+  ownerOnly?: boolean;
   icon: React.ReactNode;
 }
 
 interface NavGroup {
   title: string;
   links: NavLink[];
+}
+
+interface AdminNavProps {
+  compact?: boolean;
+  allowed: Permission[];
+  isOwner: boolean;
 }
 
 const GROUPS: NavGroup[] = [
@@ -39,6 +50,7 @@ const GROUPS: NavGroup[] = [
         href: "/admin/products/new",
         label: "محصول جدید",
         exact: false,
+        permission: "products",
         icon: (
           <>
             <path d="M12 5v14" />
@@ -50,6 +62,7 @@ const GROUPS: NavGroup[] = [
         href: "/admin/categories",
         label: "دسته‌بندی‌ها",
         exact: false,
+        permission: "categories",
         icon: (
           <>
             <path d="M4 7h16" />
@@ -82,6 +95,7 @@ const GROUPS: NavGroup[] = [
         label: "فاکتورها",
         exact: false,
         primary: true,
+        permission: "invoices",
         icon: (
           <>
             <path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z" />
@@ -93,6 +107,7 @@ const GROUPS: NavGroup[] = [
         href: "/admin/accounting/customers",
         label: "مشتریان",
         exact: false,
+        permission: "customers",
         icon: (
           <>
             <circle cx="12" cy="8" r="3.2" />
@@ -104,6 +119,7 @@ const GROUPS: NavGroup[] = [
         href: "/admin/accounting/orders",
         label: "سفارش‌ها",
         exact: false,
+        permission: "orders",
         icon: (
           <>
             <path d="M4 20V9l8-5 8 5v11" />
@@ -115,6 +131,7 @@ const GROUPS: NavGroup[] = [
         href: "/admin/accounting/payments",
         label: "دریافت و پرداخت",
         exact: false,
+        permission: "payments",
         icon: (
           <>
             <rect x="3" y="6" width="18" height="12" rx="2" />
@@ -126,6 +143,7 @@ const GROUPS: NavGroup[] = [
         href: "/admin/accounting/expenses",
         label: "هزینه‌ها",
         exact: false,
+        permission: "expenses",
         icon: (
           <>
             <path d="M4 18 20 6" />
@@ -137,9 +155,29 @@ const GROUPS: NavGroup[] = [
         href: "/admin/accounting/reports",
         label: "گزارش‌ها",
         exact: false,
+        permission: "reports",
         icon: (
           <>
             <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    title: "SYSTEM",
+    links: [
+      {
+        href: "/admin/users",
+        label: "کاربران و دسترسی",
+        exact: false,
+        ownerOnly: true,
+        icon: (
+          <>
+            <circle cx="9" cy="8" r="3" />
+            <path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" />
+            <path d="M16 5.2a3 3 0 0 1 0 5.6" />
+            <path d="M18.5 20c0-2-.6-3.5-1.8-4.6" />
           </>
         ),
       },
@@ -152,6 +190,7 @@ const GROUPS: NavGroup[] = [
         href: "/admin/settings",
         label: "تنظیمات سایت",
         exact: false,
+        permission: "settings",
         icon: (
           <>
             <circle cx="12" cy="12" r="3.2" />
@@ -181,11 +220,19 @@ function isActive(pathname: string, link: NavLink): boolean {
   return pathname === link.href || pathname.startsWith(`${link.href}/`);
 }
 
-export function AdminNav({ compact = false }: { compact?: boolean }) {
+export function AdminNav({ compact = false, allowed, isOwner }: AdminNavProps) {
   const pathname = usePathname();
 
+  const visible = (link: NavLink): boolean => {
+    if (link.ownerOnly && !isOwner) return false;
+    if (link.permission && !isOwner && !allowed.includes(link.permission)) return false;
+    return true;
+  };
+
   if (compact) {
-    const primary = GROUPS.flatMap((group) => group.links).filter((link) => link.primary);
+    const primary = GROUPS.flatMap((group) => group.links)
+      .filter((link) => link.primary)
+      .filter(visible);
     return (
       <nav className="flex items-center gap-1" aria-label="ناوبری پنل مدیریت">
         {primary.map((link) => {
@@ -222,11 +269,14 @@ export function AdminNav({ compact = false }: { compact?: boolean }) {
 
   return (
     <nav className="flex flex-col gap-5" aria-label="ناوبری پنل مدیریت">
-      {GROUPS.map((group) => (
+      {GROUPS.map((group) => {
+        const links = group.links.filter(visible);
+        if (links.length === 0) return null;
+        return (
         <div key={group.title}>
           <p className="px-3.5 text-[0.6rem] tracking-[0.22em] text-ink-soft/50">{group.title}</p>
           <div className="mt-2 flex flex-col gap-1">
-            {group.links.map((link) => {
+            {links.map((link) => {
               const active = isActive(pathname, link);
               return (
                 <Link
@@ -258,7 +308,8 @@ export function AdminNav({ compact = false }: { compact?: boolean }) {
             })}
           </div>
         </div>
-      ))}
+        );
+      })}
     </nav>
   );
 }

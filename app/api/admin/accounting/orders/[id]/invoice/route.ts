@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { actorOf, guard } from "@/lib/auth";
 import { convertOrderToInvoice } from "@/lib/accounting/orders";
 
 export const runtime = "nodejs";
@@ -9,12 +9,11 @@ type Params = { params: Promise<{ id: string }> };
 
 /** Turns one custom order into a sales invoice. */
 export async function POST(_request: Request, { params }: Params) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
-  }
+  const access = await guard("invoices");
+  if (!access.ok) return access.response;
 
   const { id } = await params;
-  const result = await convertOrderToInvoice(id);
+  const result = await convertOrderToInvoice(id, actorOf(access.session));
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }

@@ -1,9 +1,21 @@
 import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 import { getEnv } from "./cloudflare";
 import { getPasswordHash, matchesPasswordHash } from "./admin-password";
+import { getUserById, type UserRole } from "./users";
+import type { Actor, Permission } from "./permissions";
 
 export const SESSION_COOKIE = "dey2day_admin";
 export const SESSION_MAX_AGE = 60 * 60 * 12; // 12 hours
+
+/** Who is signed in, as carried by the session cookie. */
+export interface Session {
+  /** The user row; null for the single panel password. */
+  userId: string | null;
+  name: string;
+  role: UserRole;
+  permissions: Permission[];
+}
 
 const encoder = new TextEncoder();
 
@@ -58,7 +70,7 @@ async function secret(): Promise<string> {
 }
 
 /**
- * Checks the submitted password.
+ * Checks the single panel password.
  *
  * A password changed from the admin panel lives in the database as a salted
  * hash. Until then the ADMIN_PASSWORD secret is used.
@@ -77,32 +89,106 @@ export async function checkPassword(input: string): Promise<boolean> {
   return constantTimeEqual(inputHash, expectedHash);
 }
 
-export async function createSessionToken(): Promise<string> {
-  const payload = toBase64Url(
-    encoder.encode(JSON.stringify({ exp: Date.now() + SESSION_MAX_AGE * 1000 })),
-  );
-  return `${payload}.${await sign(payload, await secret())}`;
+interface TokenPayload {
+  exp: number;
+  uid: string | null;
+  name: string;
+  role: UserRole;
+  perms: Permission[];
 }
 
-export async function verifySessionToken(token: string | undefined): Promise<boolean> {
-  if (!token) return false;
+export async function createSessionToken(session: Session): Promise<string> {
+  const payload: TokenPayload = {
+    exp: Date.now() + SESSION_MAX_AGE * 1000,
+    uid: session.userId,
+    name: session.name,
+    role: session.role,
+    perms: session.permissions,
+  };
+  const encoded = toBase64Url(encoder.encode(JSON.stringify(payload)));
+  return `${encoded}.${await sign(encoded, await secret())}`;
+}
+
+export async function readSessionToken(token: string | undefined): Promise<Session | null> {
+  if (!token) return null;
   const [payload, signature] = token.split(".");
-  if (!payload || !signature) return false;
-  if (!constantTimeEqual(signature, await sign(payload, await secret()))) return false;
+  if (!payload || !signature) return null;
+  if (!constantTimeEqual(signature, await sign(payload, await secret()))) return null;
 
   try {
     const decoded = new TextDecoder().decode(fromBase64Url(payload));
-    const data = JSON.parse(decoded) as { exp?: number };
-    return typeof data.exp === "number" && data.exp > Date.now();
+    const data = JSON.parse(decoded) as Partial<TokenPayload>;
+    if (typeof data.exp !== "number" || data.exp <= Date.now()) return null;
+    return {
+      userId: typeof data.uid === "string" && data.uid ? data.uid : null,
+      name: typeof data.name === "string" && data.name ? data.name : "مدیر",
+      // A cookie from before users existed had no role; it was the owner.
+      role: data.role === "staff" ? "staff" : "owner",
+      permissions: Array.isArray(data.perms) ? data.perms : [],
+    };
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** True when this session may use the given part of the panel. */
+export function hasPermission(session: Session, permission: Permission): boolean {
+  if (session.role === "owner") return true;
+  return session.permissions.includes(permission);
+}
+
+/** The name saved on every record this session creates. */
+export function actorOf(session: Session): Actor {
+  return { id: session.userId ?? "", name: session.name };
+}
+
+/** Reads the session cookie and checks that the user is still active. */
+export async function getSession(): Promise<Session | null> {
+  const store = await cookies();
+  const session = await readSessionToken(store.get(SESSION_COOKIE)?.value);
+  if (!session) return null;
+
+  // A removed or blocked user loses access before the cookie expires.
+  if (session.userId) {
+    const user = await getUserById(session.userId);
+    if (!user || !user.isActive) return null;
+    return {
+      userId: user.id,
+      name: user.name,
+      role: user.role,
+      permissions: user.role === "owner" ? session.permissions : user.permissions,
+    };
+  }
+
+  return session;
 }
 
 /** Reads and verifies the admin session cookie. */
 export async function isAuthenticated(): Promise<boolean> {
-  const store = await cookies();
-  return verifySessionToken(store.get(SESSION_COOKIE)?.value);
+  return (await getSession()) !== null;
+}
+
+export type Access = { ok: true; session: Session } | { ok: false; response: NextResponse };
+
+/** Access check for an API route: signed in, and allowed to use this part. */
+export async function guard(permission?: Permission): Promise<Access> {
+  const session = await getSession();
+  if (!session) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 }),
+    };
+  }
+  if (permission && !hasPermission(session, permission)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "برای این کار دسترسی ندارید." },
+        { status: 403 },
+      ),
+    };
+  }
+  return { ok: true, session };
 }
 
 export const sessionCookieOptions = {

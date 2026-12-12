@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { faNumber, formatFaDate } from "@/lib/format";
+import { requirePage } from "@/lib/admin-access";
 import { listInvoices } from "@/lib/accounting/invoices";
 import type { InvoiceStatus } from "@/lib/accounting/types";
 import {
@@ -25,6 +26,7 @@ interface PageProps {
 }
 
 export default async function InvoiceListPage({ searchParams }: PageProps) {
+  await requirePage("invoices");
   const { status = "all", q = "" } = await searchParams;
   const invoices = await listInvoices({
     status: status as InvoiceStatus | "all" | "open",
@@ -103,6 +105,7 @@ export default async function InvoiceListPage({ searchParams }: PageProps) {
                   <th className="px-5 py-3 text-start font-medium">شماره</th>
                   <th className="px-4 py-3 text-start font-medium">تاریخ</th>
                   <th className="px-4 py-3 text-start font-medium">مشتری</th>
+                  <th className="px-4 py-3 text-start font-medium">ثبت‌کننده</th>
                   <th className="px-4 py-3 text-start font-medium">مبلغ</th>
                   <th className="px-4 py-3 text-start font-medium">مانده</th>
                   <th className="px-4 py-3 text-start font-medium">وضعیت</th>
@@ -126,6 +129,7 @@ export default async function InvoiceListPage({ searchParams }: PageProps) {
                         </span>
                       )}
                     </td>
+                    <td className="px-4 py-3 text-ink-soft">{invoice.createdByName || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-ink">
                       {formatMoney(invoice.total)}
                     </td>

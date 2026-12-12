@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { CategoryManager } from "@/components/admin/category-manager";
+import { requirePage } from "@/lib/admin-access";
 import { listCategories } from "@/lib/categories";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminCategoriesPage() {
+  await requirePage("categories");
   const categories = await listCategories();
 
   return (

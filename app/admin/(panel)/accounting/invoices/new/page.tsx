@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { InvoiceForm } from "@/components/admin/accounting/invoice-form";
+import { requirePage } from "@/lib/admin-access";
 import { listCustomers } from "@/lib/accounting/customers";
 import { listSellableProducts } from "@/lib/accounting/products";
 import { todayIso } from "@/lib/accounting/utils";
@@ -7,6 +8,7 @@ import { todayIso } from "@/lib/accounting/utils";
 export const dynamic = "force-dynamic";
 
 export default async function NewInvoicePage() {
+  await requirePage("invoices");
   // Deleted customers are hidden here; restore them from the customers page.
   const [customers, products] = await Promise.all([
     listCustomers(),

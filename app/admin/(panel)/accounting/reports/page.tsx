@@ -12,6 +12,7 @@ import {
 } from "@/lib/accounting/reports";
 import { formatMoney, monthStartIso, todayIso } from "@/lib/accounting/utils";
 import { BalancePanel } from "@/components/admin/accounting/balance-panel";
+import { requirePage } from "@/lib/admin-access";
 import { listInvoices } from "@/lib/accounting/invoices";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ interface PageProps {
 }
 
 export default async function ReportsPage({ searchParams }: PageProps) {
+  await requirePage("reports");
   const { range = "month" } = await searchParams;
   const today = todayIso();
   const from =

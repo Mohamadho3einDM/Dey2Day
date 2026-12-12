@@ -274,6 +274,9 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
                       {expense.note && (
                         <p className="mt-0.5 text-[0.68rem] text-ink-soft/70">{expense.note}</p>
                       )}
+                      <p className="mt-0.5 text-[0.64rem] text-ink-soft/60">
+                        ثبت‌کننده: {expense.createdByName || "—"}
+                      </p>
                     </td>
                     <td className="px-4 py-3">
                       <span className="rounded-full bg-lilac-soft/70 px-2 py-0.5 text-[0.65rem] text-plum-deep">

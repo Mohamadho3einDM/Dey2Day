@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import type { Actor } from "../permissions";
 import type { Payment, PaymentAllocation, PaymentInput } from "./types";
 
 interface PaymentRow {
@@ -20,6 +21,7 @@ interface PaymentRow {
   customer_name: string | null;
   title: string;
   note: string;
+  created_by_name: string;
   created_at: string;
 }
 
@@ -50,6 +52,7 @@ function mapPayment(row: PaymentRow, allocations: PaymentAllocation[] = []): Pay
     customerName: row.customer_name,
     title: row.title,
     note: row.note,
+    createdByName: row.created_by_name ?? "",
     createdAt: row.created_at,
   };
 }
@@ -269,7 +272,10 @@ async function olderOpenTargets(
   return targets;
 }
 
-export async function createPayment(input: PaymentInput): Promise<PaymentMutation> {
+export async function createPayment(
+  input: PaymentInput,
+  actor?: Actor,
+): Promise<PaymentMutation> {
   const db = await getDb();
 
   let customerId = input.customerId ?? null;
@@ -413,8 +419,8 @@ export async function createPayment(input: PaymentInput): Promise<PaymentMutatio
       `INSERT INTO payments
          (id, direction, amount, method, cheque_number, cheque_bank, cheque_owner,
           cheque_national_id, cheque_date, transfer_card, transfer_tracking, paid_at,
-          invoice_id, customer_id, title, note, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          invoice_id, customer_id, title, note, created_by, created_by_name, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       id,
@@ -433,6 +439,8 @@ export async function createPayment(input: PaymentInput): Promise<PaymentMutatio
       customerId,
       title || (input.direction === "in" ? "دریافت وجه" : "پرداخت به مشتری"),
       input.note,
+      actor?.id ?? "",
+      actor?.name ?? "",
       new Date().toISOString(),
     );
 

@@ -1,9 +1,11 @@
 import { CustomersManager } from "@/components/admin/accounting/customers-manager";
+import { requirePage } from "@/lib/admin-access";
 import { listCustomers } from "@/lib/accounting/customers";
 
 export const dynamic = "force-dynamic";
 
 export default async function CustomersPage() {
+  await requirePage("customers");
   const customers = await listCustomers(undefined, { includeDeleted: true });
 
   return (

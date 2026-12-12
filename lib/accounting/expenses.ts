@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import type { Actor } from "../permissions";
 import type { Expense, ExpenseInput } from "./types";
 
 interface ExpenseRow {
@@ -9,6 +10,7 @@ interface ExpenseRow {
   spent_at: string;
   method: "cash" | "card" | "transfer" | "other";
   note: string;
+  created_by_name: string;
   created_at: string;
 }
 
@@ -21,6 +23,7 @@ function mapExpense(row: ExpenseRow): Expense {
     spentAt: row.spent_at,
     method: row.method,
     note: row.note,
+    createdByName: row.created_by_name ?? "",
     createdAt: row.created_at,
   };
 }
@@ -72,14 +75,19 @@ export async function listExpenses(filters: ExpenseFilters = {}): Promise<Expens
   return results.map(mapExpense);
 }
 
-export async function createExpense(input: ExpenseInput): Promise<Expense> {
+export async function createExpense(
+  input: ExpenseInput,
+  actor?: Actor,
+): Promise<Expense> {
   const db = await getDb();
   const id = crypto.randomUUID();
 
   await db
     .prepare(
-      `INSERT INTO expenses (id, title, category, amount, spent_at, method, note, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO expenses
+         (id, title, category, amount, spent_at, method, note,
+          created_by, created_by_name, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       id,
@@ -89,6 +97,8 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
       input.spentAt,
       input.method,
       input.note,
+      actor?.id ?? "",
+      actor?.name ?? "",
       new Date().toISOString(),
     )
     .run();

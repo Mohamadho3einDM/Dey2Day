@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { guard as guardAccess } from "@/lib/auth";
 import { getSettings, saveSettings } from "@/lib/settings";
 import { validateSettings } from "@/lib/site-settings";
 
@@ -7,8 +7,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function guard() {
-  if (await isAuthenticated()) return null;
-  return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 401 });
+  const access = await guardAccess("settings");
+  return access.ok ? null : access.response;
 }
 
 export async function GET() {

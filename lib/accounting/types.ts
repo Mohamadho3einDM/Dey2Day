@@ -32,6 +32,8 @@ export interface Customer {
   updatedAt: string;
   /** Soft delete: hidden from new invoices, kept for old records. */
   isDeleted: boolean;
+  /** Name of the panel user who filed this customer. */
+  createdByName: string;
   /** Open balance: invoice totals minus received payments. */
   balance: number;
   invoiceCount: number;
@@ -83,6 +85,8 @@ export interface Invoice {
   /** True when the customer asked to add that balance to this invoice. */
   carryPrevious: boolean;
   status: InvoiceStatus;
+  /** Name of the panel user who issued this invoice. */
+  createdByName: string;
   createdAt: string;
   updatedAt: string;
   items: InvoiceItem[];
@@ -153,6 +157,8 @@ export interface Payment extends ChequeDetails, CardTransferDetails {
   customerName: string | null;
   title: string;
   note: string;
+  /** Name of the panel user who recorded this payment. */
+  createdByName: string;
   createdAt: string;
 }
 
@@ -177,6 +183,8 @@ export interface Expense {
   spentAt: string;
   method: PaymentMethod;
   note: string;
+  /** Name of the panel user who recorded this expense. */
+  createdByName: string;
   createdAt: string;
 }
 
@@ -240,6 +248,8 @@ export interface CakeOrder {
   carryPrevious: boolean;
   invoiceId: string | null;
   invoiceNumber: number | null;
+  /** Name of the panel user who took this order. */
+  createdByName: string;
   createdAt: string;
   updatedAt: string;
 }

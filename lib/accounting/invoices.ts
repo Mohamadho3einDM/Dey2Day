@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import type { Actor } from "../permissions";
 import { getCustomer } from "./customers";
 import { createPayment, recalcInvoiceStatus } from "./payments";
 import type { Invoice, InvoiceInput, InvoiceItem, InvoiceStatus } from "./types";
@@ -20,6 +21,7 @@ interface InvoiceRow {
   carry_previous: number;
   paid: number;
   status: InvoiceStatus;
+  created_by_name: string;
   created_at: string;
   updated_at: string;
 }
@@ -85,6 +87,7 @@ function mapInvoice(row: InvoiceRow, items: InvoiceItem[] = []): Invoice {
     paid,
     balance: Math.max(0, total - paid),
     status: row.status,
+    createdByName: row.created_by_name ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     items,
@@ -226,7 +229,10 @@ export type InvoiceMutation =
   | { ok: true; invoice: Invoice }
   | { ok: false; error: string; status: number };
 
-export async function createInvoice(input: InvoiceInput): Promise<InvoiceMutation> {
+export async function createInvoice(
+  input: InvoiceInput,
+  actor?: Actor,
+): Promise<InvoiceMutation> {
   const db = await getDb();
   const id = crypto.randomUUID();
   const number = await nextNumber("invoices");
@@ -254,8 +260,8 @@ export async function createInvoice(input: InvoiceInput): Promise<InvoiceMutatio
         `INSERT INTO invoices
            (id, number, customer_id, customer_name, customer_code, customer_phone,
             issue_date, note, subtotal, discount, tax, total, previous_balance,
-            carry_previous, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            carry_previous, status, created_by, created_by_name, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -273,6 +279,8 @@ export async function createInvoice(input: InvoiceInput): Promise<InvoiceMutatio
         previousBalance,
         carryPrevious ? 1 : 0,
         status,
+        actor?.id ?? "",
+        actor?.name ?? "",
         now,
         now,
       ),
@@ -291,7 +299,7 @@ export async function createInvoice(input: InvoiceInput): Promise<InvoiceMutatio
       customerId: input.customerId,
       title: `پرداخت اولیه فاکتور ${number}`,
       note: "",
-    });
+    }, actor);
     if (!payment.ok) {
       await db.prepare("DELETE FROM invoices WHERE id = ?").bind(id).run();
       return { ok: false, error: payment.error, status: payment.status };
@@ -307,6 +315,7 @@ export async function createInvoice(input: InvoiceInput): Promise<InvoiceMutatio
 export async function updateDraftInvoice(
   id: string,
   input: InvoiceInput,
+  actor?: Actor,
 ): Promise<InvoiceMutation> {
   const db = await getDb();
   const existing = await getInvoice(id);
@@ -365,7 +374,7 @@ export async function updateDraftInvoice(
       customerId: input.customerId,
       title: `پرداخت فاکتور ${existing.number}`,
       note: "",
-    });
+    }, actor);
     if (!payment.ok) return { ok: false, error: payment.error, status: payment.status };
   } else {
     await recalcInvoiceStatus(id);
