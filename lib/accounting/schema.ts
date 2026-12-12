@@ -55,9 +55,12 @@ export const ACCOUNTING_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS customers (
     id         VARCHAR(64) NOT NULL PRIMARY KEY,
     code       VARCHAR(32) NOT NULL DEFAULT '',
+    kind       VARCHAR(16) NOT NULL DEFAULT 'person',
     name       VARCHAR(191) NOT NULL,
     phone      VARCHAR(64) NOT NULL DEFAULT '',
+    phone2     VARCHAR(64) NOT NULL DEFAULT '',
     address    TEXT NOT NULL,
+    address2   TEXT NOT NULL,
     note       TEXT NOT NULL,
     is_deleted TINYINT(1) NOT NULL DEFAULT 0,
     created_at VARCHAR(32) NOT NULL,
@@ -204,6 +207,11 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE invoices ADD COLUMN previous_balance BIGINT NOT NULL DEFAULT 0",
   // Deleting a customer only hides it; invoices and payments keep their rows.
   "ALTER TABLE customers ADD COLUMN is_deleted TINYINT(1) NOT NULL DEFAULT 0",
+  // A customer is a person, a shop or a company, and can have a second phone
+  // and a second address.
+  "ALTER TABLE customers ADD COLUMN kind VARCHAR(16) NOT NULL DEFAULT 'person'",
+  "ALTER TABLE customers ADD COLUMN phone2 VARCHAR(64) NOT NULL DEFAULT ''",
+  "ALTER TABLE customers ADD COLUMN address2 TEXT NOT NULL",
 ];
 
 export const PRODUCT_COLUMN_UPGRADES: string[] = [

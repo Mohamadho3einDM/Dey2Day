@@ -5,9 +5,12 @@ import type { Customer, CustomerInput } from "./types";
 interface CustomerRow {
   id: string;
   code: string;
+  kind: string;
   name: string;
   phone: string;
+  phone2: string;
   address: string;
+  address2: string;
   note: string;
   is_deleted: number;
   created_at: string;
@@ -39,9 +42,13 @@ function mapCustomer(row: CustomerRow): Customer {
   return {
     id: row.id,
     code: row.code ?? "",
+    kind:
+      row.kind === "store" || row.kind === "company" ? (row.kind as Customer["kind"]) : "person",
     name: row.name,
-    phone: row.phone,
-    address: row.address,
+    phone: row.phone ?? "",
+    phone2: row.phone2 ?? "",
+    address: row.address ?? "",
+    address2: row.address2 ?? "",
     note: row.note,
     isDeleted: Boolean(row.is_deleted),
     createdAt: row.created_at,
@@ -73,14 +80,16 @@ export async function listCustomers(
   const db = await getDb();
   const search = q?.trim();
   const where: string[] = [];
-  if (search) where.push("(c.name LIKE ? OR c.phone LIKE ? OR c.code LIKE ?)");
+  if (search) {
+    where.push("(c.name LIKE ? OR c.phone LIKE ? OR c.phone2 LIKE ? OR c.code LIKE ?)");
+  }
   if (!options.includeDeleted) where.push("c.is_deleted = 0");
   const sql = `${SELECT_CUSTOMERS}${
     where.length > 0 ? ` WHERE ${where.join(" AND ")}` : ""
   } ORDER BY c.code ASC, c.name ASC`;
   const statement = db.prepare(sql);
   const { results } = await (search
-    ? statement.bind(`%${search}%`, `%${search}%`, `%${search}%`)
+    ? statement.bind(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`)
     : statement
   ).all<CustomerRow>();
   return results.map(mapCustomer);
@@ -135,10 +144,23 @@ export async function createCustomer(input: CustomerInput): Promise<CustomerMuta
 
   await db
     .prepare(
-      `INSERT INTO customers (id, code, name, phone, address, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO customers
+         (id, code, kind, name, phone, phone2, address, address2, note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(id, code, input.name, input.phone, input.address, input.note, now, now)
+    .bind(
+      id,
+      code,
+      input.kind,
+      input.name,
+      input.phone,
+      input.phone2,
+      input.address,
+      input.address2,
+      input.note,
+      now,
+      now,
+    )
     .run();
 
   const created = await getCustomer(id);
@@ -167,10 +189,22 @@ export async function updateCustomer(
 
   await db
     .prepare(
-      `UPDATE customers SET code = ?, name = ?, phone = ?, address = ?, note = ?, updated_at = ?
+      `UPDATE customers SET code = ?, kind = ?, name = ?, phone = ?, phone2 = ?,
+              address = ?, address2 = ?, note = ?, updated_at = ?
         WHERE id = ?`,
     )
-    .bind(code, input.name, input.phone, input.address, input.note, new Date().toISOString(), id)
+    .bind(
+      code,
+      input.kind,
+      input.name,
+      input.phone,
+      input.phone2,
+      input.address,
+      input.address2,
+      input.note,
+      new Date().toISOString(),
+      id,
+    )
     .run();
 
   const updated = await getCustomer(id);

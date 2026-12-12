@@ -10,13 +10,23 @@ export type OrderStatus =
 export type PaymentMethod = "cash" | "card" | "transfer" | "cheque" | "other";
 export type PaymentDirection = "in" | "out";
 
+/** Who the customer is: a person, a shop or a company. */
+export type CustomerKind = "person" | "store" | "company";
+
 export interface Customer {
   id: string;
   /** Short fixed code the owner uses to file this customer, e.g. C-1001. */
   code: string;
+  kind: CustomerKind;
   name: string;
+  /** First phone, required. */
   phone: string;
+  /** Second phone, optional. */
+  phone2: string;
+  /** First address, required. */
   address: string;
+  /** Second address, optional. */
+  address2: string;
   note: string;
   createdAt: string;
   updatedAt: string;
@@ -30,9 +40,12 @@ export interface Customer {
 export interface CustomerInput {
   /** Empty means "give me the next free code". */
   code: string;
+  kind: CustomerKind;
   name: string;
   phone: string;
+  phone2: string;
   address: string;
+  address2: string;
   note: string;
 }
 

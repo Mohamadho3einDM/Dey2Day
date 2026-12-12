@@ -3,8 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { faNumber, splitUnits, toLatinDigits } from "@/lib/format";
-import type { Customer, SellableProduct } from "@/lib/accounting/types";
-import { PAYMENT_METHOD_LABELS } from "@/lib/accounting/utils";
+import type { Customer, CustomerKind, SellableProduct } from "@/lib/accounting/types";
+import {
+  CUSTOMER_KIND_LABELS,
+  CUSTOMER_KIND_OPTIONS,
+  PAYMENT_METHOD_LABELS,
+} from "@/lib/accounting/utils";
 
 interface InvoiceFormProps {
   customers: Customer[];
@@ -25,8 +29,10 @@ interface DraftItem {
 interface NewCustomerDraft {
   open: boolean;
   code: string;
+  kind: CustomerKind;
   name: string;
   phone: string;
+  address: string;
 }
 
 function makeKey(): string {
@@ -51,7 +57,14 @@ function emptyItem(): DraftItem {
   };
 }
 
-const CLOSED_CUSTOMER: NewCustomerDraft = { open: false, code: "", name: "", phone: "" };
+const CLOSED_CUSTOMER: NewCustomerDraft = {
+  open: false,
+  code: "",
+  kind: "person",
+  name: "",
+  phone: "",
+  address: "",
+};
 
 export function InvoiceForm({ customers: initialCustomers, products, today }: InvoiceFormProps) {
   const router = useRouter();
@@ -130,6 +143,14 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
       setError("نام مشتری تازه را بنویسید.");
       return;
     }
+    if (!newCustomer.phone.trim()) {
+      setError("شمارهٔ تماس مشتری تازه را بنویسید.");
+      return;
+    }
+    if (newCustomer.address.trim().length < 3) {
+      setError("آدرس مشتری تازه را بنویسید.");
+      return;
+    }
 
     setCreating(true);
     try {
@@ -138,9 +159,12 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           code: newCustomer.code,
+          kind: newCustomer.kind,
           name: newCustomer.name,
           phone: newCustomer.phone,
-          address: "",
+          phone2: "",
+          address: newCustomer.address,
+          address2: "",
           note: "",
         }),
       });
@@ -361,6 +385,22 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
         {newCustomer.open && (
           <div className="mt-4 rounded-2xl border border-plum/10 bg-cream/40 p-4">
             <p className="text-[0.82rem] font-semibold text-plum-deep">مشتری تازه</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {CUSTOMER_KIND_OPTIONS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setNewCustomer({ ...newCustomer, kind: option })}
+                  className={`rounded-xl border px-3 py-1.5 text-[0.75rem] ${
+                    newCustomer.kind === option
+                      ? "border-plum bg-plum text-white"
+                      : "border-plum/15 bg-white text-ink-soft hover:border-plum/40"
+                  }`}
+                >
+                  {CUSTOMER_KIND_LABELS[option]}
+                </button>
+              ))}
+            </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <div className="field">
                 <label htmlFor="new-code" className="label">
@@ -380,7 +420,11 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
               </div>
               <div className="field">
                 <label htmlFor="new-name" className="label">
-                  نام مشتری
+                  {newCustomer.kind === "company"
+                    ? "نام شرکت"
+                    : newCustomer.kind === "store"
+                      ? "نام مغازه"
+                      : "نام مشتری"}
                 </label>
                 <input
                   id="new-name"
@@ -394,7 +438,7 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
               </div>
               <div className="field">
                 <label htmlFor="new-phone" className="label">
-                  شمارهٔ تماس
+                  شمارهٔ تماس اول
                 </label>
                 <input
                   id="new-phone"
@@ -405,6 +449,19 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
                   className="input"
                   dir="ltr"
                   placeholder="۰۹۱۲…"
+                />
+              </div>
+              <div className="field sm:col-span-3">
+                <label htmlFor="new-address" className="label">
+                  آدرس اول
+                </label>
+                <input
+                  id="new-address"
+                  value={newCustomer.address}
+                  onChange={(event) =>
+                    setNewCustomer({ ...newCustomer, address: event.target.value })
+                  }
+                  className="input"
                 />
               </div>
             </div>

@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { faNumber } from "@/lib/format";
-import type { Customer } from "@/lib/accounting/types";
+import type { Customer, CustomerKind } from "@/lib/accounting/types";
+import { CUSTOMER_KIND_LABELS, CUSTOMER_KIND_OPTIONS } from "@/lib/accounting/utils";
 
 interface CustomersManagerProps {
   customers: Customer[];
@@ -11,13 +12,25 @@ interface CustomersManagerProps {
 
 interface Draft {
   code: string;
+  kind: CustomerKind;
   name: string;
   phone: string;
+  phone2: string;
   address: string;
+  address2: string;
   note: string;
 }
 
-const EMPTY: Draft = { code: "", name: "", phone: "", address: "", note: "" };
+const EMPTY: Draft = {
+  code: "",
+  kind: "person",
+  name: "",
+  phone: "",
+  phone2: "",
+  address: "",
+  address2: "",
+  note: "",
+};
 
 function byCode(a: Customer, b: Customer): number {
   return a.code.localeCompare(b.code, "en");
@@ -46,6 +59,14 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
 
     if (form.name.trim().length < 2) {
       setError("نام مشتری را وارد کنید.");
+      return;
+    }
+    if (!form.phone.trim()) {
+      setError("شمارهٔ تماس اول را وارد کنید.");
+      return;
+    }
+    if (form.address.trim().length < 3) {
+      setError("آدرس اول را وارد کنید.");
       return;
     }
 
@@ -93,9 +114,12 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
     setEditingId(customer.id);
     setForm({
       code: customer.code,
+      kind: customer.kind,
       name: customer.name,
       phone: customer.phone,
+      phone2: customer.phone2,
       address: customer.address,
+      address2: customer.address2,
       note: customer.note,
     });
     setError(null);
@@ -188,6 +212,25 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
         </div>
 
         <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="field sm:col-span-2">
+            <span className="label">نوع مشتری</span>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {CUSTOMER_KIND_OPTIONS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setForm({ ...form, kind: option })}
+                  className={`rounded-xl border px-4 py-2 text-[0.78rem] ${
+                    form.kind === option
+                      ? "border-plum bg-plum text-white"
+                      : "border-plum/15 bg-white text-ink-soft hover:border-plum/40"
+                  }`}
+                >
+                  {CUSTOMER_KIND_LABELS[option]}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="field">
             <label htmlFor="c-code" className="label">
               کد مشتری <span className="font-normal text-ink-soft/60">(خالی = خودکار)</span>
@@ -207,7 +250,7 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
           </div>
           <div className="field">
             <label htmlFor="c-name" className="label">
-              نام مشتری
+              {form.kind === "company" ? "نام شرکت" : form.kind === "store" ? "نام مغازه" : "نام مشتری"}
             </label>
             <input
               id="c-name"
@@ -219,7 +262,7 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
           </div>
           <div className="field">
             <label htmlFor="c-phone" className="label">
-              شمارهٔ موبایل
+              شمارهٔ تماس اول
             </label>
             <input
               id="c-phone"
@@ -227,16 +270,41 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
               onChange={(event) => setForm({ ...form, phone: event.target.value })}
               className="input"
               dir="ltr"
+              required
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="c-phone2" className="label">
+              شمارهٔ تماس دوم <span className="font-normal text-ink-soft/60">(اختیاری)</span>
+            </label>
+            <input
+              id="c-phone2"
+              value={form.phone2}
+              onChange={(event) => setForm({ ...form, phone2: event.target.value })}
+              className="input"
+              dir="ltr"
             />
           </div>
           <div className="field sm:col-span-2">
             <label htmlFor="c-address" className="label">
-              آدرس (اختیاری)
+              آدرس اول
             </label>
             <input
               id="c-address"
               value={form.address}
               onChange={(event) => setForm({ ...form, address: event.target.value })}
+              className="input"
+              required
+            />
+          </div>
+          <div className="field sm:col-span-2">
+            <label htmlFor="c-address2" className="label">
+              آدرس دوم <span className="font-normal text-ink-soft/60">(اختیاری)</span>
+            </label>
+            <input
+              id="c-address2"
+              value={form.address2}
+              onChange={(event) => setForm({ ...form, address2: event.target.value })}
               className="input"
             />
           </div>
@@ -310,6 +378,9 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
                     <td className="px-4 py-3">
                       <p className="font-medium text-ink">
                         {customer.name}
+                        <span className="ms-2 rounded-full bg-lilac-soft px-2 py-0.5 text-[0.62rem] text-plum-deep">
+                          {CUSTOMER_KIND_LABELS[customer.kind]}
+                        </span>
                         {customer.isDeleted && (
                           <span className="ms-2 rounded-full bg-plum/10 px-2 py-0.5 text-[0.62rem] text-plum/70">
                             حذف‌شده
@@ -319,9 +390,15 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
                       {customer.address && (
                         <p className="mt-0.5 text-[0.68rem] text-ink-soft/70">{customer.address}</p>
                       )}
+                      {customer.address2 && (
+                        <p className="text-[0.68rem] text-ink-soft/50">{customer.address2}</p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-ink-soft" dir="ltr">
-                      {customer.phone || "—"}
+                      <p>{customer.phone || "—"}</p>
+                      {customer.phone2 && (
+                        <p className="text-[0.68rem] text-ink-soft/60">{customer.phone2}</p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-ink-soft">{faNumber(customer.invoiceCount)}</td>
                     <td className="px-4 py-3">

@@ -19,6 +19,7 @@ import {
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const METHODS = new Set(["cash", "card", "transfer", "cheque", "other"]);
+const CUSTOMER_KINDS = new Set(["person", "store", "company"]);
 const DEPOSIT_METHODS = new Set(["cash", "card", "transfer"]);
 const INVOICE_STATUSES = new Set(["draft", "issued"]);
 const ORDER_STATUSES = new Set([
@@ -104,13 +105,27 @@ export function validateCustomerInput(raw: unknown): Parsed<CustomerInput> {
     };
   }
 
+  const processKind =
+    typeof data.kind === "string" && CUSTOMER_KINDS.has(data.kind)
+      ? (data.kind as CustomerInput["kind"])
+      : "person";
+
+  const phone = clampText(data.phone, 32);
+  if (!phone) return { ok: false, error: "شمارهٔ تماس را وارد کنید." };
+
+  const address = clampText(data.address, 400);
+  if (address.length < 3) return { ok: false, error: "آدرس را وارد کنید." };
+
   return {
     ok: true,
     value: {
       code,
+      kind: processKind,
       name,
-      phone: clampText(data.phone, 32),
-      address: clampText(data.address, 400),
+      phone,
+      phone2: clampText(data.phone2, 32),
+      address,
+      address2: clampText(data.address2, 400),
       note: clampText(data.note, 1000),
     },
   };

@@ -70,6 +70,14 @@ export function clampText(value: unknown, max = 500): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+export const CUSTOMER_KIND_LABELS: Record<string, string> = {
+  person: "شخص",
+  store: "مغازه",
+  company: "شرکت",
+};
+
+export const CUSTOMER_KIND_OPTIONS = ["person", "store", "company"] as const;
+
 export const INVOICE_STATUS_LABELS: Record<string, string> = {
   draft: "پیش‌نویس",
   issued: "قطعی‌شده",
