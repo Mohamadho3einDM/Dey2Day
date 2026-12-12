@@ -28,7 +28,7 @@ let fontsPromise: Promise<LoadedFonts> | null = null;
 const FONT_DIR = join(process.cwd(), "public", "fonts");
 function resolveFontPath(name: string): string { return join(FONT_DIR, name); }
 
-type CreateFont = (buffer: Buffer) => FontKitFont;
+type CreateFont = (buffer: Buffer | Uint8Array) => FontKitFont;
 let createFontPromise: Promise<CreateFont> | null = null;
 function getCreateFont(): Promise<CreateFont> {
   if (!createFontPromise) {
@@ -40,7 +40,10 @@ function getCreateFont(): Promise<CreateFont> {
 async function loadFont(path: string): Promise<PdfFont> {
   const create = await getCreateFont();
   const buffer = await readFile(resolveFontPath(path));
-  return { fontkit: create(buffer), buffer };
+  // Pass a plain Uint8Array. A Node Buffer carries a URL-like path in
+  // some fields; fontkit treats the first argument as a path and calls
+  // readFileSync with it, which fails during page-data collection.
+  return { fontkit: create(new Uint8Array(buffer) as unknown as Buffer), buffer };
 }
 
 function loadFonts(): Promise<LoadedFonts> {
