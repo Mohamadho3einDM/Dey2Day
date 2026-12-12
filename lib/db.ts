@@ -11,6 +11,7 @@ import {
 import { getEnv } from "./cloudflare";
 import { SCHEMA_STATEMENTS } from "./schema";
 import { SEED_PRODUCTS } from "./seed-data";
+import { slugify } from "./validation";
 
 let ready: Promise<MySqlDatabase> | null = null;
 
@@ -58,6 +59,34 @@ async function rebuildPaymentsMethodCheck(DB: MySqlDatabase): Promise<void> {
     DB.prepare("CREATE INDEX IF NOT EXISTS idx_payments_paid_at ON payments(paid_at DESC)"),
     DB.prepare("CREATE INDEX IF NOT EXISTS idx_payments_invoice ON payments(invoice_id)"),
   ]);
+}
+
+/**
+ * Rewrites an old product slug that holds Persian letters into a Latin slug.
+ * The host breaks a Persian path, so those products used to answer 404.
+ */
+async function normalizeProductSlugs(DB: MySqlDatabase): Promise<void> {
+  const { results } = await DB.prepare("SELECT id, slug FROM products").all<{
+    id: string;
+    slug: string;
+  }>();
+  const taken = new Set(results.map((row) => row.slug));
+  const statements: MySqlStatement[] = [];
+
+  for (const row of results) {
+    if (/^[a-z0-9-]+$/.test(row.slug)) continue;
+    const base = slugify(row.slug) || `product-${row.id.slice(0, 8)}`;
+    let candidate = base;
+    let attempt = 2;
+    while (taken.has(candidate)) candidate = `${base}-${attempt++}`;
+    taken.delete(row.slug);
+    taken.add(candidate);
+    statements.push(
+      DB.prepare("UPDATE products SET slug = ? WHERE id = ?").bind(candidate, row.id),
+    );
+  }
+
+  if (statements.length > 0) await DB.batch(statements);
 }
 
 /** Gives every fixed customer of an older database a stable C-1001 style code. */
@@ -149,6 +178,7 @@ async function bootstrap(): Promise<MySqlDatabase> {
 
   await DB.batch(SCHEMA_STATEMENTS.map((sql) => DB.prepare(sql)));
   await upgradeProductColumns(DB);
+  await normalizeProductSlugs(DB);
   await DB.batch(ACCOUNTING_STATEMENTS.map((sql) => DB.prepare(sql)));
   await upgradeAccountingColumns(DB);
   await rebuildPaymentsMethodCheck(DB);

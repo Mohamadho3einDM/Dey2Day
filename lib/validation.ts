@@ -2,11 +2,75 @@ import type { MediaInput, MediaType, ProductInput } from "./types";
 import { sanitizeRichText } from "./sanitize";
 import { parseMoney } from "./accounting/utils";
 
+/**
+ * Persian letters written with Latin letters, so a product URL stays ASCII.
+ * The host mangles a Persian path, so every slug must be Latin.
+ */
+const LETTER_MAP: Record<string, string> = {
+  آ: "a",
+  ا: "a",
+  أ: "a",
+  إ: "e",
+  ب: "b",
+  پ: "p",
+  ت: "t",
+  ث: "s",
+  ج: "j",
+  چ: "ch",
+  ح: "h",
+  خ: "kh",
+  د: "d",
+  ذ: "z",
+  ر: "r",
+  ز: "z",
+  ژ: "zh",
+  س: "s",
+  ش: "sh",
+  ص: "s",
+  ض: "z",
+  ط: "t",
+  ظ: "z",
+  ع: "a",
+  غ: "gh",
+  ف: "f",
+  ق: "gh",
+  ک: "k",
+  ك: "k",
+  گ: "g",
+  ل: "l",
+  م: "m",
+  ن: "n",
+  و: "u",
+  ه: "h",
+  ی: "i",
+  ي: "i",
+  ئ: "e",
+  ؤ: "o",
+  ة: "h",
+  "۰": "0",
+  "۱": "1",
+  "۲": "2",
+  "۳": "3",
+  "۴": "4",
+  "۵": "5",
+  "۶": "6",
+  "۷": "7",
+  "۸": "8",
+  "۹": "9",
+};
+
+/** Writes each Persian letter in Latin letters; other letters stay as they are. */
+function toLatinLetters(input: string): string {
+  let out = "";
+  for (const letter of input) out += LETTER_MAP[letter] ?? letter;
+  return out;
+}
+
 export function slugify(input: string): string {
-  return input
+  return toLatinLetters(input)
     .trim()
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 90);
 }

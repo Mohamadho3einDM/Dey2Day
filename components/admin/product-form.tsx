@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { parseMoney } from "@/lib/accounting/utils";
+import { toLatinDigits } from "@/lib/format";
 import type { MediaType, Product } from "@/lib/types";
+import { JalaliDatePicker } from "./jalali-date-picker";
 import { DeleteProductButton } from "./delete-product-button";
 import { RichTextEditor } from "./rich-text-editor";
 
@@ -17,6 +19,25 @@ interface MediaDraft {
   key: string;
   type: MediaType;
   url: string;
+}
+
+/** Selling units the panel offers as one-click chips. */
+const UNIT_OPTIONS = [
+  "عدد",
+  "باکس کوچک",
+  "باکس بزرگ",
+  "کیلوگرم",
+  "جعبه",
+  "بسته",
+  "شانه",
+];
+
+const NEW_CATEGORY = "__new__";
+
+/** Latin digits with a comma every three digits, e.g. 850000 → 850,000. */
+function groupDigits(value: string): string {
+  const digits = toLatinDigits(value).replace(/[^\d]/g, "").replace(/^0+(?=\d)/, "");
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
 function makeKey(): string {
@@ -78,7 +99,11 @@ export function ProductForm({ product, categories }: ProductFormProps) {
   const [title, setTitle] = useState(product?.title ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(Boolean(product));
-  const [category, setCategory] = useState(product?.category ?? categories[0] ?? "");
+  const initialCategory = product?.category ?? categories[0] ?? "";
+  const [category, setCategory] = useState(initialCategory);
+  const [customCategory, setCustomCategory] = useState(
+    initialCategory.length > 0 && !categories.includes(initialCategory),
+  );
   const [description, setDescription] = useState(product?.description ?? "");
   const [bakingDate, setBakingDate] = useState(product?.bakingDate ?? "");
   const [ingredients, setIngredients] = useState(product?.ingredients ?? "");
@@ -86,7 +111,7 @@ export function ProductForm({ product, categories }: ProductFormProps) {
   const [isArchived, setIsArchived] = useState(product?.isArchived ?? false);
   const [isFeatured, setIsFeatured] = useState(product?.isFeatured ?? false);
   const [salePrice, setSalePrice] = useState(
-    product && product.salePrice > 0 ? String(product.salePrice) : "",
+    product && product.salePrice > 0 ? groupDigits(String(product.salePrice)) : "",
   );
   const [unit, setUnit] = useState(product?.unit ?? "عدد");
   const [sku, setSku] = useState(product?.sku ?? "");
@@ -320,23 +345,61 @@ export function ProductForm({ product, categories }: ProductFormProps) {
                 <label htmlFor="category" className="label">
                   دسته‌بندی
                 </label>
-                <input
-                  id="category"
-                  value={category}
-                  onChange={(event) => setCategory(event.target.value)}
-                  className="input"
-                  list={categoryListId}
-                  placeholder="کیک، نان، شیرینی، کوکی…"
-                  required
-                />
+                {customCategory || categories.length === 0 ? (
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="category"
+                      value={category}
+                      onChange={(event) => setCategory(event.target.value)}
+                      className="input"
+                      placeholder="نام دستهٔ تازه"
+                      list={categoryListId}
+                      required
+                    />
+                    {categories.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustomCategory(false);
+                          setCategory(categories[0] ?? "");
+                        }}
+                        className="shrink-0 rounded-xl border border-plum/15 px-3 py-2 text-[0.7rem] text-plum transition hover:bg-lilac-soft"
+                      >
+                        فهرست
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <select
+                    id="category"
+                    value={category}
+                    onChange={(event) => {
+                      if (event.target.value === NEW_CATEGORY) {
+                        setCustomCategory(true);
+                        setCategory("");
+                        return;
+                      }
+                      setCategory(event.target.value);
+                    }}
+                    className="select"
+                    required
+                  >
+                    {categories.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                    <option value={NEW_CATEGORY}>دستهٔ تازه…</option>
+                  </select>
+                )}
                 <datalist id={categoryListId}>
                   {categories.map((item) => (
                     <option key={item} value={item} />
                   ))}
                 </datalist>
                 <p className="text-[0.68rem] leading-5 text-ink-soft/70">
-                  دستهٔ تازه‌ای که اینجا بنویسید، خودکار به فهرست دسته‌بندی‌های پنل اضافه
-                  می‌شود.
+                  فهرست بالا همهٔ دسته‌بندی‌های پنل را نشان می‌دهد. با گزینهٔ «دستهٔ تازه…»
+                  می‌توانید نام تازه بنویسید؛ خودکار به فهرست اضافه می‌شود.
                 </p>
               </div>
 
@@ -347,11 +410,11 @@ export function ProductForm({ product, categories }: ProductFormProps) {
                 <input
                   id="sale-price"
                   value={salePrice}
-                  onChange={(event) => setSalePrice(event.target.value)}
+                  onChange={(event) => setSalePrice(groupDigits(event.target.value))}
                   className="input"
                   inputMode="numeric"
                   dir="ltr"
-                  placeholder="850000"
+                  placeholder="850,000"
                   required={!isArchived}
                 />
                 <p className="text-[0.68rem] leading-5 text-ink-soft/70">
@@ -361,22 +424,26 @@ export function ProductForm({ product, categories }: ProductFormProps) {
               </div>
 
               <div className="field">
-                <label htmlFor="unit" className="label">
-                  واحد فروش
-                </label>
-                <input
-                  id="unit"
-                  value={unit}
-                  onChange={(event) => setUnit(event.target.value)}
-                  className="input"
-                  list="unit-options"
-                  placeholder="عدد، کیلوگرم، جعبه"
-                />
-                <datalist id="unit-options">
-                  {["عدد", "کیلوگرم", "گرم", "جعبه", "بسته", "شانه"].map((item) => (
-                    <option key={item} value={item} />
-                  ))}
-                </datalist>
+                <span className="label">واحد فروش</span>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="واحد فروش">
+                  {(UNIT_OPTIONS.includes(unit) ? UNIT_OPTIONS : [unit, ...UNIT_OPTIONS]).map(
+                    (item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        aria-pressed={unit === item}
+                        onClick={() => setUnit(item)}
+                        className={`rounded-xl border px-3 py-1.5 text-[0.75rem] transition ${
+                          unit === item
+                            ? "border-plum bg-plum text-white"
+                            : "border-plum/15 text-ink-soft hover:bg-lilac-soft hover:text-plum-deep"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    ),
+                  )}
+                </div>
               </div>
 
               <div className="field sm:col-span-2">
@@ -422,16 +489,10 @@ export function ProductForm({ product, categories }: ProductFormProps) {
                 <label htmlFor="baking-date" className="label">
                   تاریخ پخت
                 </label>
-                <input
-                  id="baking-date"
-                  type="date"
-                  value={bakingDate ?? ""}
-                  onChange={(event) => setBakingDate(event.target.value)}
-                  className="input"
-                  dir="ltr"
-                />
+                <JalaliDatePicker id="baking-date" value={bakingDate ?? ""} onChange={setBakingDate} />
                 <p className="text-[0.68rem] text-ink-soft/70">
-                  در سایت به تاریخ شمسی نمایش داده می‌شود.
+                  تاریخ شمسی انتخاب کنید؛ همان تاریخ ذخیره و در سایت هم شمسی نمایش داده
+                  می‌شود.
                 </p>
               </div>
 
