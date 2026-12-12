@@ -7,9 +7,9 @@ import { todayIso } from "@/lib/accounting/utils";
 export const dynamic = "force-dynamic";
 
 export default async function NewInvoicePage() {
-  // Deleted customers stay in the list, so an old invoice keeps showing its name.
+  // Deleted customers are hidden here; restore them from the customers page.
   const [customers, products] = await Promise.all([
-    listCustomers(undefined, { includeDeleted: true }),
+    listCustomers(),
     listSellableProducts(),
   ]);
 
