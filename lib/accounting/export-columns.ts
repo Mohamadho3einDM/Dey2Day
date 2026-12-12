@@ -182,25 +182,6 @@ export const INVOICE_EXPORT_COLUMNS: ExportColumn<Invoice>[] = [
     raw: (r) => r.items.length,
   },
   {
-    key: "itemsText",
-    label: "اقلام فاکتور",
-    width: 3,
-    text: (r) =>
-      r.items
-        .map(
-          (item) =>
-            `${item.title} — ${faNumber(item.quantity)} ${item.unit} × ${moneyText(item.unitPrice)} = ${moneyText(item.lineTotal)}`,
-        )
-        .join("؛ "),
-    raw: (r) =>
-      r.items
-        .map(
-          (item) =>
-            `${item.title} — ${faNumber(item.quantity)} ${item.unit} × ${moneyText(item.unitPrice)} = ${moneyText(item.lineTotal)}`,
-        )
-        .join("؛ "),
-  },
-  {
     key: "paymentMethod",
     label: "روش پرداخت",
     width: 1.4,
@@ -233,13 +214,6 @@ export const INVOICE_EXPORT_COLUMNS: ExportColumn<Invoice>[] = [
       (r.payments ?? [])
         .map((p) => `${paymentMethod(p)}: ${moneyText(p.amount)} تومان${p.paidAt ? ` (${dateText(p.paidAt)})` : ""}`)
         .join("؛ "),
-  },
-  {
-    key: "orderNumber",
-    label: "شماره سفارش",
-    width: 1.1,
-    text: (r) => (r.orderNumber == null ? "" : faNumber(r.orderNumber)),
-    raw: (r) => r.orderNumber ?? "",
   },
   { key: "orderTitle", label: "عنوان سفارش", width: 1.8, text: (r) => r.orderTitle ?? "", raw: (r) => r.orderTitle ?? "" },
   { key: "orderCakeText", label: "متن روی کیک", width: 1.8, text: (r) => r.orderCakeText ?? "", raw: (r) => r.orderCakeText ?? "" },
