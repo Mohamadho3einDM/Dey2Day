@@ -61,12 +61,17 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
   const [issueDate, setIssueDate] = useState(today);
   const [note, setNote] = useState("");
   const [discount, setDiscount] = useState("");
+  const [withTax, setWithTax] = useState(false);
   const [paid, setPaid] = useState("");
+  const [carryPrevious, setCarryPrevious] = useState(true);
   const [method, setMethod] = useState("cash");
   const [chequeNumber, setChequeNumber] = useState("");
   const [chequeBank, setChequeBank] = useState("");
   const [chequeOwner, setChequeOwner] = useState("");
   const [chequeNationalId, setChequeNationalId] = useState("");
+  const [chequeDate, setChequeDate] = useState("");
+  const [transferCard, setTransferCard] = useState("");
+  const [transferTracking, setTransferTracking] = useState("");
   const [items, setItems] = useState<DraftItem[]>([emptyItem()]);
   const [newCustomer, setNewCustomer] = useState<NewCustomerDraft>(CLOSED_CUSTOMER);
   const [saving, setSaving] = useState(false);
@@ -101,8 +106,15 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
     (sum, row) => sum + Math.max(0, Math.round(num(row.quantity) * num(row.unitPrice)) - num(row.discount)),
     0,
   );
-  const total = Math.max(0, subtotal - num(discount));
-  const remaining = Math.max(0, total - num(paid));
+  const taxable = Math.max(0, subtotal - num(discount));
+  /** Tax is 10 percent of the amount after discount. */
+  const taxAmount = withTax ? Math.round(taxable * 0.1) : 0;
+  const total = taxable + taxAmount;
+  const previousDebt = selected && selected.balance > 0 ? selected.balance : 0;
+  const carried = carryPrevious && previousDebt > 0;
+  /** What this invoice can take: its own total plus the old balance, if added. */
+  const payable = total + (carried ? previousDebt : 0);
+  const remaining = Math.max(0, payable - num(paid));
 
   const createCustomer = async () => {
     setError(null);
@@ -167,12 +179,17 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
       issueDate,
       note,
       discount,
+      withTax,
       paid,
+      carryPrevious,
       method,
       chequeNumber,
       chequeBank,
       chequeOwner,
       chequeNationalId,
+      chequeDate,
+      transferCard,
+      transferTracking,
       status,
       items: items.map((row) => ({
         productId: row.productId || null,
@@ -300,6 +317,37 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
                 {selected.phone || "—"}
               </span>
             </p>
+            <div>
+              <p>
+                <span className="text-ink-soft">
+                  {selected.balance >= 0 ? "بدهی باقی‌مانده: " : "بستانکاری باقی‌مانده: "}
+                </span>
+                <span
+                  className={`font-semibold ${selected.balance > 0 ? "text-amber-700" : selected.balance < 0 ? "text-goose" : "text-ink"}`}
+                >
+                  {selected.balance === 0
+                    ? "تسویه"
+                    : `${faNumber(Math.abs(selected.balance))} تومان`}
+                </span>
+              </p>
+              {selected.balance > 0 && (
+                <label className="mt-2 flex items-start gap-2 text-[0.72rem] leading-5 text-ink-soft">
+                  <input
+                    type="checkbox"
+                    checked={carryPrevious}
+                    onChange={(event) => setCarryPrevious(event.target.checked)}
+                    className="mt-0.5 size-4 rounded border-plum/30"
+                  />
+                  این بدهی به فاکتور تازه اضافه شود. اگر تیک را بردارید، بدهی جدا می‌ماند و
+                  بعداً از گزارش‌ها تسویه می‌شود.
+                </label>
+              )}
+              {selected.balance < 0 && (
+                <p className="mt-2 text-[0.68rem] leading-5 text-ink-soft/80">
+                  بستانکاری در حساب مشتری می‌ماند و از گزارش‌ها پرداخت می‌شود.
+                </p>
+              )}
+            </div>
           </div>
         )}
 
@@ -495,6 +543,18 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
                 placeholder="0"
               />
             </div>
+            <label className="flex items-start gap-2 rounded-2xl border border-plum/10 bg-cream/50 px-3.5 py-3 text-[0.76rem] leading-5 text-ink-soft">
+              <input
+                type="checkbox"
+                checked={withTax}
+                onChange={(event) => setWithTax(event.target.checked)}
+                className="mt-0.5 size-4 rounded border-plum/30"
+              />
+              <span>
+                مالیات ۱۰٪ روی مبلغ بعد از تخفیف حساب شود و به فاکتور اضافه شود. اگر تیک را
+                بردارید، فاکتور بدون مالیات ثبت می‌شود.
+              </span>
+            </label>
             <div className="field">
               <label htmlFor="invoice-note" className="label">
                 توضیحات سفارش
@@ -547,7 +607,7 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
             </div>
 
             {method === "cheque" && (
-              <div className="grid gap-3 rounded-2xl border border-plum/15 bg-white/70 p-4 sm:grid-cols-2">
+              <div className="space-y-3 rounded-2xl border border-plum/15 bg-white/70 p-4">
                 <div className="field">
                   <label htmlFor="invoice-cheque-number" className="label">
                     شماره چک
@@ -555,9 +615,13 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
                   <input
                     id="invoice-cheque-number"
                     value={chequeNumber}
-                    onChange={(event) => setChequeNumber(event.target.value)}
+                    onChange={(event) => setChequeNumber(event.target.value.replace(/\D/g, "").slice(0, 16))}
                     className="input"
                     dir="ltr"
+                    inputMode="numeric"
+                    maxLength={16}
+                    minLength={16}
+                    pattern="[0-9]{16}"
                     required
                   />
                 </div>
@@ -586,18 +650,61 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
                   />
                 </div>
                 <div className="field">
+                  <span className="label">تاریخ چک</span>
+                  <input
+                    type="date"
+                    value={chequeDate}
+                    onChange={(event) => setChequeDate(event.target.value)}
+                    className="input"
+                    dir="ltr"
+                  />
+                </div>
+                <div className="field">
                   <label htmlFor="invoice-cheque-nid" className="label">
                     کد ملی صاحب چک
                   </label>
                   <input
                     id="invoice-cheque-nid"
                     value={chequeNationalId}
-                    onChange={(event) => setChequeNationalId(event.target.value.replace(/\D/g, ""))}
+                    onChange={(event) => setChequeNationalId(event.target.value.replace(/\D/g, "").slice(0, 10))}
                     className="input"
                     dir="ltr"
                     inputMode="numeric"
                     maxLength={10}
+                    minLength={10}
+                    pattern="[0-9]{10}"
                     required
+                  />
+                </div>
+              </div>
+            )}
+
+            {method === "transfer" && (
+              <div className="space-y-3 rounded-2xl border border-plum/15 bg-white/70 p-4">
+                <div className="field">
+                  <label htmlFor="invoice-transfer-card" className="label">
+                    شماره کارت مبدا
+                  </label>
+                  <input
+                    id="invoice-transfer-card"
+                    value={transferCard}
+                    onChange={(event) => setTransferCard(event.target.value.replace(/\D/g, ""))}
+                    className="input"
+                    dir="ltr"
+                    inputMode="numeric"
+                    maxLength={16}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="invoice-transfer-tracking" className="label">
+                    شماره پیگیری
+                  </label>
+                  <input
+                    id="invoice-transfer-tracking"
+                    value={transferTracking}
+                    onChange={(event) => setTransferTracking(event.target.value)}
+                    className="input"
+                    dir="ltr"
                   />
                 </div>
               </div>
@@ -612,10 +719,28 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
                 <dt className="text-ink-soft">تخفیف</dt>
                 <dd className="font-medium text-ink">{faNumber(num(discount))}</dd>
               </div>
+              {withTax && (
+                <div className="flex justify-between">
+                  <dt className="text-ink-soft">مالیات (۱۰٪)</dt>
+                  <dd className="font-medium text-ink">{faNumber(taxAmount)}</dd>
+                </div>
+              )}
               <div className="flex justify-between border-t border-plum/10 pt-2">
                 <dt className="font-semibold text-plum-deep">مبلغ نهایی</dt>
                 <dd className="font-semibold text-plum-deep">{faNumber(total)} تومان</dd>
               </div>
+              {carried && (
+                <div className="flex justify-between">
+                  <dt className="text-ink-soft">بدهی باقی‌مانده</dt>
+                  <dd className="font-medium text-amber-700">{faNumber(previousDebt)} تومان</dd>
+                </div>
+              )}
+              {carried && (
+                <div className="flex justify-between">
+                  <dt className="text-ink-soft">مبلغ قابل پرداخت این فاکتور</dt>
+                  <dd className="font-medium text-plum-deep">{faNumber(payable)} تومان</dd>
+                </div>
+              )}
               <div className="flex justify-between">
                 <dt className="text-ink-soft">مانده</dt>
                 <dd className={remaining > 0 ? "font-medium text-amber-700" : "font-medium text-goose"}>

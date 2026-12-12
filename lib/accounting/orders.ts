@@ -29,8 +29,10 @@ interface OrderRow {
   delivery_time: string;
   agreed_price: number;
   discount: number;
+  with_tax: number;
   deposit: number;
   deposit_method: PaymentMethod;
+  carry_previous: number;
   status: OrderStatus;
   note: string;
   invoice_id: string | null;
@@ -106,10 +108,12 @@ function mapOrder(row: OrderRow): CakeOrder {
     deliveryTime: row.delivery_time,
     agreedPrice: Number(row.agreed_price),
     discount: Number(row.discount),
+    withTax: Number(row.with_tax ?? 0) === 1,
     deposit: Number(row.deposit),
     depositMethod: row.deposit_method ?? "cash",
     status: row.status,
     note: row.note,
+    carryPrevious: Number(row.carry_previous ?? 0) === 1,
     invoiceId: row.invoice_id,
     invoiceNumber: row.invoice_number === null ? null : Number(row.invoice_number),
     createdAt: row.created_at,
@@ -191,9 +195,9 @@ export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
       `INSERT INTO orders
          (id, number, customer_id, customer_name, customer_phone, recipient_name,
           recipient_phone, category, title, flavor, weight_grams, layers, cake_text, items,
-          order_date, delivery_date, delivery_time, agreed_price, discount, deposit,
-          deposit_method, status, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?)`,
+          order_date, delivery_date, delivery_time, agreed_price, discount, with_tax,
+          deposit, deposit_method, carry_previous, status, note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?)`
     )
     .bind(
       id,
@@ -215,8 +219,10 @@ export async function createOrder(input: CakeOrderInput): Promise<CakeOrder> {
       input.deliveryTime,
       input.agreedPrice,
       input.discount,
+      input.withTax ? 1 : 0,
       input.deposit,
       input.depositMethod,
+      input.carryPrevious ? 1 : 0,
       input.note,
       now,
       now,
@@ -278,9 +284,18 @@ export async function convertOrderToInvoice(id: string): Promise<OrderConversion
     issueDate: todayIso(),
     note: `از سفارش شمارهٔ ${order.number}${detail ? ` — ${detail}` : ""}`,
     discount: order.discount,
+    withTax: order.withTax,
     paid: Math.min(order.deposit, order.agreedPrice),
+    carryPrevious: order.carryPrevious,
     method: order.depositMethod,
-    cheque: { chequeNumber: "", chequeBank: "", chequeOwner: "", chequeNationalId: "" },
+    cheque: {
+      chequeNumber: "",
+      chequeBank: "",
+      chequeOwner: "",
+      chequeNationalId: "",
+      chequeDate: "",
+    },
+    transfer: { transferCard: "", transferTracking: "" },
     status: "issued",
     items: order.items.map((item) => ({
       productId: item.productId,

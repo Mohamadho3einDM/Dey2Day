@@ -204,9 +204,16 @@ function mediaStatements(db: Awaited<ReturnType<typeof getDb>>, productId: strin
   return media.map((item, index) =>
     db
       .prepare(
-        "INSERT INTO media (id, product_id, type, url, sort_order) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO media (id, product_id, type, url, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)",
       )
-      .bind(crypto.randomUUID(), productId, item.type, item.url, index),
+      .bind(
+        crypto.randomUUID(),
+        productId,
+        item.type,
+        item.url,
+        index,
+        new Date().toISOString(),
+      ),
   );
 }
 

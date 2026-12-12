@@ -75,7 +75,7 @@ export async function matchesPasswordHash(password: string, stored: string): Pro
 export async function getPasswordHash(): Promise<string | null> {
   const db = await getDb();
   const row = await db
-    .prepare("SELECT value FROM settings WHERE key = ?")
+    .prepare("SELECT value FROM settings WHERE `key` = ?")
     .bind(SETTINGS_KEY)
     .first<{ value: string }>();
   return row?.value ? row.value : null;
@@ -85,7 +85,7 @@ export async function savePassword(password: string): Promise<void> {
   const db = await getDb();
   await db
     .prepare(
-      `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+      `INSERT INTO settings (\`key\`, value, updated_at) VALUES (?, ?, ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
     )
     .bind(SETTINGS_KEY, await hashPassword(password), new Date().toISOString())

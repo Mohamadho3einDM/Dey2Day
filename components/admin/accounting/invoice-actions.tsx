@@ -33,6 +33,9 @@ export function InvoiceActions({
   const [chequeBank, setChequeBank] = useState("");
   const [chequeOwner, setChequeOwner] = useState("");
   const [chequeNationalId, setChequeNationalId] = useState("");
+  const [chequeDate, setChequeDate] = useState("");
+  const [transferCard, setTransferCard] = useState("");
+  const [transferTracking, setTransferTracking] = useState("");
   const [paidAt, setPaidAt] = useState(today);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +59,9 @@ export function InvoiceActions({
           chequeBank,
           chequeOwner,
           chequeNationalId,
+          chequeDate,
+          transferCard,
+          transferTracking,
           paidAt,
         }),
       });
@@ -71,6 +77,9 @@ export function InvoiceActions({
       setChequeBank("");
       setChequeOwner("");
       setChequeNationalId("");
+      setChequeDate("");
+      setTransferCard("");
+      setTransferTracking("");
       router.refresh();
     } catch {
       setError("ارتباط با سرور برقرار نشد.");
@@ -179,7 +188,7 @@ export function InvoiceActions({
           </div>
 
           {method === "cheque" && (
-            <div className="grid gap-3 rounded-2xl border border-plum/15 bg-cream/40 p-3.5 sm:grid-cols-2">
+            <div className="space-y-3 rounded-2xl border border-plum/15 bg-cream/40 p-3.5">
               <div className="field">
                 <label htmlFor="pay-cheque-number" className="label">
                   شماره چک
@@ -187,9 +196,13 @@ export function InvoiceActions({
                 <input
                   id="pay-cheque-number"
                   value={chequeNumber}
-                  onChange={(event) => setChequeNumber(event.target.value)}
+                  onChange={(event) => setChequeNumber(event.target.value.replace(/\D/g, "").slice(0, 16))}
                   className="input"
                   dir="ltr"
+                  inputMode="numeric"
+                  maxLength={16}
+                  minLength={16}
+                  pattern="[0-9]{16}"
                   required
                 />
               </div>
@@ -224,12 +237,52 @@ export function InvoiceActions({
                 <input
                   id="pay-cheque-nid"
                   value={chequeNationalId}
-                  onChange={(event) => setChequeNationalId(event.target.value.replace(/\D/g, ""))}
+                  onChange={(event) => setChequeNationalId(event.target.value.replace(/\D/g, "").slice(0, 10))}
                   className="input"
                   dir="ltr"
                   inputMode="numeric"
                   maxLength={10}
+                  minLength={10}
+                  pattern="[0-9]{10}"
                   required
+                />
+              </div>
+              <div className="field">
+                <span className="label">تاریخ چک</span>
+                <JalaliDatePicker id="pay-cheque-date" value={chequeDate} onChange={setChequeDate} />
+                <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+                  اختیاری؛ تاریخ سررسید چک.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {method === "transfer" && (
+            <div className="space-y-3 rounded-2xl border border-plum/15 bg-cream/40 p-3.5">
+              <div className="field">
+                <label htmlFor="pay-transfer-card" className="label">
+                  شماره کارت مبدا
+                </label>
+                <input
+                  id="pay-transfer-card"
+                  value={transferCard}
+                  onChange={(event) => setTransferCard(event.target.value.replace(/\D/g, ""))}
+                  className="input"
+                  dir="ltr"
+                  inputMode="numeric"
+                  maxLength={16}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="pay-transfer-tracking" className="label">
+                  شماره پیگیری
+                </label>
+                <input
+                  id="pay-transfer-tracking"
+                  value={transferTracking}
+                  onChange={(event) => setTransferTracking(event.target.value)}
+                  className="input"
+                  dir="ltr"
                 />
               </div>
             </div>

@@ -99,8 +99,10 @@ export function OrdersManager({
   const [deliveryDate, setDeliveryDate] = useState(today);
   const [deliveryTime, setDeliveryTime] = useState("");
   const [discount, setDiscount] = useState("");
+  const [withTax, setWithTax] = useState(false);
   const [deposit, setDeposit] = useState("");
   const [depositMethod, setDepositMethod] = useState("cash");
+  const [carryPrevious, setCarryPrevious] = useState(true);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,8 +111,12 @@ export function OrdersManager({
   const subtotal = items.reduce((sum, item) => sum + lineTotal(item), 0);
   const discountAmount = Math.min(Number(discount) || 0, subtotal);
   const total = Math.max(0, subtotal - discountAmount);
+  /** Tax is 10 percent of the order amount after discount. */
+  const taxAmount = withTax ? Math.round(total * 0.1) : 0;
+  const grandTotal = total + taxAmount;
   /** The cake text only makes sense when at least one line is a cake. */
   const hasCake = items.some((item) => isCake(item.category));
+  const selectedCustomer = customers.find((entry) => entry.id === customerId) ?? null;
 
   const patchItem = (key: string, patch: Partial<FormItem>) => {
     setItems((current) =>
@@ -166,8 +172,10 @@ export function OrdersManager({
           deliveryDate,
           deliveryTime,
           discount,
+          withTax,
           deposit,
           depositMethod,
+          carryPrevious,
           note,
         }),
       });
@@ -298,6 +306,44 @@ export function OrdersManager({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div className="field">
+              <span className="label">
+                {selectedCustomer && selectedCustomer.balance < 0
+                  ? "بستانکاری باقی‌مانده"
+                  : "بدهی باقی‌مانده"}
+              </span>
+              <p
+                className={`rounded-xl border border-plum/10 bg-white px-3 py-2 text-[0.85rem] font-semibold ${
+                  !selectedCustomer || selectedCustomer.balance === 0
+                    ? "text-ink"
+                    : selectedCustomer.balance > 0
+                      ? "text-amber-700"
+                      : "text-goose"
+                }`}
+              >
+                {!selectedCustomer || selectedCustomer.balance === 0
+                  ? "تسویه"
+                  : formatMoney(Math.abs(selectedCustomer.balance))}
+              </p>
+              {selectedCustomer && selectedCustomer.balance > 0 && (
+                <label className="mt-2 flex items-start gap-2 text-[0.68rem] leading-5 text-ink-soft">
+                  <input
+                    type="checkbox"
+                    checked={carryPrevious}
+                    onChange={(event) => setCarryPrevious(event.target.checked)}
+                    className="mt-0.5 size-4 rounded border-plum/30"
+                  />
+                  این بدهی روی فاکتور این سفارش بیاید و با آن تسویه شود. اگر تیک را بردارید،
+                  بدهی جدا می‌ماند و بعداً از گزارش‌ها پرداخت می‌شود.
+                </label>
+              )}
+              {selectedCustomer && selectedCustomer.balance < 0 && (
+                <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+                  بستانکاری در حساب مشتری می‌ماند و از گزارش‌ها پرداخت می‌شود.
+                </p>
+              )}
             </div>
 
             <div className="field">
@@ -630,12 +676,33 @@ export function OrdersManager({
             </div>
 
             <div className="field">
+              <span className="label">مالیات</span>
+              <label className="flex items-start gap-2 rounded-xl border border-plum/10 bg-white px-3 py-2 text-[0.76rem] leading-5 text-ink-soft">
+                <input
+                  type="checkbox"
+                  checked={withTax}
+                  onChange={(event) => setWithTax(event.target.checked)}
+                  className="mt-0.5 size-4 rounded border-plum/30"
+                />
+                <span>
+                  سفارش با مالیات ۱۰٪ ثبت شود. فاکتور این سفارش هم با همین مالیات ساخته
+                  می‌شود.
+                </span>
+              </label>
+              {withTax && (
+                <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+                  مالیات: {formatMoney(taxAmount)}
+                </p>
+              )}
+            </div>
+
+            <div className="field">
               <span className="label">مبلغ نهایی</span>
               <p className="rounded-xl border border-plum/10 bg-white px-3 py-2 text-[0.85rem] font-semibold text-plum-deep">
-                {formatMoney(total)}
+                {formatMoney(grandTotal)}
               </p>
               <p className="text-[0.66rem] leading-5 text-ink-soft/70">
-                جمع سفارش منهای تخفیف.
+                جمع سفارش منهای تخفیف، به‌همراه مالیات.
               </p>
             </div>
 
@@ -794,13 +861,23 @@ export function OrdersManager({
                     <p className="mt-1.5 text-[0.74rem] text-ink-soft">
                       توافق: {formatMoney(order.agreedPrice)}
                       {order.discount > 0 ? ` — تخفیف: ${formatMoney(order.discount)}` : ""}
+                      {order.withTax
+                        ? ` — مالیات ۱۰٪: ${formatMoney(Math.round(order.agreedPrice * 0.1))}`
+                        : ""}
                       {" "}— بیعانه:{" "}
                       {formatMoney(order.deposit)}
                       {order.deposit > 0
                         ? ` (${DEPOSIT_METHOD_LABELS[order.depositMethod] ?? order.depositMethod})`
                         : ""}{" "}
                       — مانده:{" "}
-                      {formatMoney(Math.max(0, order.agreedPrice - order.deposit))}
+                      {formatMoney(
+                        Math.max(
+                          0,
+                          order.agreedPrice +
+                            (order.withTax ? Math.round(order.agreedPrice * 0.1) : 0) -
+                            order.deposit,
+                        ),
+                      )}
                     </p>
                   </div>
 

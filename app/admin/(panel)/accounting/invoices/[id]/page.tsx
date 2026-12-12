@@ -96,6 +96,12 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
             <p className="mt-2 text-[0.8rem] leading-6 text-ink-soft">
               مبلغ فاکتور {formatMoney(invoice.total)} — دریافتی {formatMoney(invoice.paid)} —
               مانده {formatMoney(invoice.balance)}
+              {invoice.carryPrevious && invoice.previousBalance > 0 && (
+                <span className="block text-[0.7rem] text-ink-soft/80">
+                  بدهی باقی‌ماندهٔ قبلی: {formatMoney(invoice.previousBalance)} — با این فاکتور
+                  تسویه می‌شود.
+                </span>
+              )}
             </p>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/70">
               <div
@@ -109,7 +115,10 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
             <div className="mt-4">
               <InvoiceActions
                 invoiceId={invoice.id}
-                remaining={invoice.balance}
+                remaining={
+                  invoice.balance +
+                  (invoice.carryPrevious ? Math.max(0, invoice.previousBalance) : 0)
+                }
                 today={todayIso()}
                 canCancel={invoice.status !== "canceled"}
                 canDelete={invoice.status === "draft"}
@@ -123,7 +132,11 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
               <p className="mt-3 text-[0.78rem] text-ink-soft">هنوز پرداختی ثبت نشده است.</p>
             ) : (
               <ul className="mt-3 divide-y divide-plum/6 text-[0.78rem]">
-                {payments.map((payment) => (
+                {payments.map((payment) => {
+                  const share =
+                    payment.allocations.find((row) => row.invoiceId === invoice.id)?.amount ??
+                    payment.amount;
+                  return (
                   <li key={payment.id} className="flex items-center justify-between gap-2 py-2">
                     <span className="text-ink-soft">
                       {formatFaDate(payment.paidAt)} —{" "}
@@ -131,14 +144,18 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
                       {payment.method === "cheque" && payment.chequeNumber && (
                         <span className="block text-[0.68rem] text-ink-soft/70">
                           {`شماره چک ${payment.chequeNumber} — ${payment.chequeBank} — ${payment.chequeOwner}`}
+                          {payment.chequeDate
+                            ? ` — تاریخ چک ${formatFaDate(payment.chequeDate)}`
+                            : ""}
                         </span>
                       )}
                     </span>
                     <span className="shrink-0 font-medium text-ink">
-                      {formatMoney(payment.amount)}
+                      {formatMoney(share)}
                     </span>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </section>

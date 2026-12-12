@@ -1,55 +1,58 @@
 /**
- * Dey2day database schema (SQLite / D1).
+ * Dey2day database schema (MySQL 8, utf8mb4).
  *
- * The two tables requested for the archive:
+ * The archive has two central tables:
  *   products — editorial data, baking date, baking history, archive flag
  *   media    — ordered image / video records owned by a product
  *
- * Foreign keys cascade, so deleting a product removes its gallery.
- *
- * Statements are kept separate because D1 `exec()` runs input line by line,
- * while `batch()` runs one prepared statement per entry.
+ * Texts that the owner writes use TEXT. Columns that carry a key or a filter
+ * use VARCHAR so MySQL can index them. Timestamps stay VARCHAR because the app
+ * stores ISO strings with a `Z` and reads them back unchanged.
  */
 export const SCHEMA_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS products (
-    id            TEXT PRIMARY KEY,
-    slug          TEXT NOT NULL UNIQUE,
-    title         TEXT NOT NULL,
-    description   TEXT NOT NULL DEFAULT '',
-    category      TEXT NOT NULL,
-    baking_date   TEXT,
-    baking_history TEXT NOT NULL DEFAULT '',
-    ingredients   TEXT NOT NULL DEFAULT '',
-    is_archived   INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
-    is_featured   INTEGER NOT NULL DEFAULT 0 CHECK (is_featured IN (0, 1)),
-    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
-  )`,
-  `CREATE TABLE IF NOT EXISTS settings (
-    key        TEXT PRIMARY KEY,
-    value      TEXT NOT NULL DEFAULT '',
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-  )`,
-  `CREATE TABLE IF NOT EXISTS categories (
-    id         TEXT PRIMARY KEY,
-    name       TEXT NOT NULL UNIQUE,
-    is_active  INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
-    sort_order INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  )`,
-  `CREATE TABLE IF NOT EXISTS media (
-    id          TEXT PRIMARY KEY,
-    product_id  TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
-    type        TEXT NOT NULL CHECK (type IN ('image', 'video')),
-    url         TEXT NOT NULL,
-    sort_order  INTEGER NOT NULL DEFAULT 0,
-    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
-  )`,
-  "CREATE INDEX IF NOT EXISTS idx_products_archived ON products(is_archived)",
-  "CREATE INDEX IF NOT EXISTS idx_products_category ON products(category)",
-  "CREATE INDEX IF NOT EXISTS idx_products_baking_date ON products(baking_date DESC)",
-  "CREATE INDEX IF NOT EXISTS idx_media_product ON media(product_id, sort_order)",
-];
+    id             VARCHAR(64) NOT NULL PRIMARY KEY,
+    slug           VARCHAR(191) NOT NULL UNIQUE,
+    title          VARCHAR(255) NOT NULL,
+    description    TEXT NOT NULL,
+    category       VARCHAR(191) NOT NULL,
+    baking_date    VARCHAR(32) NULL,
+    baking_history TEXT NOT NULL,
+    ingredients    TEXT NOT NULL,
+    is_archived    TINYINT(1) NOT NULL DEFAULT 0,
+    is_featured    TINYINT(1) NOT NULL DEFAULT 0,
+    sale_price     BIGINT NOT NULL DEFAULT 0,
+    unit           VARCHAR(32) NOT NULL DEFAULT 'عدد',
+    sku            VARCHAR(64) NOT NULL DEFAULT '',
+    created_at     VARCHAR(32) NOT NULL,
+    updated_at     VARCHAR(32) NOT NULL,
+    INDEX idx_products_archived (is_archived),
+    INDEX idx_products_category (category),
+    INDEX idx_products_baking_date (baking_date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-/** Full schema as one script, kept for reference and local tooling. */
-export const SCHEMA_SQL = `${SCHEMA_STATEMENTS.join(";\n\n")};`;
+  `CREATE TABLE IF NOT EXISTS settings (
+    \`key\`      VARCHAR(191) NOT NULL PRIMARY KEY,
+    value      TEXT NOT NULL,
+    updated_at VARCHAR(32) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS categories (
+    id         VARCHAR(64) NOT NULL PRIMARY KEY,
+    name       VARCHAR(191) NOT NULL UNIQUE,
+    is_active  TINYINT(1) NOT NULL DEFAULT 1,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at VARCHAR(32) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS media (
+    id         VARCHAR(64) NOT NULL PRIMARY KEY,
+    product_id VARCHAR(64) NOT NULL,
+    type       VARCHAR(16) NOT NULL,
+    url        TEXT NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at VARCHAR(32) NOT NULL,
+    INDEX idx_media_product (product_id, sort_order),
+    CONSTRAINT fk_media_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+];

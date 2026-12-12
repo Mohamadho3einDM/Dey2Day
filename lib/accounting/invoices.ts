@@ -14,7 +14,10 @@ interface InvoiceRow {
   note: string;
   subtotal: number;
   discount: number;
+  tax: number;
   total: number;
+  previous_balance: number;
+  carry_previous: number;
   paid: number;
   status: InvoiceStatus;
   created_at: string;
@@ -39,6 +42,10 @@ const SELECT_INVOICES = `
          COALESCE((
            SELECT SUM(p.amount) FROM payments p
             WHERE p.invoice_id = i.id AND p.direction = 'in'
+         ), 0)
+         + COALESCE((
+           SELECT SUM(a.amount) FROM payment_allocations a
+            WHERE a.invoice_id = i.id
          ), 0) AS paid
     FROM invoices i`;
 
@@ -71,7 +78,10 @@ function mapInvoice(row: InvoiceRow, items: InvoiceItem[] = []): Invoice {
     note: row.note,
     subtotal: Number(row.subtotal),
     discount: Number(row.discount),
+    tax: Number(row.tax ?? 0),
     total,
+    previousBalance: Number(row.previous_balance ?? 0),
+    carryPrevious: Number(row.carry_previous ?? 0) === 1,
     paid,
     balance: Math.max(0, total - paid),
     status: row.status,
@@ -163,9 +173,10 @@ async function nextNumber(table: "invoices" | "orders"): Promise<number> {
   return Number(row?.next ?? 1);
 }
 
-/** Subtotal, invoice discount and total, in whole Toman. */
+/** Subtotal, invoice discount, 10 percent tax and total, in whole Toman. */
 export function priceInvoice(input: InvoiceInput): {
   subtotal: number;
+  tax: number;
   total: number;
   lines: { lineTotal: number }[];
 } {
@@ -176,8 +187,10 @@ export function priceInvoice(input: InvoiceInput): {
     ),
   }));
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
-  const total = Math.max(0, subtotal - Math.round(input.discount));
-  return { subtotal, total, lines };
+  const taxable = Math.max(0, subtotal - Math.round(input.discount));
+  const tax = input.withTax ? Math.round(taxable * 0.1) : 0;
+  const total = taxable + tax;
+  return { subtotal, tax, total, lines };
 }
 
 function itemStatements(
@@ -217,7 +230,7 @@ export async function createInvoice(input: InvoiceInput): Promise<InvoiceMutatio
   const db = await getDb();
   const id = crypto.randomUUID();
   const number = await nextNumber("invoices");
-  const { subtotal, total } = priceInvoice(input);
+  const { subtotal, tax, total } = priceInvoice(input);
   const now = new Date().toISOString();
   const status: InvoiceStatus = input.status === "draft" ? "draft" : "issued";
 
@@ -227,14 +240,22 @@ export async function createInvoice(input: InvoiceInput): Promise<InvoiceMutatio
   const customerName = customer?.name ?? input.customerName;
   const customerPhone = customer?.phone ?? input.customerPhone;
   const customerCode = customer?.code ?? "";
+  // Snapshot of what the customer already owed (or had in credit) before
+  // this invoice, so the paper copy keeps the same number forever.
+  const previousBalance = customer?.balance ?? 0;
+  // When the owner adds the old balance to this invoice, the first payment may
+  // cover both; the older invoices are closed by the payment allocations.
+  const carryPrevious = input.carryPrevious && previousBalance > 0;
+  const payable = carryPrevious ? total + previousBalance : total;
 
   await db.batch([
     db
       .prepare(
         `INSERT INTO invoices
            (id, number, customer_id, customer_name, customer_code, customer_phone,
-            issue_date, note, subtotal, discount, total, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            issue_date, note, subtotal, discount, tax, total, previous_balance,
+            carry_previous, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -247,7 +268,10 @@ export async function createInvoice(input: InvoiceInput): Promise<InvoiceMutatio
         input.note,
         subtotal,
         input.discount,
+        tax,
         total,
+        previousBalance,
+        carryPrevious ? 1 : 0,
         status,
         now,
         now,
@@ -258,9 +282,10 @@ export async function createInvoice(input: InvoiceInput): Promise<InvoiceMutatio
   if (input.paid > 0 && status === "issued") {
     const payment = await createPayment({
       direction: "in",
-      amount: Math.min(input.paid, total),
+      amount: Math.min(input.paid, payable),
       method: input.method,
       ...input.cheque,
+      ...input.transfer,
       paidAt: input.issueDate,
       invoiceId: id,
       customerId: input.customerId,
@@ -294,7 +319,7 @@ export async function updateDraftInvoice(
     };
   }
 
-  const { subtotal, total } = priceInvoice(input);
+  const { subtotal, tax, total } = priceInvoice(input);
   const now = new Date().toISOString();
   const customer = input.customerId ? await getCustomer(input.customerId) : null;
 
@@ -303,8 +328,9 @@ export async function updateDraftInvoice(
       .prepare(
         `UPDATE invoices SET customer_id = ?, customer_name = ?, customer_code = ?,
            customer_phone = ?, issue_date = ?, note = ?, subtotal = ?, discount = ?,
-           total = ?, status = ?, updated_at = ?
-         WHERE id = ?`,
+           tax = ?, total = ?, previous_balance = ?, carry_previous = ?, status = ?,
+           updated_at = ?
+         WHERE id = ?`
       )
       .bind(
         input.customerId,
@@ -315,7 +341,10 @@ export async function updateDraftInvoice(
         input.note,
         subtotal,
         input.discount,
+        tax,
         total,
+        customer?.balance ?? 0,
+        input.carryPrevious && (customer?.balance ?? 0) > 0 ? 1 : 0,
         input.status === "draft" ? "draft" : "issued",
         now,
         id,
@@ -330,6 +359,7 @@ export async function updateDraftInvoice(
       amount: Math.min(input.paid, total),
       method: input.method,
       ...input.cheque,
+      ...input.transfer,
       paidAt: input.issueDate,
       invoiceId: id,
       customerId: input.customerId,
@@ -368,7 +398,10 @@ export async function deleteInvoice(id: string): Promise<boolean> {
   if (!existing) return false;
   if (existing.status !== "draft" && existing.paid > 0) return false;
 
-  await db.prepare("DELETE FROM payments WHERE invoice_id = ?").bind(id).run();
-  await db.prepare("DELETE FROM invoices WHERE id = ?").bind(id).run();
+  await db.batch([
+    db.prepare("DELETE FROM payment_allocations WHERE invoice_id = ?").bind(id),
+    db.prepare("DELETE FROM payments WHERE invoice_id = ?").bind(id),
+    db.prepare("DELETE FROM invoices WHERE id = ?").bind(id),
+  ]);
   return true;
 }

@@ -58,9 +58,15 @@ export interface Invoice {
   note: string;
   subtotal: number;
   discount: number;
+  /** 10 percent tax, added to the total when the owner turns tax on. */
+  tax: number;
   total: number;
   paid: number;
   balance: number;
+  /** Customer's open balance before this invoice, kept as a snapshot. */
+  previousBalance: number;
+  /** True when the customer asked to add that balance to this invoice. */
+  carryPrevious: boolean;
   status: InvoiceStatus;
   createdAt: string;
   updatedAt: string;
@@ -83,9 +89,14 @@ export interface InvoiceInput {
   issueDate: string;
   note: string;
   discount: number;
+  /** Add 10 percent tax on the amount after discount. */
+  withTax: boolean;
   paid: number;
+  /** Add the customer's open balance to what this invoice settles. */
+  carryPrevious: boolean;
   method: PaymentMethod;
   cheque: ChequeDetails;
+  transfer: CardTransferDetails;
   status: "draft" | "issued";
   items: InvoiceItemInput[];
 }
@@ -96,9 +107,24 @@ export interface ChequeDetails {
   chequeBank: string;
   chequeOwner: string;
   chequeNationalId: string;
+  /** Due date of the cheque, ISO `YYYY-MM-DD`; empty when not filled. */
+  chequeDate: string;
 }
 
-export interface Payment extends ChequeDetails {
+/** Card-to-card details, filled only when the method is «کارت به کارت». */
+export interface CardTransferDetails {
+  transferCard: string;
+  transferTracking: string;
+}
+
+/** Part of one payment that settles one invoice. */
+export interface PaymentAllocation {
+  invoiceId: string;
+  invoiceNumber: number | null;
+  amount: number;
+}
+
+export interface Payment extends ChequeDetails, CardTransferDetails {
   id: string;
   direction: PaymentDirection;
   amount: number;
@@ -106,6 +132,8 @@ export interface Payment extends ChequeDetails {
   paidAt: string;
   invoiceId: string | null;
   invoiceNumber: number | null;
+  /** Invoices this payment closed; more than one for an aggregated settle. */
+  allocations: PaymentAllocation[];
   customerId: string | null;
   customerName: string | null;
   title: string;
@@ -113,12 +141,14 @@ export interface Payment extends ChequeDetails {
   createdAt: string;
 }
 
-export interface PaymentInput extends ChequeDetails {
+export interface PaymentInput extends ChequeDetails, CardTransferDetails {
   direction: PaymentDirection;
   amount: number;
   method: PaymentMethod;
   paidAt: string;
   invoiceId?: string | null;
+  /** Several invoices paid by this one amount; set instead of `invoiceId`. */
+  invoiceIds?: string[];
   customerId?: string | null;
   title: string;
   note: string;
@@ -184,11 +214,15 @@ export interface CakeOrder {
   agreedPrice: number;
   /** Toman taken off the whole order, like the invoice discount. */
   discount: number;
+  /** The invoice made from this order adds 10 percent tax. */
+  withTax: boolean;
   deposit: number;
   /** How the customer paid the deposit: cash, card reader or card-to-card. */
   depositMethod: PaymentMethod;
   status: OrderStatus;
   note: string;
+  /** Ask the invoice made from this order to settle the old balance too. */
+  carryPrevious: boolean;
   invoiceId: string | null;
   invoiceNumber: number | null;
   createdAt: string;
@@ -212,8 +246,10 @@ export interface CakeOrderInput {
   deliveryTime: string;
   agreedPrice: number;
   discount: number;
+  withTax: boolean;
   deposit: number;
   depositMethod: PaymentMethod;
+  carryPrevious: boolean;
   note: string;
 }
 
@@ -262,6 +298,7 @@ export interface ProductSalesRow {
 
 export interface DebtorRow {
   id: string;
+  code: string;
   name: string;
   phone: string;
   balance: number;

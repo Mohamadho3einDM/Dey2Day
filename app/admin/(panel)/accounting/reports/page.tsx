@@ -11,6 +11,8 @@ import {
   monthLabel,
 } from "@/lib/accounting/reports";
 import { formatMoney, monthStartIso, todayIso } from "@/lib/accounting/utils";
+import { BalancePanel } from "@/components/admin/accounting/balance-panel";
+import { listInvoices } from "@/lib/accounting/invoices";
 
 export const dynamic = "force-dynamic";
 
@@ -34,15 +36,27 @@ export default async function ReportsPage({ searchParams }: PageProps) {
         ? shiftDays(today, -89)
         : monthStartIso(today);
 
-  const [overview, daily, monthly, products, debtors, breakdown, cashflow] = await Promise.all([
-    getOverview(),
-    getDailySales(14),
-    getMonthlySales(6),
-    getProductSales(8),
-    getDebtors(),
-    getExpenseBreakdown(from, today),
-    getCashflow(6),
-  ]);
+  const [overview, daily, monthly, products, debtors, breakdown, cashflow, openInvoices] =
+    await Promise.all([
+      getOverview(),
+      getDailySales(14),
+      getMonthlySales(6),
+      getProductSales(8),
+      getDebtors(),
+      getExpenseBreakdown(from, today),
+      getCashflow(6),
+      listInvoices({ status: "open" }),
+    ]);
+
+  const settleableInvoices = openInvoices
+    .filter((invoice) => invoice.customerId && invoice.balance > 0)
+    .map((invoice) => ({
+      id: invoice.id,
+      number: invoice.number,
+      customerId: invoice.customerId,
+      balance: invoice.balance,
+      issueDate: invoice.issueDate,
+    }));
 
   const maxDaily = Math.max(...daily.map((row) => row.total), 1);
   const maxProduct = Math.max(...products.map((row) => row.total), 1);
@@ -117,6 +131,10 @@ export default async function ReportsPage({ searchParams }: PageProps) {
         </ul>
       </section>
 
+      <div className="mt-6">
+        <BalancePanel customers={debtors} openInvoices={settleableInvoices} today={today} />
+      </div>
+
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="rounded-3xl border border-plum/10 bg-white/80 p-5">
           <h2 className="text-sm font-semibold text-plum-deep">فروش ماهانه</h2>
@@ -167,7 +185,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
         </section>
 
         <section className="rounded-3xl border border-plum/10 bg-white/80 p-5">
-          <h2 className="text-sm font-semibold text-plum-deep">بدهکاران</h2>
+          <h2 className="text-sm font-semibold text-plum-deep">بدهکاران و بستانکاران</h2>
           {debtors.length === 0 ? (
             <p className="mt-3 text-[0.78rem] text-ink-soft">همه تسویه‌اند.</p>
           ) : (
@@ -176,13 +194,25 @@ export default async function ReportsPage({ searchParams }: PageProps) {
                 <li key={row.id} className="flex items-center justify-between gap-2 py-2">
                   <span className="text-ink">
                     {row.name}
+                    {row.code && (
+                      <span className="ms-2 text-[0.66rem] text-ink-soft/60" dir="ltr">
+                        {row.code}
+                      </span>
+                    )}
                     {row.phone && (
                       <span className="ms-2 text-[0.68rem] text-ink-soft/70" dir="ltr">
                         {row.phone}
                       </span>
                     )}
                   </span>
-                  <span className="font-medium text-amber-700">{formatMoney(row.balance)}</span>
+                  <span
+                    className={`font-medium ${row.balance > 0 ? "text-amber-700" : "text-goose"}`}
+                  >
+                    {formatMoney(Math.abs(row.balance))}
+                    <span className="ms-1 text-[0.66rem] font-normal">
+                      {row.balance > 0 ? "بدهکار" : "بستانکار"}
+                    </span>
+                  </span>
                 </li>
               ))}
             </ul>

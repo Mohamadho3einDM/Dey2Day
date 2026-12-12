@@ -1,4 +1,4 @@
-import type { D1Database } from "@cloudflare/workers-types";
+import type { MySqlDatabase } from "../mysql";
 import { getDb } from "@/lib/db";
 import type { Customer, CustomerInput } from "./types";
 
@@ -23,8 +23,9 @@ const SELECT_CUSTOMERS = `
             WHERE i.customer_id = c.id AND i.status IN ('issued', 'debt', 'settled')
          ), 0) AS billed,
          COALESCE((
-           SELECT SUM(p.amount) FROM payments p
-            WHERE p.customer_id = c.id AND p.direction = 'in'
+           SELECT SUM(CASE WHEN p.direction = 'in' THEN p.amount ELSE -p.amount END)
+             FROM payments p
+            WHERE p.customer_id = c.id
          ), 0) AS paid,
          (
            SELECT COUNT(*) FROM invoices i WHERE i.customer_id = c.id
@@ -49,10 +50,10 @@ function mapCustomer(row: CustomerRow): Customer {
 }
 
 /** The next free code, shaped like C-1001. */
-export async function nextCustomerCode(db: D1Database): Promise<string> {
+export async function nextCustomerCode(db: MySqlDatabase): Promise<string> {
   const row = await db
     .prepare(
-      "SELECT COALESCE(MAX(CAST(SUBSTR(code, 3) AS INTEGER)), 1000) AS next FROM customers WHERE code LIKE 'C-%'",
+      "SELECT COALESCE(MAX(CAST(SUBSTR(code, 3) AS SIGNED)), 1000) AS next FROM customers WHERE code LIKE 'C-%'",
     )
     .first<{ next: number }>();
   return `C-${Number(row?.next ?? 1000) + 1}`;
@@ -87,7 +88,7 @@ export async function findCustomerByCode(code: string): Promise<Customer | null>
   if (!trimmed) return null;
   const db = await getDb();
   const row = await db
-    .prepare(`${SELECT_CUSTOMERS} WHERE c.code = ? COLLATE NOCASE`)
+    .prepare(`${SELECT_CUSTOMERS} WHERE c.code = ?`)
     .bind(trimmed)
     .first<CustomerRow>();
   return row ? mapCustomer(row) : null;
@@ -97,9 +98,9 @@ export type CustomerMutation =
   | { ok: true; customer: Customer }
   | { ok: false; error: string; status: number };
 
-async function codeIsTaken(db: D1Database, code: string, exceptId?: string): Promise<boolean> {
+async function codeIsTaken(db: MySqlDatabase, code: string, exceptId?: string): Promise<boolean> {
   const row = await db
-    .prepare("SELECT id FROM customers WHERE code = ? COLLATE NOCASE AND id <> ?")
+    .prepare("SELECT id FROM customers WHERE code = ? AND id <> ?")
     .bind(code, exceptId ?? "")
     .first<{ id: string }>();
   return Boolean(row);

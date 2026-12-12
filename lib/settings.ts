@@ -12,7 +12,7 @@ import {
 export async function getSettings(): Promise<SiteSettings> {
   const db = await getDb();
   const { results } = await db
-    .prepare("SELECT key, value FROM settings")
+    .prepare("SELECT `key`, value FROM settings")
     .all<{ key: string; value: string }>();
 
   const stored = new Map(results.map((row) => [row.key, row.value]));
@@ -35,7 +35,7 @@ export async function saveSettings(value: SiteSettings): Promise<void> {
     SETTINGS_FIELDS.map((field) =>
       db
         .prepare(
-          `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+          `INSERT INTO settings (\`key\`, value, updated_at) VALUES (?, ?, ?)
            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
         )
         .bind(field.key, value[field.key], now),

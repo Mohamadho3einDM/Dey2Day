@@ -7,7 +7,7 @@ import type {
   InvoiceItemInput,
   PaymentInput,
 } from "./types";
-import type { ChequeDetails } from "./types";
+import type { CardTransferDetails, ChequeDetails } from "./types";
 import {
   clampText,
   isValidIsoDate,
@@ -46,18 +46,39 @@ function chequeFields(data: Record<string, unknown>): ChequeDetails {
     chequeBank: clampText(data.chequeBank, 80),
     chequeOwner: clampText(data.chequeOwner, 120),
     chequeNationalId: clampText(data.chequeNationalId, 20),
+    chequeDate: normalizeIsoDate(data.chequeDate) ?? "",
   };
+}
+
+/** The cheque date is optional, but a filled one must be a full date. */
+function chequeDateProblem(data: Record<string, unknown>): string | null {
+  if (!clampText(data.chequeDate, 20)) return null;
+  if (!normalizeIsoDate(data.chequeDate)) return "تاریخ چک را کامل وارد کنید.";
+  return null;
 }
 
 function chequeProblem(method: string, cheque: ChequeDetails): string | null {
   if (method !== "cheque") return null;
   if (!cheque.chequeNumber) return "شماره چک را وارد کنید.";
+  if (!/^\d{16}$/.test(cheque.chequeNumber)) {
+    return "شماره چک باید ۱۶ رقم باشد.";
+  }
   if (!cheque.chequeBank) return "بانک صادرکنندهٔ چک را وارد کنید.";
   if (cheque.chequeOwner.length < 2) return "نام صاحب چک را وارد کنید.";
-  if (!/^\d{8,10}$/.test(cheque.chequeNationalId)) {
-    return "کد ملی صاحب چک را درست وارد کنید.";
+  if (!/^\d{10}$/.test(cheque.chequeNationalId)) {
+    return "کد ملی صاحب چک باید ۱۰ رقم باشد.";
   }
+  const dateProblem = chequeDateProblem({ chequeDate: cheque.chequeDate });
+  if (dateProblem) return dateProblem;
   return null;
+}
+
+/** Card-to-card fields of a form; only the transfer method keeps them. */
+function transferFields(data: Record<string, unknown>): CardTransferDetails {
+  return {
+    transferCard: clampText(data.transferCard, 40),
+    transferTracking: clampText(data.transferTracking, 40),
+  };
 }
 
 function isoDate(value: unknown, field: string): Parsed<string> {
@@ -160,10 +181,13 @@ export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
   const paid = status === "draft" ? 0 : parseMoney(data.paid);
   const invoiceMethod = method(data.method);
   const cheque = chequeFields(data);
+  const transfer = transferFields(data);
   if (paid > 0) {
     const problem = chequeProblem(invoiceMethod, cheque);
     if (problem) return { ok: false, error: problem };
   }
+  const invoiceChequeDateProblem = chequeDateProblem(data);
+  if (invoiceChequeDateProblem) return { ok: false, error: invoiceChequeDateProblem };
 
   return {
     ok: true,
@@ -174,9 +198,12 @@ export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
       issueDate: date.value,
       note: clampText(data.note, 1000),
       discount: parseMoney(data.discount),
+      withTax: data.withTax === true,
       paid,
+      carryPrevious: data.carryPrevious === true,
       method: invoiceMethod,
       cheque,
+      transfer,
       status,
       items: items.value,
     },
@@ -196,8 +223,19 @@ export function validatePaymentInput(raw: unknown): Parsed<PaymentInput> {
   const direction = data.direction === "out" ? "out" : "in";
   const invoiceId =
     typeof data.invoiceId === "string" && data.invoiceId ? data.invoiceId : null;
+  const invoiceIds = Array.isArray(data.invoiceIds)
+    ? [
+        ...new Set(
+          data.invoiceIds.filter(
+            (value): value is string => typeof value === "string" && value.length > 0,
+          ),
+        ),
+      ].slice(0, 50)
+    : [];
+  const customerId =
+    typeof data.customerId === "string" && data.customerId ? data.customerId : null;
 
-  if (direction === "in" && !invoiceId) {
+  if (direction === "in" && !invoiceId && invoiceIds.length === 0 && !customerId) {
     return { ok: false, error: "برای ثبت دریافت، فاکتور یا مشتری را مشخص کنید." };
   }
 
@@ -205,6 +243,8 @@ export function validatePaymentInput(raw: unknown): Parsed<PaymentInput> {
   const cheque = chequeFields(data);
   const problem = chequeProblem(paymentMethod, cheque);
   if (problem) return { ok: false, error: problem };
+  const dateProblem = chequeDateProblem(data);
+  if (dateProblem) return { ok: false, error: dateProblem };
 
   return {
     ok: true,
@@ -213,9 +253,11 @@ export function validatePaymentInput(raw: unknown): Parsed<PaymentInput> {
       amount,
       method: paymentMethod,
       ...cheque,
+      ...transferFields(data),
       paidAt: date.value,
-      invoiceId,
-      customerId: typeof data.customerId === "string" && data.customerId ? data.customerId : null,
+      invoiceId: invoiceIds.length > 0 ? null : invoiceId,
+      invoiceIds,
+      customerId,
       title: clampText(data.title, 160),
       note: clampText(data.note, 500),
     },
@@ -366,8 +408,10 @@ export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
       deliveryTime: clampText(data.deliveryTime, 16),
       agreedPrice,
       discount,
+      withTax: data.withTax === true,
       deposit,
       depositMethod,
+      carryPrevious: data.carryPrevious === true,
       note: clampText(data.note, 1000),
     },
   };

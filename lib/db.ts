@@ -1,18 +1,21 @@
-import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
+import type { MySqlDatabase, MySqlStatement } from "./mysql";
 import {
   ACCOUNTING_COLUMN_UPGRADES,
   ACCOUNTING_STATEMENTS,
   DEFAULT_EXPENSE_CATEGORIES,
+  PAYMENT_ALLOCATION_STATEMENTS,
+  PAYMENT_COLUMNS,
   PRODUCT_COLUMN_UPGRADES,
+  paymentsTableSql,
 } from "./accounting/schema";
 import { getEnv } from "./cloudflare";
 import { SCHEMA_STATEMENTS } from "./schema";
 import { SEED_PRODUCTS } from "./seed-data";
 
-let ready: Promise<D1Database> | null = null;
+let ready: Promise<MySqlDatabase> | null = null;
 
 /** Adds the selling columns to an archive table that predates them. */
-async function upgradeProductColumns(DB: D1Database): Promise<void> {
+async function upgradeProductColumns(DB: MySqlDatabase): Promise<void> {
   for (const sql of PRODUCT_COLUMN_UPGRADES) {
     try {
       await DB.prepare(sql).run();
@@ -23,7 +26,7 @@ async function upgradeProductColumns(DB: D1Database): Promise<void> {
 }
 
 /** Adds the customer-code columns to an accounting database that predates them. */
-async function upgradeAccountingColumns(DB: D1Database): Promise<void> {
+async function upgradeAccountingColumns(DB: MySqlDatabase): Promise<void> {
   for (const sql of ACCOUNTING_COLUMN_UPGRADES) {
     try {
       await DB.prepare(sql).run();
@@ -33,15 +36,39 @@ async function upgradeAccountingColumns(DB: D1Database): Promise<void> {
   }
 }
 
+/**
+ * Rebuilds a payments table whose method CHECK predates «cheque».
+ * SQLite cannot alter a CHECK constraint, so the rows move to a new table.
+ */
+async function rebuildPaymentsMethodCheck(DB: MySqlDatabase): Promise<void> {
+  const row = await DB.prepare("SHOW CREATE TABLE payments").first<Record<string, string>>();
+  const ddl = row ? Object.values(row).join(" ") : "";
+  // Only an old SQLite-shaped table carries a CHECK; the MySQL schema does not.
+  // Without this guard the table was rebuilt on every boot, which loses rows.
+  if (!ddl || !/\bCHECK\b/i.test(ddl) || ddl.includes("'cheque'")) return;
+
+  const columns = PAYMENT_COLUMNS.join(", ");
+  await DB.batch([
+    DB.prepare("DROP TABLE IF EXISTS payment_allocations"),
+    DB.prepare("DROP TABLE IF EXISTS payments_rebuilt"),
+    DB.prepare(paymentsTableSql("payments_rebuilt")),
+    DB.prepare(`INSERT INTO payments_rebuilt (${columns}) SELECT ${columns} FROM payments`),
+    DB.prepare("DROP TABLE payments"),
+    DB.prepare("ALTER TABLE payments_rebuilt RENAME TO payments"),
+    DB.prepare("CREATE INDEX IF NOT EXISTS idx_payments_paid_at ON payments(paid_at DESC)"),
+    DB.prepare("CREATE INDEX IF NOT EXISTS idx_payments_invoice ON payments(invoice_id)"),
+  ]);
+}
+
 /** Gives every fixed customer of an older database a stable C-1001 style code. */
-async function backfillCustomerCodes(DB: D1Database): Promise<void> {
+async function backfillCustomerCodes(DB: MySqlDatabase): Promise<void> {
   const { results } = await DB.prepare(
     "SELECT id, code FROM customers WHERE code = '' OR code IS NULL ORDER BY created_at ASC, name ASC",
   ).all<{ id: string; code: string | null }>();
   if (results.length === 0) return;
 
   const max = await DB.prepare(
-    "SELECT COALESCE(MAX(CAST(SUBSTR(code, 3) AS INTEGER)), 1000) AS next FROM customers WHERE code LIKE 'C-%'",
+    "SELECT COALESCE(MAX(CAST(SUBSTR(code, 3) AS SIGNED)), 1000) AS next FROM customers WHERE code LIKE 'C-%'",
   ).first<{ next: number }>();
   let next = Number(max?.next ?? 1000) + 1;
 
@@ -56,7 +83,7 @@ async function backfillCustomerCodes(DB: D1Database): Promise<void> {
 }
 
 /** Copies the customer code onto old invoices that were filed before codes existed. */
-async function backfillInvoiceCustomerCodes(DB: D1Database): Promise<void> {
+async function backfillInvoiceCustomerCodes(DB: MySqlDatabase): Promise<void> {
   await DB.prepare(
     `UPDATE invoices
         SET customer_code = COALESCE((SELECT c.code FROM customers c WHERE c.id = invoices.customer_id), '')
@@ -65,13 +92,13 @@ async function backfillInvoiceCustomerCodes(DB: D1Database): Promise<void> {
 }
 
 /** Fills the order date of older orders from the day they were saved. */
-async function backfillOrderDates(DB: D1Database): Promise<void> {
+async function backfillOrderDates(DB: MySqlDatabase): Promise<void> {
   await DB.prepare(
     "UPDATE orders SET order_date = SUBSTR(created_at, 1, 10) WHERE order_date = '' OR order_date IS NULL",
   ).run();
 }
 
-async function seedExpenseCategories(DB: D1Database): Promise<void> {
+async function seedExpenseCategories(DB: MySqlDatabase): Promise<void> {
   const row = await DB.prepare("SELECT COUNT(*) AS count FROM expense_categories").first<{
     count: number;
   }>();
@@ -89,7 +116,7 @@ async function seedExpenseCategories(DB: D1Database): Promise<void> {
 }
 
 /** Adds a category row for any product category that is not listed yet. */
-async function syncCategories(DB: D1Database): Promise<void> {
+async function syncCategories(DB: MySqlDatabase): Promise<void> {
   const [{ results: categories }, { results: products }] = await Promise.all([
     DB.prepare("SELECT name, sort_order FROM categories").all<{
       name: string;
@@ -102,7 +129,7 @@ async function syncCategories(DB: D1Database): Promise<void> {
   const known = new Set(categories.map((row) => row.name));
   let order = categories.reduce((max, row) => Math.max(max, Number(row.sort_order)), 0);
 
-  const statements: D1PreparedStatement[] = [];
+  const statements: MySqlStatement[] = [];
   for (const { category } of products) {
     if (!category || known.has(category)) continue;
     order += 1;
@@ -117,13 +144,15 @@ async function syncCategories(DB: D1Database): Promise<void> {
   if (statements.length > 0) await DB.batch(statements);
 }
 
-async function bootstrap(): Promise<D1Database> {
+async function bootstrap(): Promise<MySqlDatabase> {
   const { DB } = await getEnv();
 
   await DB.batch(SCHEMA_STATEMENTS.map((sql) => DB.prepare(sql)));
   await upgradeProductColumns(DB);
   await DB.batch(ACCOUNTING_STATEMENTS.map((sql) => DB.prepare(sql)));
   await upgradeAccountingColumns(DB);
+  await rebuildPaymentsMethodCheck(DB);
+  await DB.batch(PAYMENT_ALLOCATION_STATEMENTS.map((sql) => DB.prepare(sql)));
   await backfillCustomerCodes(DB);
   await backfillInvoiceCustomerCodes(DB);
   await backfillOrderDates(DB);
@@ -137,7 +166,7 @@ async function bootstrap(): Promise<D1Database> {
     return DB;
   }
 
-  const statements: D1PreparedStatement[] = [];
+  const statements: MySqlStatement[] = [];
   for (const product of SEED_PRODUCTS) {
     statements.push(
       DB.prepare(
@@ -168,8 +197,15 @@ async function bootstrap(): Promise<D1Database> {
     product.media.forEach((item, index) => {
       statements.push(
         DB.prepare(
-          "INSERT OR IGNORE INTO media (id, product_id, type, url, sort_order) VALUES (?, ?, ?, ?, ?)",
-        ).bind(`${product.id}-m${index + 1}`, product.id, item.type, item.url, index),
+          "INSERT OR IGNORE INTO media (id, product_id, type, url, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        ).bind(
+          `${product.id}-m${index + 1}`,
+          product.id,
+          item.type,
+          item.url,
+          index,
+          product.createdAt,
+        ),
       );
     });
   }
@@ -180,7 +216,7 @@ async function bootstrap(): Promise<D1Database> {
 }
 
 /** Lazily prepares the schema and seeds the archive once per worker isolate. */
-export async function getDb(): Promise<D1Database> {
+export async function getDb(): Promise<MySqlDatabase> {
   if (!ready) {
     const pending = bootstrap();
     ready = pending;

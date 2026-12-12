@@ -189,29 +189,34 @@ export async function getProductSales(limit = 10): Promise<ProductSalesRow[]> {
   }));
 }
 
-/** Customers with an open balance, largest first. */
+/**
+ * Customers with an open balance — debtors first (largest), then creditors.
+ * A negative balance means the customer paid more than their invoices.
+ */
 export async function getDebtors(): Promise<DebtorRow[]> {
   const db = await getDb();
   const { results } = await db
     .prepare(
-      `SELECT c.id, c.name, c.phone,
-              COALESCE(billed.total, 0) - COALESCE(paid.total, 0) AS balance
+      `SELECT c.id, c.code, c.name, c.phone,
+              COALESCE(billed.total, 0) - COALESCE(net.total, 0) AS balance
          FROM customers c
          LEFT JOIN (
            SELECT customer_id, SUM(total) AS total FROM invoices
             WHERE status IN ${SOLD_STATUSES} GROUP BY customer_id
          ) billed ON billed.customer_id = c.id
          LEFT JOIN (
-           SELECT customer_id, SUM(amount) AS total FROM payments
-            WHERE direction = 'in' GROUP BY customer_id
-         ) paid ON paid.customer_id = c.id
-        WHERE COALESCE(billed.total, 0) - COALESCE(paid.total, 0) > 0
+           SELECT customer_id,
+                  SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END) AS total
+             FROM payments GROUP BY customer_id
+         ) net ON net.customer_id = c.id
+        WHERE COALESCE(billed.total, 0) - COALESCE(net.total, 0) <> 0
         ORDER BY balance DESC`,
     )
-    .all<{ id: string; name: string; phone: string; balance: number }>();
+    .all<{ id: string; code: string; name: string; phone: string; balance: number }>();
 
   return results.map((row) => ({
     id: row.id,
+    code: row.code ?? "",
     name: row.name,
     phone: row.phone,
     balance: Number(row.balance),

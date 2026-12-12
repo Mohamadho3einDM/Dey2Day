@@ -113,10 +113,34 @@ export function InvoiceDocument({ invoice }: { invoice: Invoice }) {
             <dt className="text-ink-soft">تخفیف</dt>
             <dd className="whitespace-nowrap">{formatMoney(invoice.discount)}</dd>
           </div>
+          {invoice.tax > 0 && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-ink-soft">مالیات (۱۰٪)</dt>
+              <dd className="whitespace-nowrap">{formatMoney(invoice.tax)}</dd>
+            </div>
+          )}
           <div className="flex justify-between gap-4 border-t border-plum/10 pt-1.5 font-semibold text-plum-deep">
             <dt>مبلغ نهایی</dt>
             <dd className="whitespace-nowrap">{formatMoney(invoice.total)}</dd>
           </div>
+          {invoice.previousBalance !== 0 && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-ink-soft">
+                {invoice.previousBalance > 0
+                  ? invoice.carryPrevious
+                    ? "بدهی باقی‌مانده (با این فاکتور)"
+                    : "بدهی باقی‌مانده (از فاکتورهای قبل)"
+                  : "بستانکاری باقی‌مانده"}
+              </dt>
+              <dd
+                className={`whitespace-nowrap ${
+                  invoice.previousBalance > 0 ? "text-amber-700" : "text-goose"
+                }`}
+              >
+                {formatMoney(Math.abs(invoice.previousBalance))}
+              </dd>
+            </div>
+          )}
           <div className="flex justify-between gap-4">
             <dt className="text-ink-soft">پرداخت‌شده</dt>
             <dd className="whitespace-nowrap text-goose">{formatMoney(invoice.paid)}</dd>
@@ -127,6 +151,14 @@ export function InvoiceDocument({ invoice }: { invoice: Invoice }) {
               {formatMoney(invoice.balance)}
             </dd>
           </div>
+          {invoice.previousBalance !== 0 && (
+            <div className="flex justify-between gap-4 border-t border-plum/10 pt-1.5 font-semibold text-plum-deep">
+              <dt>مانده کل حساب</dt>
+              <dd className={`whitespace-nowrap ${invoice.previousBalance + invoice.balance > 0 ? "text-amber-700" : "text-goose"}`}>
+                {formatMoney(Math.abs(invoice.previousBalance + invoice.balance))}
+              </dd>
+            </div>
+          )}
         </dl>
       </div>
 

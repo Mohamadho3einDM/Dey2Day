@@ -36,6 +36,9 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
   const [chequeBank, setChequeBank] = useState("");
   const [chequeOwner, setChequeOwner] = useState("");
   const [chequeNationalId, setChequeNationalId] = useState("");
+  const [chequeDate, setChequeDate] = useState("");
+  const [transferCard, setTransferCard] = useState("");
+  const [transferTracking, setTransferTracking] = useState("");
   const [paidAt, setPaidAt] = useState(today);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
@@ -69,6 +72,9 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
           chequeBank,
           chequeOwner,
           chequeNationalId,
+          chequeDate,
+          transferCard,
+          transferTracking,
           paidAt,
           title,
           note,
@@ -87,6 +93,9 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
       setChequeBank("");
       setChequeOwner("");
       setChequeNationalId("");
+      setChequeDate("");
+      setTransferCard("");
+      setTransferTracking("");
       setTitle("");
       setNote("");
       router.refresh();
@@ -227,7 +236,7 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
           </div>
 
           {method === "cheque" && (
-            <div className="grid gap-4 rounded-2xl border border-plum/15 bg-cream/40 p-4 sm:col-span-2 sm:grid-cols-2">
+            <div className="space-y-4 rounded-2xl border border-plum/15 bg-cream/40 p-4 sm:col-span-2">
               <div className="field">
                 <label htmlFor="p-cheque-number" className="label">
                   شماره چک
@@ -235,9 +244,13 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
                 <input
                   id="p-cheque-number"
                   value={chequeNumber}
-                  onChange={(event) => setChequeNumber(event.target.value)}
+                  onChange={(event) => setChequeNumber(event.target.value.replace(/\D/g, "").slice(0, 16))}
                   className="input"
                   dir="ltr"
+                  inputMode="numeric"
+                  maxLength={16}
+                  minLength={16}
+                  pattern="[0-9]{16}"
                   required
                 />
               </div>
@@ -272,12 +285,52 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
                 <input
                   id="p-cheque-nid"
                   value={chequeNationalId}
-                  onChange={(event) => setChequeNationalId(event.target.value.replace(/\D/g, ""))}
+                  onChange={(event) => setChequeNationalId(event.target.value.replace(/\D/g, "").slice(0, 10))}
                   className="input"
                   dir="ltr"
                   inputMode="numeric"
                   maxLength={10}
+                  minLength={10}
+                  pattern="[0-9]{10}"
                   required
+                />
+              </div>
+              <div className="field">
+                <span className="label">تاریخ چک</span>
+                <JalaliDatePicker id="p-cheque-date" value={chequeDate} onChange={setChequeDate} />
+                <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+                  اختیاری؛ تاریخ سررسید چک.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {method === "transfer" && (
+            <div className="space-y-4 rounded-2xl border border-plum/15 bg-cream/40 p-4 sm:col-span-2">
+              <div className="field">
+                <label htmlFor="p-transfer-card" className="label">
+                  شماره کارت مبدا
+                </label>
+                <input
+                  id="p-transfer-card"
+                  value={transferCard}
+                  onChange={(event) => setTransferCard(event.target.value.replace(/\D/g, ""))}
+                  className="input"
+                  dir="ltr"
+                  inputMode="numeric"
+                  maxLength={16}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="p-transfer-tracking" className="label">
+                  شماره پیگیری
+                </label>
+                <input
+                  id="p-transfer-tracking"
+                  value={transferTracking}
+                  onChange={(event) => setTransferTracking(event.target.value)}
+                  className="input"
+                  dir="ltr"
                 />
               </div>
             </div>
@@ -361,7 +414,25 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
                       </span>
                     </td>
                     <td className="px-4 py-3 text-ink">
-                      {payment.invoiceNumber ? `فاکتور ${faNumber(payment.invoiceNumber)}` : payment.title}
+                      {payment.allocations.length > 0
+                        ? `تسویه فاکتورهای ${payment.allocations
+                            .map((row) =>
+                              row.invoiceNumber ? `#${faNumber(row.invoiceNumber)}` : "—",
+                            )
+                            .join("، ")}`
+                        : payment.invoiceNumber
+                          ? `فاکتور ${faNumber(payment.invoiceNumber)}`
+                          : payment.title}
+                      {payment.allocations.length > 0 && (
+                        <span className="block text-[0.65rem] text-ink-soft/70">
+                          {payment.allocations
+                            .map(
+                              (row) =>
+                                `#${faNumber(row.invoiceNumber ?? 0)}: ${formatMoney(row.amount)}`,
+                            )
+                            .join(" — ")}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-ink-soft">{payment.customerName ?? "—"}</td>
                     <td className="px-4 py-3 text-ink-soft">
@@ -369,6 +440,14 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
                       {payment.method === "cheque" && payment.chequeNumber && (
                         <span className="block text-[0.65rem] text-ink-soft/70">
                           {`چک ${payment.chequeNumber} — ${payment.chequeBank}`}
+                          {payment.chequeDate
+                            ? ` — تاریخ چک ${formatFaDate(payment.chequeDate)}`
+                            : ""}
+                        </span>
+                      )}
+                      {payment.method === "transfer" && payment.transferCard && (
+                        <span className="block text-[0.65rem] text-ink-soft/70" dir="ltr">
+                          {`${payment.transferCard} — ${payment.transferTracking}`}
                         </span>
                       )}
                     </td>

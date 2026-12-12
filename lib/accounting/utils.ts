@@ -108,7 +108,7 @@ export const ORDER_STATUS_FLOW = [
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   cash: "نقدی",
   card: "کارت‌خوان",
-  transfer: "انتقال بانکی",
+  transfer: "کارت به کارت",
   cheque: "چک",
   other: "سایر",
 };

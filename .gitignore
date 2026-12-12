@@ -31,3 +31,12 @@ freebuff-sites-build/
 .dev.vars
 .tmp-dry
 .vercel
+
+# Local Cloudflare response dumps and whois output
+cf*.json
+whois.html
+
+# Build and deploy archives
+dey2day-node.tar.gz
+*.tar.gz
+tmp/
