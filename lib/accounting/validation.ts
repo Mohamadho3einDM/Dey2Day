@@ -21,6 +21,7 @@ export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 const METHODS = new Set(["cash", "card", "transfer", "cheque", "other"]);
 const CUSTOMER_KINDS = new Set(["person", "store", "company"]);
 const DEPOSIT_METHODS = new Set(["cash", "card", "transfer"]);
+const EXPENSE_SOURCES = new Set(["perinaz", "parisa", "tanakha"]);
 const INVOICE_STATUSES = new Set(["draft", "issued"]);
 const ORDER_STATUSES = new Set([
   "registered",
@@ -292,14 +293,38 @@ export function validateExpenseInput(raw: unknown): Parsed<ExpenseInput> {
   const date = isoDate(data.spentAt, "تاریخ هزینه");
   if (!date.ok) return date;
 
+  const expenseMethod = method(data.method);
+  const cheque = chequeFields(data);
+  const problem = chequeProblem(expenseMethod, cheque);
+  if (problem) return { ok: false, error: problem };
+  const dateProblem = chequeDateProblem(data);
+  if (dateProblem) return { ok: false, error: dateProblem };
+
+  const sourceAccount =
+    typeof data.sourceAccount === "string" && EXPENSE_SOURCES.has(data.sourceAccount)
+      ? (data.sourceAccount as ExpenseInput["sourceAccount"])
+      : "";
+
+  // An attachment must be a file the panel uploaded itself.
+  const rawAttachment = clampText(data.attachmentUrl, 255);
+  const attachmentUrl = /^\/media\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(rawAttachment)
+    ? rawAttachment
+    : "";
+
   return {
     ok: true,
     value: {
       title,
       category: clampText(data.category, 60) || "سایر",
       amount,
+      quantity: Math.max(1, Math.round(parseQuantity(data.quantity))),
       spentAt: date.value,
-      method: method(data.method),
+      method: expenseMethod,
+      sourceAccount,
+      ...cheque,
+      transferCardTo: clampText(data.transferCardTo, 40),
+      attachmentUrl,
+      attachmentName: attachmentUrl ? clampText(data.attachmentName, 120) : "",
       note: clampText(data.note, 500),
     },
   };

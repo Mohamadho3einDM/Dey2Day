@@ -175,25 +175,42 @@ export interface PaymentInput extends ChequeDetails, CardTransferDetails {
   note: string;
 }
 
-export interface Expense {
+/** Account or cash box that paid an expense. */
+export type ExpenseSource = "perinaz" | "parisa" | "tanakha";
+
+export interface Expense extends ChequeDetails {
   id: string;
   title: string;
   category: string;
   amount: number;
+  /** How many items were bought; 1 when the owner does not say. */
+  quantity: number;
   spentAt: string;
   method: PaymentMethod;
+  /** Account that paid; empty for old expenses. */
+  sourceAccount: ExpenseSource | "";
+  /** Card the money went to; filled only for «کارت به کارت». */
+  transferCardTo: string;
+  /** Address of the uploaded receipt photo or PDF; empty when none. */
+  attachmentUrl: string;
+  attachmentName: string;
   note: string;
   /** Name of the panel user who recorded this expense. */
   createdByName: string;
   createdAt: string;
 }
 
-export interface ExpenseInput {
+export interface ExpenseInput extends ChequeDetails {
   title: string;
   category: string;
   amount: number;
+  quantity: number;
   spentAt: string;
   method: PaymentMethod;
+  sourceAccount: ExpenseSource | "";
+  transferCardTo: string;
+  attachmentUrl: string;
+  attachmentName: string;
   note: string;
 }
 

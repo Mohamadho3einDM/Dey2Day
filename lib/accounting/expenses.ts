@@ -7,8 +7,18 @@ interface ExpenseRow {
   title: string;
   category: string;
   amount: number;
+  quantity: number;
   spent_at: string;
-  method: "cash" | "card" | "transfer" | "other";
+  method: "cash" | "card" | "transfer" | "cheque" | "other";
+  source_account: string;
+  cheque_number: string;
+  cheque_bank: string;
+  cheque_owner: string;
+  cheque_national_id: string;
+  cheque_date: string;
+  transfer_card_to: string;
+  attachment_url: string;
+  attachment_name: string;
   note: string;
   created_by_name: string;
   created_at: string;
@@ -20,8 +30,18 @@ function mapExpense(row: ExpenseRow): Expense {
     title: row.title,
     category: row.category,
     amount: Number(row.amount),
+    quantity: Number(row.quantity ?? 1) || 1,
     spentAt: row.spent_at,
     method: row.method,
+    sourceAccount: (row.source_account ?? "") as Expense["sourceAccount"],
+    chequeNumber: row.cheque_number ?? "",
+    chequeBank: row.cheque_bank ?? "",
+    chequeOwner: row.cheque_owner ?? "",
+    chequeNationalId: row.cheque_national_id ?? "",
+    chequeDate: row.cheque_date ?? "",
+    transferCardTo: row.transfer_card_to ?? "",
+    attachmentUrl: row.attachment_url ?? "",
+    attachmentName: row.attachment_name ?? "",
     note: row.note,
     createdByName: row.created_by_name ?? "",
     createdAt: row.created_at,
@@ -85,17 +105,29 @@ export async function createExpense(
   await db
     .prepare(
       `INSERT INTO expenses
-         (id, title, category, amount, spent_at, method, note,
+         (id, title, category, amount, quantity, spent_at, method, source_account,
+          cheque_number, cheque_bank, cheque_owner, cheque_national_id, cheque_date,
+          transfer_card_to, attachment_url, attachment_name, note,
           created_by, created_by_name, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       id,
       input.title,
       input.category,
       input.amount,
+      input.quantity,
       input.spentAt,
       input.method,
+      input.sourceAccount,
+      input.chequeNumber,
+      input.chequeBank,
+      input.chequeOwner,
+      input.chequeNationalId,
+      input.chequeDate,
+      input.transferCardTo,
+      input.attachmentUrl,
+      input.attachmentName,
       input.note,
       actor?.id ?? "",
       actor?.name ?? "",

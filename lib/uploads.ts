@@ -10,8 +10,17 @@ export const IMAGE_TYPES: Record<string, string> = {
   "image/avif": "avif",
 };
 
+/** Receipts can be a photo or a PDF scan. */
+export const RECEIPT_TYPES: Record<string, string> = {
+  ...IMAGE_TYPES,
+  "application/pdf": "pdf",
+};
+
 /** Largest image the panel accepts, in bytes. */
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+
+/** Largest receipt the owner can attach to an expense, in bytes. */
+export const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
 
 /** Folder that holds uploaded images; UPLOAD_DIR overrides the default. */
 export function uploadDir(): string {

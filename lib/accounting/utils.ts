@@ -121,6 +121,13 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   other: "سایر",
 };
 
+/** Accounts and cash box that pay an expense. */
+export const EXPENSE_SOURCE_LABELS: Record<string, string> = {
+  perinaz: "حساب پریناز",
+  parisa: "حساب پریسا",
+  tanakha: "تنخواه",
+};
+
 /** The three ways a deposit is taken when the order is registered. */
 export const DEPOSIT_METHOD_LABELS: Record<string, string> = {
   cash: "نقدی",

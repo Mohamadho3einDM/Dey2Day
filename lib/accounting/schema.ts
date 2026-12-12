@@ -120,8 +120,18 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     title      VARCHAR(255) NOT NULL,
     category   VARCHAR(191) NOT NULL DEFAULT 'سایر',
     amount     BIGINT NOT NULL,
+    quantity   INT NOT NULL DEFAULT 1,
     spent_at   VARCHAR(32) NOT NULL,
     method     VARCHAR(16) NOT NULL DEFAULT 'cash',
+    source_account   VARCHAR(32) NOT NULL DEFAULT '',
+    cheque_number    VARCHAR(64) NOT NULL DEFAULT '',
+    cheque_bank      VARCHAR(191) NOT NULL DEFAULT '',
+    cheque_owner     VARCHAR(191) NOT NULL DEFAULT '',
+    cheque_national_id VARCHAR(32) NOT NULL DEFAULT '',
+    cheque_date      VARCHAR(32) NOT NULL DEFAULT '',
+    transfer_card_to VARCHAR(64) NOT NULL DEFAULT '',
+    attachment_url   VARCHAR(255) NOT NULL DEFAULT '',
+    attachment_name  VARCHAR(191) NOT NULL DEFAULT '',
     note       TEXT NOT NULL,
     created_by      VARCHAR(64) NOT NULL DEFAULT '',
     created_by_name VARCHAR(191) NOT NULL DEFAULT '',
@@ -233,6 +243,18 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE payments ADD COLUMN created_by_name VARCHAR(191) NOT NULL DEFAULT ''",
   "ALTER TABLE expenses ADD COLUMN created_by VARCHAR(64) NOT NULL DEFAULT ''",
   "ALTER TABLE expenses ADD COLUMN created_by_name VARCHAR(191) NOT NULL DEFAULT ''",
+  // An expense keeps its count, the account that paid it, cheque and
+  // card-to-card details, and a photo or PDF of the receipt.
+  "ALTER TABLE expenses ADD COLUMN quantity INT NOT NULL DEFAULT 1",
+  "ALTER TABLE expenses ADD COLUMN source_account VARCHAR(32) NOT NULL DEFAULT ''",
+  "ALTER TABLE expenses ADD COLUMN cheque_number VARCHAR(64) NOT NULL DEFAULT ''",
+  "ALTER TABLE expenses ADD COLUMN cheque_bank VARCHAR(191) NOT NULL DEFAULT ''",
+  "ALTER TABLE expenses ADD COLUMN cheque_owner VARCHAR(191) NOT NULL DEFAULT ''",
+  "ALTER TABLE expenses ADD COLUMN cheque_national_id VARCHAR(32) NOT NULL DEFAULT ''",
+  "ALTER TABLE expenses ADD COLUMN cheque_date VARCHAR(32) NOT NULL DEFAULT ''",
+  "ALTER TABLE expenses ADD COLUMN transfer_card_to VARCHAR(64) NOT NULL DEFAULT ''",
+  "ALTER TABLE expenses ADD COLUMN attachment_url VARCHAR(255) NOT NULL DEFAULT ''",
+  "ALTER TABLE expenses ADD COLUMN attachment_name VARCHAR(191) NOT NULL DEFAULT ''",
 ];
 
 export const PRODUCT_COLUMN_UPGRADES: string[] = [

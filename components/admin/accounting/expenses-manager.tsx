@@ -1,10 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { faNumber, formatFaDate } from "@/lib/format";
+import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
 import type { Expense } from "@/lib/accounting/types";
-import { PAYMENT_METHOD_LABELS, formatMoney } from "@/lib/accounting/utils";
+import {
+  EXPENSE_SOURCE_LABELS,
+  PAYMENT_METHOD_LABELS,
+  formatMoney,
+} from "@/lib/accounting/utils";
 
 interface ExpensesManagerProps {
   expenses: Expense[];
@@ -12,18 +17,80 @@ interface ExpensesManagerProps {
   today: string;
 }
 
+/** Thousands separators for the amount box. */
+function moneyText(value: string): string {
+  return value ? Number(value).toLocaleString("en-US") : "";
+}
+
 export function ExpensesManager({ expenses, categories, today }: ExpensesManagerProps) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState(categories[0] ?? "سایر");
   const [amount, setAmount] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [sourceAccount, setSourceAccount] = useState("");
   const [spentAt, setSpentAt] = useState(today);
   const [method, setMethod] = useState("cash");
+  const [chequeNumber, setChequeNumber] = useState("");
+  const [chequeBank, setChequeBank] = useState("");
+  const [chequeOwner, setChequeOwner] = useState("");
+  const [chequeNationalId, setChequeNationalId] = useState("");
+  const [chequeDate, setChequeDate] = useState("");
+  const [transferCardTo, setTransferCardTo] = useState("");
+  const [attachmentUrl, setAttachmentUrl] = useState("");
+  const [attachmentName, setAttachmentName] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState("");
   const [newCategory, setNewCategory] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const resetForm = () => {
+    setTitle("");
+    setAmount("");
+    setQuantity("1");
+    setNote("");
+    setChequeNumber("");
+    setChequeBank("");
+    setChequeOwner("");
+    setChequeNationalId("");
+    setChequeDate("");
+    setTransferCardTo("");
+    setAttachmentUrl("");
+    setAttachmentName("");
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  const uploadFile = async (file: File) => {
+    setError(null);
+    setNotice(null);
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const response = await fetch("/api/admin/accounting/expenses/attachment", {
+        method: "POST",
+        body: form,
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { url?: string; name?: string; error?: string }
+        | null;
+
+      if (!response.ok || !data?.url) {
+        setError(data?.error ?? "آپلود فایل ناموفق بود.");
+        return;
+      }
+
+      setAttachmentUrl(data.url);
+      setAttachmentName(data.name ?? file.name);
+    } catch {
+      setError("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -35,7 +102,24 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
       const response = await fetch("/api/admin/accounting/expenses", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, category, amount, spentAt, method, note }),
+        body: JSON.stringify({
+          title,
+          category,
+          amount,
+          quantity,
+          sourceAccount,
+          spentAt,
+          method,
+          chequeNumber,
+          chequeBank,
+          chequeOwner,
+          chequeNationalId,
+          chequeDate,
+          transferCardTo,
+          attachmentUrl,
+          attachmentName,
+          note,
+        }),
       });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
 
@@ -45,9 +129,7 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
       }
 
       setNotice("هزینه ثبت شد.");
-      setTitle("");
-      setAmount("");
-      setNote("");
+      resetForm();
       router.refresh();
     } catch {
       setError("ارتباط با سرور برقرار نشد.");
@@ -165,8 +247,8 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
             </label>
             <input
               id="e-amount"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
+              value={moneyText(amount)}
+              onChange={(event) => setAmount(event.target.value.replace(/\D/g, ""))}
               className="input"
               dir="ltr"
               inputMode="numeric"
@@ -175,17 +257,43 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
           </div>
 
           <div className="field">
+            <label htmlFor="e-quantity" className="label">
+              تعداد
+            </label>
+            <input
+              id="e-quantity"
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value.replace(/\D/g, ""))}
+              className="input"
+              dir="ltr"
+              inputMode="numeric"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="e-source" className="label">
+              کارت مبدا
+            </label>
+            <select
+              id="e-source"
+              value={sourceAccount}
+              onChange={(event) => setSourceAccount(event.target.value)}
+              className="select"
+            >
+              <option value="">— انتخاب نشده —</option>
+              {Object.entries(EXPENSE_SOURCE_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
             <label htmlFor="e-date" className="label">
               تاریخ
             </label>
-            <input
-              id="e-date"
-              type="date"
-              value={spentAt}
-              onChange={(event) => setSpentAt(event.target.value)}
-              className="input"
-              dir="ltr"
-            />
+            <JalaliDatePicker id="e-date" value={spentAt} onChange={setSpentAt} />
           </div>
 
           <div className="field">
@@ -198,14 +306,148 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
               onChange={(event) => setMethod(event.target.value)}
               className="select"
             >
-              {Object.entries(PAYMENT_METHOD_LABELS)
-                .filter(([value]) => value !== "cheque")
-                .map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
+              {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
+          </div>
+
+          {method === "cheque" && (
+            <div className="space-y-3 rounded-2xl border border-plum/15 bg-cream/40 p-4 sm:col-span-2">
+              <div className="field">
+                <label htmlFor="e-cheque-number" className="label">
+                  شماره چک
+                </label>
+                <input
+                  id="e-cheque-number"
+                  value={chequeNumber}
+                  onChange={(event) =>
+                    setChequeNumber(event.target.value.replace(/\D/g, "").slice(0, 16))
+                  }
+                  className="input"
+                  dir="ltr"
+                  inputMode="numeric"
+                  maxLength={16}
+                  minLength={16}
+                  pattern="[0-9]{16}"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="e-cheque-bank" className="label">
+                  بانک صادرکننده
+                </label>
+                <input
+                  id="e-cheque-bank"
+                  value={chequeBank}
+                  onChange={(event) => setChequeBank(event.target.value)}
+                  className="input"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="e-cheque-owner" className="label">
+                  نام و نام خانوادگی صاحب چک
+                </label>
+                <input
+                  id="e-cheque-owner"
+                  value={chequeOwner}
+                  onChange={(event) => setChequeOwner(event.target.value)}
+                  className="input"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="e-cheque-nid" className="label">
+                  کد ملی صاحب چک
+                </label>
+                <input
+                  id="e-cheque-nid"
+                  value={chequeNationalId}
+                  onChange={(event) =>
+                    setChequeNationalId(event.target.value.replace(/\D/g, "").slice(0, 10))
+                  }
+                  className="input"
+                  dir="ltr"
+                  inputMode="numeric"
+                  maxLength={10}
+                  minLength={10}
+                  pattern="[0-9]{10}"
+                  required
+                />
+              </div>
+              <div className="field">
+                <span className="label">تاریخ چک</span>
+                <JalaliDatePicker id="e-cheque-date" value={chequeDate} onChange={setChequeDate} />
+                <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+                  اختیاری؛ تاریخ سررسید چک.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {method === "transfer" && (
+            <div className="rounded-2xl border border-plum/15 bg-cream/40 p-4 sm:col-span-2">
+              <div className="field">
+                <label htmlFor="e-transfer-card" className="label">
+                  شماره کارت مقصد
+                </label>
+                <input
+                  id="e-transfer-card"
+                  value={transferCardTo}
+                  onChange={(event) =>
+                    setTransferCardTo(event.target.value.replace(/\D/g, "").slice(0, 16))
+                  }
+                  className="input"
+                  dir="ltr"
+                  inputMode="numeric"
+                  maxLength={16}
+                  placeholder="۱۶ رقم"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="field sm:col-span-2">
+            <span className="label">پیوست (عکس چک یا رسید بانکی)</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*,application/pdf"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void uploadFile(file);
+                }}
+                className="text-[0.75rem]"
+                aria-label="پیوست هزینه"
+              />
+              {uploading && <span className="text-[0.7rem] text-ink-soft">در حال آپلود…</span>}
+              {attachmentUrl && !uploading && (
+                <span className="flex items-center gap-2 rounded-full bg-lilac-soft/70 px-3 py-1 text-[0.7rem] text-plum-deep">
+                  <a href={attachmentUrl} target="_blank" rel="noreferrer" className="underline">
+                    {attachmentName || "فایل پیوست"}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAttachmentUrl("");
+                      setAttachmentName("");
+                      if (fileRef.current) fileRef.current.value = "";
+                    }}
+                    className="text-red-700/70 hover:text-red-700"
+                    aria-label="حذف پیوست"
+                  >
+                    ✕
+                  </button>
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-[0.66rem] leading-5 text-ink-soft/70">
+              اختیاری؛ عکس یا PDF تا ۵ مگابایت.
+            </p>
           </div>
 
           <div className="field sm:col-span-2">
@@ -221,7 +463,7 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
           </div>
 
           <div className="sm:col-span-2">
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || uploading}>
               {busy ? "در حال ثبت…" : "ثبت هزینه"}
             </button>
           </div>
@@ -253,13 +495,17 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
           <p className="px-6 py-12 text-center text-sm text-ink-soft">هزینه‌ای ثبت نشده است.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse">
+            <table className="w-full min-w-[900px] border-collapse">
               <thead>
                 <tr className="text-[0.68rem] text-ink-soft/70">
                   <th className="px-5 py-3 text-start font-medium">تاریخ</th>
                   <th className="px-4 py-3 text-start font-medium">عنوان</th>
                   <th className="px-4 py-3 text-start font-medium">دسته</th>
+                  <th className="px-4 py-3 text-start font-medium">تعداد</th>
                   <th className="px-4 py-3 text-start font-medium">مبلغ</th>
+                  <th className="px-4 py-3 text-start font-medium">کارت مبدا</th>
+                  <th className="px-4 py-3 text-start font-medium">ثبت‌کننده</th>
+                  <th className="px-4 py-3 text-start font-medium">پیوست</th>
                   <th className="px-5 py-3 text-end font-medium" />
                 </tr>
               </thead>
@@ -274,17 +520,48 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
                       {expense.note && (
                         <p className="mt-0.5 text-[0.68rem] text-ink-soft/70">{expense.note}</p>
                       )}
-                      <p className="mt-0.5 text-[0.64rem] text-ink-soft/60">
-                        ثبت‌کننده: {expense.createdByName || "—"}
-                      </p>
+                      {expense.method !== "cash" && (
+                        <p className="mt-0.5 text-[0.64rem] text-ink-soft/60">
+                          {PAYMENT_METHOD_LABELS[expense.method] ?? expense.method}
+                          {expense.method === "cheque" && expense.chequeNumber
+                            ? ` — چک ${faNumber(Number(expense.chequeNumber))}`
+                            : ""}
+                          {expense.method === "transfer" && expense.transferCardTo
+                            ? ` — کارت مقصد ${expense.transferCardTo}`
+                            : ""}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span className="rounded-full bg-lilac-soft/70 px-2 py-0.5 text-[0.65rem] text-plum-deep">
                         {expense.category}
                       </span>
                     </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-ink-soft">
+                      {faNumber(expense.quantity)}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
                       {formatMoney(expense.amount)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-ink-soft">
+                      {EXPENSE_SOURCE_LABELS[expense.sourceAccount] ?? "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-ink-soft">
+                      {expense.createdByName || "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {expense.attachmentUrl ? (
+                        <a
+                          href={expense.attachmentUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[0.7rem] text-plum underline hover:text-plum-deep"
+                        >
+                          دیدن فایل
+                        </a>
+                      ) : (
+                        <span className="text-[0.7rem] text-ink-soft/50">—</span>
+                      )}
                     </td>
                     <td className="px-5 py-3 text-end">
                       <button
