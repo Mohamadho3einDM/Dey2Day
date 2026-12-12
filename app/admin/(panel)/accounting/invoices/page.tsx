@@ -3,6 +3,8 @@ import { faNumber, formatFaDate } from "@/lib/format";
 import { requirePage } from "@/lib/admin-access";
 import { listInvoices } from "@/lib/accounting/invoices";
 import type { InvoiceStatus } from "@/lib/accounting/types";
+import { INVOICE_EXPORT_COLUMNS } from "@/lib/accounting/export-columns";
+import { ExportMenu } from "@/components/admin/accounting/export-menu";
 import {
   INVOICE_STATUS_LABELS,
   INVOICE_STATUS_TONES,
@@ -56,9 +58,24 @@ export default async function InvoiceListPage({ searchParams }: PageProps) {
             {formatMoney(totals.due)}
           </p>
         </div>
-        <Link href="/admin/accounting/invoices/new" className="btn btn-primary btn-sm">
-          فاکتور جدید
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/accounting/invoices/new" className="btn btn-primary btn-sm">
+            فاکتور جدید
+          </Link>
+          <ExportMenu
+            title="فهرست فاکتورهای فروش"
+            fileBase="invoices"
+            kind="invoices"
+            columns={INVOICE_EXPORT_COLUMNS}
+            rows={invoices}
+            toTextRow={(row) =>
+              Object.fromEntries(INVOICE_EXPORT_COLUMNS.map((c) => [c.key, c.text(row)]))
+            }
+            toRawRow={(row) =>
+              Object.fromEntries(INVOICE_EXPORT_COLUMNS.map((c) => [c.key, c.raw(row)]))
+            }
+          />
+        </div>
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">

@@ -5,6 +5,8 @@ import { useRef, useState } from "react";
 import { faNumber, formatFaDate } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
 import type { Expense } from "@/lib/accounting/types";
+import { EXPENSE_EXPORT_COLUMNS } from "@/lib/accounting/export-columns";
+import { ExportMenu } from "@/components/admin/accounting/export-menu";
 import {
   EXPENSE_SOURCE_LABELS,
   PAYMENT_METHOD_LABELS,
@@ -484,11 +486,26 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
       </section>
 
       <section className="overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
-        <div className="flex items-center justify-between border-b border-plum/8 px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between border-b border-plum/8 px-5 py-4">
           <h2 className="text-sm font-semibold text-plum-deep">فهرست هزینه‌ها</h2>
-          <span className="text-[0.7rem] text-ink-soft">
-            مجموع: {formatMoney(expenses.reduce((sum, row) => sum + row.amount, 0))}
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-[0.7rem] text-ink-soft">
+              مجموع: {formatMoney(expenses.reduce((sum, row) => sum + row.amount, 0))}
+            </span>
+            <ExportMenu
+              title="فهرست هزینه‌ها"
+              fileBase="expenses"
+              kind="expenses"
+              columns={EXPENSE_EXPORT_COLUMNS}
+              rows={expenses}
+              toTextRow={(row) =>
+                Object.fromEntries(EXPENSE_EXPORT_COLUMNS.map((c) => [c.key, c.text(row)]))
+              }
+              toRawRow={(row) =>
+                Object.fromEntries(EXPENSE_EXPORT_COLUMNS.map((c) => [c.key, c.raw(row)]))
+              }
+            />
+          </div>
         </div>
 
         {expenses.length === 0 ? (
