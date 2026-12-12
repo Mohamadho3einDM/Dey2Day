@@ -206,6 +206,8 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
 export const PRODUCT_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE products ADD COLUMN sale_price BIGINT NOT NULL DEFAULT 0",
   "ALTER TABLE products ADD COLUMN unit VARCHAR(32) NOT NULL DEFAULT 'عدد'",
+  // One product can sell by several units, e.g. «عدد، باکس کوچک، باکس بزرگ».
+  "ALTER TABLE products MODIFY COLUMN unit VARCHAR(191) NOT NULL DEFAULT 'عدد'",
   "ALTER TABLE products ADD COLUMN sku VARCHAR(64) NOT NULL DEFAULT ''",
 ];
 

@@ -22,7 +22,7 @@ export const SCHEMA_STATEMENTS: string[] = [
     is_archived    TINYINT(1) NOT NULL DEFAULT 0,
     is_featured    TINYINT(1) NOT NULL DEFAULT 0,
     sale_price     BIGINT NOT NULL DEFAULT 0,
-    unit           VARCHAR(32) NOT NULL DEFAULT 'عدد',
+    unit           VARCHAR(191) NOT NULL DEFAULT 'عدد',
     sku            VARCHAR(64) NOT NULL DEFAULT '',
     created_at     VARCHAR(32) NOT NULL,
     updated_at     VARCHAR(32) NOT NULL,

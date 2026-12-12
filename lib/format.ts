@@ -64,6 +64,23 @@ export function toLatinDigits(input: string): string {
     .replace(/[٠-٩]/g, (digit) => String(AR_DIGIT_CHARS.indexOf(digit)));
 }
 
+/**
+ * Splits the stored selling-unit field into its separate units.
+ * The panel saves several units in one field, e.g. «عدد، باکس کوچک».
+ */
+export function splitUnits(value: string | null | undefined): string[] {
+  return (value ?? "")
+    .split(/[,،]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+/** Joins selling units into the one field the database stores. */
+export function joinUnits(units: string[]): string {
+  const clean = units.map((item) => item.trim()).filter(Boolean);
+  return clean.length > 0 ? clean.join("، ") : "عدد";
+}
+
 /** Builds a `tel:` link from a display phone number in any digit script. */
 export function telHref(phone: string): string {
   const digits = toLatinDigits(phone).replace(/[^\d+]/g, "");

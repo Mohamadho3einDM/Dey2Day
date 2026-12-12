@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { faNumber, toLatinDigits } from "@/lib/format";
+import { faNumber, splitUnits, toLatinDigits } from "@/lib/format";
 import type { Customer, SellableProduct } from "@/lib/accounting/types";
 import { PAYMENT_METHOD_LABELS } from "@/lib/accounting/utils";
 
@@ -88,6 +88,12 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
     setItems((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   };
 
+  /** Units the picked product sells by; more than one becomes a list to choose from. */
+  const unitsFor = (productId: string): string[] => {
+    const product = products.find((entry) => entry.id === productId);
+    return product ? splitUnits(product.unit) : [];
+  };
+
   const pickProduct = (key: string, productId: string) => {
     const product = products.find((entry) => entry.id === productId);
     if (!product) {
@@ -97,7 +103,7 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
     updateItem(key, {
       productId,
       title: product.title,
-      unit: product.unit,
+      unit: splitUnits(product.unit)[0] ?? "عدد",
       unitPrice: product.salePrice > 0 ? String(product.salePrice) : "",
     });
   };
@@ -476,13 +482,28 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
                     aria-label="نام قلم"
                   />
 
-                  <input
-                    value={row.unit}
-                    onChange={(event) => updateItem(row.key, { unit: event.target.value })}
-                    className="input py-2 text-[0.82rem] md:col-span-1"
-                    placeholder="واحد"
-                    aria-label="واحد"
-                  />
+                  {unitsFor(row.productId).length > 1 ? (
+                    <select
+                      value={row.unit}
+                      onChange={(event) => updateItem(row.key, { unit: event.target.value })}
+                      className="select py-2 text-[0.82rem] md:col-span-1"
+                      aria-label="واحد"
+                    >
+                      {unitsFor(row.productId).map((unit) => (
+                        <option key={unit} value={unit}>
+                          {unit}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      value={row.unit}
+                      onChange={(event) => updateItem(row.key, { unit: event.target.value })}
+                      className="input py-2 text-[0.82rem] md:col-span-1"
+                      placeholder="واحد"
+                      aria-label="واحد"
+                    />
+                  )}
 
                   <input
                     value={row.quantity}

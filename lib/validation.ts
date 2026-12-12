@@ -147,7 +147,7 @@ export function validateProductInput(raw: unknown): ValidationResult {
       isArchived: asBoolean(body.isArchived),
       isFeatured: asBoolean(body.isFeatured),
       salePrice: parseMoney(body.salePrice),
-      unit: asString(body.unit, 24).trim() || "عدد",
+      unit: asString(body.unit, 160).trim() || "عدد",
       sku: asString(body.sku, 40).trim(),
       media,
     },

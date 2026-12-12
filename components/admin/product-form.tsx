@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { parseMoney } from "@/lib/accounting/utils";
-import { toLatinDigits } from "@/lib/format";
+import { joinUnits, splitUnits, toLatinDigits } from "@/lib/format";
 import type { MediaType, Product } from "@/lib/types";
 import { JalaliDatePicker } from "./jalali-date-picker";
 import { DeleteProductButton } from "./delete-product-button";
@@ -113,7 +113,10 @@ export function ProductForm({ product, categories }: ProductFormProps) {
   const [salePrice, setSalePrice] = useState(
     product && product.salePrice > 0 ? groupDigits(String(product.salePrice)) : "",
   );
-  const [unit, setUnit] = useState(product?.unit ?? "عدد");
+  const [units, setUnits] = useState<string[]>(() => {
+    const initial = splitUnits(product?.unit);
+    return initial.length > 0 ? initial : ["عدد"];
+  });
   const [sku, setSku] = useState(product?.sku ?? "");
   const [media, setMedia] = useState<MediaDraft[]>(
     product?.media.map((item) => ({
@@ -130,6 +133,21 @@ export function ProductForm({ product, categories }: ProductFormProps) {
   const handleTitle = (value: string) => {
     setTitle(value);
     if (!slugTouched) setSlug(localSlug(value));
+  };
+
+  /** Every chip the form shows: the fixed list plus any unit already saved. */
+  const unitChoices = [
+    ...UNIT_OPTIONS,
+    ...units.filter((item) => !UNIT_OPTIONS.includes(item)),
+  ];
+
+  const toggleUnit = (item: string) => {
+    setUnits((current) => {
+      if (!current.includes(item)) return [...current, item];
+      // Keep at least one unit on every product.
+      if (current.length === 1) return current;
+      return current.filter((entry) => entry !== item);
+    });
   };
 
   const updateMedia = (key: string, patch: Partial<MediaDraft>) => {
@@ -209,7 +227,7 @@ export function ProductForm({ product, categories }: ProductFormProps) {
       isArchived,
       isFeatured,
       salePrice,
-      unit,
+      unit: joinUnits(units),
       sku,
       media: media
         .filter((item) => item.url.trim())
@@ -423,27 +441,32 @@ export function ProductForm({ product, categories }: ProductFormProps) {
                 </p>
               </div>
 
-              <div className="field">
+              <div className="field sm:col-span-2">
                 <span className="label">واحد فروش</span>
                 <div className="flex flex-wrap gap-2" role="group" aria-label="واحد فروش">
-                  {(UNIT_OPTIONS.includes(unit) ? UNIT_OPTIONS : [unit, ...UNIT_OPTIONS]).map(
-                    (item) => (
+                  {unitChoices.map((item) => {
+                    const active = units.includes(item);
+                    return (
                       <button
                         key={item}
                         type="button"
-                        aria-pressed={unit === item}
-                        onClick={() => setUnit(item)}
+                        aria-pressed={active}
+                        onClick={() => toggleUnit(item)}
                         className={`rounded-xl border px-3 py-1.5 text-[0.75rem] transition ${
-                          unit === item
+                          active
                             ? "border-plum bg-plum text-white"
                             : "border-plum/15 text-ink-soft hover:bg-lilac-soft hover:text-plum-deep"
                         }`}
                       >
                         {item}
                       </button>
-                    ),
-                  )}
+                    );
+                  })}
                 </div>
+                <p className="text-[0.68rem] leading-5 text-ink-soft/70">
+                  می‌توانید چند واحد را هم‌زمان انتخاب کنید؛ مثلاً «عدد» و «باکس کوچک» و
+                  «باکس بزرگ». حداقل یک واحد باید انتخاب شود.
+                </p>
               </div>
 
               <div className="field sm:col-span-2">
