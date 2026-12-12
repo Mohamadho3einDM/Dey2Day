@@ -12,6 +12,8 @@ import type { ExportColumn } from "./export-columns";
  * come from the font itself, so every line is also measured before it is
  * placed. Numbers stay in Latin digits; Persian digits are converted to
  * Latin first so amounts read left-to-right.
+ * A ZWNJ (نیم‌فاصله) is a visual break, not a deleted character: it keeps
+ * its gap and stops the joining, or «می‌خواهم» would join into «میخواهم».
  */
 
 type Font = {
@@ -76,16 +78,19 @@ function loadFont(buffer: Buffer): Font {
     const segCount = u16(buffer, offset + 6) / 2;
     const endOffset = offset + 14;
     const startOffset = endOffset + 2 * segCount + 2;
-    const deltaOffset = startOffset + 2 * segCount;
-    const rangeOffset = deltaOffset + 2 * segCount;
+    const idDeltaOffset = startOffset + 2 * segCount;
+    const idRangeOffset = idDeltaOffset + 2 * segCount;
     for (let i = 0; i < segCount; i += 1) {
       const end = u16(buffer, endOffset + 2 * i);
       const start = u16(buffer, startOffset + 2 * i);
       if (cp < start || cp > end) continue;
-      const delta = u16(buffer, deltaOffset + 2 * i);
-      const range = u16(buffer, rangeOffset + 2 * i);
-      if (!range) return (cp + delta) & 0xffff;
-      const glyphIndex = rangeOffset + 2 * i + range + 2 * (cp - start);
+      const range = u16(buffer, idRangeOffset + 2 * i);
+      if (!range) {
+        const delta = u16(buffer, idDeltaOffset + 2 * i);
+        return (cp + delta) & 0xffff;
+      }
+      const delta = (() => { const v = u16(buffer, idDeltaOffset + 2 * i); return v >= 0x8000 ? v - 0x10000 : v; })();
+      const glyphIndex = idRangeOffset + 2 * i + range + 2 * (cp - start);
       const glyphId = u16(buffer, glyphIndex);
       return glyphId ? (glyphId + delta) & 0xffff : 0;
     }
@@ -150,27 +155,51 @@ const NO_JOIN_AFTER = new Set(["ا", "آ", "أ", "إ", "د", "ذ", "ر", "ز", "
 
 /** Shapes one logical Persian string into visual-order presentation forms. */
 function shapeArabic(input: string): string {
-  const chars = [...input.replace(/‌/g, "")];
-  const shaped: string[] = [];
-  for (let i = 0; i < chars.length; i += 1) {
+  const chars = [...input.replace(/‌/g, " ")];
+  const isArabic = (ch: string) => Boolean(FORMS[ch]) || /[\u0600-\u06FF]/.test(ch);
+  const isLatinStart = (ch: string) => /[A-Za-z0-9]/.test(ch);
+  const isLatinJoiner = (ch: string) => ".,:/%-·\u066C\u066B".includes(ch);
+
+  type Token = { kind: "arabic" | "latin" | "other"; text: string };
+  const tokens: Token[] = [];
+  for (let i = 0; i < chars.length; ) {
     const ch = chars[i];
-    const forms = FORMS[ch];
-    if (!forms) {
-      shaped.push(ch);
-      continue;
+    if (isArabic(ch)) {
+      let j = i;
+      while (j < chars.length && isArabic(chars[j])) j += 1;
+      const run = chars.slice(i, j);
+      const shapedRun = run.map((c, k) => {
+        const forms = FORMS[c];
+        if (!forms) return c;
+        const prev = run[k - 1];
+        const next = run[k + 1];
+        const joinsPrev = Boolean(prev && FORMS[prev] && !NO_JOIN_AFTER.has(prev));
+        const joinsNext = Boolean(next && FORMS[next]);
+        let cp: number;
+        if (joinsPrev && joinsNext) cp = forms[3];
+        else if (joinsPrev) cp = forms[1];
+        else if (joinsNext) cp = forms[2];
+        else cp = forms[0];
+        return String.fromCodePoint(cp);
+      });
+      tokens.push({ kind: "arabic", text: shapedRun.reverse().join("") });
+      i = j;
+    } else if (isLatinStart(ch)) {
+      let j = i + 1;
+      while (j < chars.length) {
+        if (isLatinStart(chars[j])) { j += 1; continue; }
+        if (isLatinJoiner(chars[j]) && j + 1 < chars.length && isLatinStart(chars[j + 1])) { j += 1; continue; }
+        break;
+      }
+      tokens.push({ kind: "latin", text: chars.slice(i, j).join("") });
+      i = j;
+    } else {
+      const swap: Record<string, string> = { "(": ")", ")": "(", "[": "]", "]": "[", "{": "}", "}": "{" };
+      tokens.push({ kind: "other", text: swap[ch] ?? ch });
+      i += 1;
     }
-    const prev = chars[i - 1];
-    const next = chars[i + 1];
-    const joinsPrev = Boolean(prev && FORMS[prev] && !NO_JOIN_AFTER.has(prev));
-    const joinsNext = Boolean(next && FORMS[next]);
-    let cp: number;
-    if (joinsPrev && joinsNext) cp = forms[3];
-    else if (joinsPrev) cp = forms[1];
-    else if (joinsNext) cp = forms[2];
-    else cp = forms[0];
-    shaped.push(String.fromCodePoint(cp));
   }
-  return shaped.reverse().join("");
+  return tokens.reverse().map((t) => t.text).join("");
 }
 
 /** Latin digits keep numbers readable; Persian digits become Latin. */
@@ -207,11 +236,10 @@ function textOp(
   size: number,
 ): string {
   const shaped = shapeArabic(normalizeDigits(logical));
-  const width = textWidth(font, shaped, size);
+  const glyphs = [...shaped].map((ch) => font.glyphOf(ch.codePointAt(0)!));
+  const width = glyphs.reduce((sum, glyph) => sum + ((glyph ? font.advances[glyph] : font.unitsPerEm / 2) * (size / font.unitsPerEm)), 0);
   const x = Math.max(0, rightEdge - width);
-  const hex = [...shaped]
-    .map((ch) => (ch.codePointAt(0) ?? 0).toString(16).padStart(4, "0"))
-    .join("");
+  const hex = glyphs.map((glyph) => glyph.toString(16).padStart(4, "0")).join("");
   return `BT /${fontName} ${size} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td <${hex}> Tj ET\n`;
 }
 
@@ -357,7 +385,7 @@ export async function buildPdfTable(options: PdfTableOptions): Promise<Buffer> {
   const pageIds: number[] = [];
   const contentIds: number[] = [];
   for (const page of pages) {
-    contentIds.push(add(Buffer.from(page, "latin1")));
+    contentIds.push(add(stream(Buffer.from(page, "latin1"), "")));
     pageIds.push(add());
   }
   const pagesId = add();
@@ -366,17 +394,53 @@ export async function buildPdfTable(options: PdfTableOptions): Promise<Buffer> {
     `<< /Type /FontDescriptor /FontName /${name} /Flags 4 /FontBBox [0 -200 1000 900] ` +
     `/Ascent 900 /Descent -250 /CapHeight 700 /StemV 80 /FontFile2 ${fileId} 0 R >>`;
 
-  const fontDict = (descId: number, name: string, numGlyphs: number) =>
-    `<< /Type /Font /Subtype /TrueType /BaseFont /${name} /Encoding /WinAnsiEncoding ` +
-    `/FontDescriptor ${descId} 0 R /FirstChar 0 /LastChar 65535 ` +
-    `/Widths [${Array.from({ length: numGlyphs }, () => 600).join(" ")}] >>`;
+  const toUnicodeStream = (numGlyphs: number): Buffer => {
+    const lines: string[] = [
+      "/CIDInit /ProcSet findresource begin",
+      "12 dict begin",
+      "begincmap",
+      "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
+      "/CMapName /Adobe-Identity-UCS def",
+      "/CMapType 2 def",
+      "1 begincodespacerange",
+      "<0000> <FFFF>",
+      "endcodespacerange",
+    ];
+    const chunk = 100;
+    for (let start = 0; start < numGlyphs; start += chunk) {
+      const end = Math.min(numGlyphs, start + chunk);
+      lines.push(`${end - start} beginbfchar`);
+      for (let i = start; i < end; i += 1) {
+        lines.push(`<${i.toString(16).padStart(4, "0")}> <${i.toString(16).padStart(4, "0")}>`);
+      }
+      lines.push("endbfchar");
+    }
+    lines.push("endcmap", "CMapName currentdict /CMap defineresource pop", "end", "end");
+    return Buffer.from(lines.join("\n"), "latin1");
+  };
+
+  const toUnicodeRegularId = add();
+  const toUnicodeBoldId = add();
+  set(toUnicodeRegularId, stream(toUnicodeStream(fonts.regular.advances.length), ""));
+  set(toUnicodeBoldId, stream(toUnicodeStream(fonts.bold.advances.length), ""));
+
+  const widthsOf = (font: Font): number[] =>
+    Array.from({ length: font.advances.length }, (_, i) =>
+      Math.round((font.advances[i] / font.unitsPerEm) * 1000),
+    );
+
+  const fontDict = (descId: number, name: string, font: Font, toUnicodeId: number) => {
+    const widths = widthsOf(font);
+    const w = widths.map((width, i) => `${i} [${width}]`).join(" ");
+    return `<< /Type /Font /Subtype /Type0 /BaseFont /${name} /Encoding /Identity-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${descId} 0 R /CIDToGIDMap /Identity /DW 1000 /W [${w}] >>] /ToUnicode ${toUnicodeId} 0 R >>`;
+  };
 
   set(fontFileRegularId, stream(fonts.regular.buffer, `/Length1 ${fonts.regular.buffer.length}`));
   set(fontFileBoldId, stream(fonts.bold.buffer, `/Length1 ${fonts.bold.buffer.length}`));
   set(fontDescRegularId, descDict(fontFileRegularId, "Vazirmatn"));
   set(fontDescBoldId, descDict(fontFileBoldId, "Vazirmatn-Bold"));
-  set(fontRegularId, fontDict(fontDescRegularId, "Vazirmatn", fonts.regular.advances.length));
-  set(fontBoldId, fontDict(fontDescBoldId, "Vazirmatn-Bold", fonts.bold.advances.length));
+  set(fontRegularId, fontDict(fontDescRegularId, "Vazirmatn", fonts.regular, toUnicodeRegularId));
+  set(fontBoldId, fontDict(fontDescBoldId, "Vazirmatn-Bold", fonts.bold, toUnicodeBoldId));
 
   pageIds.forEach((pid, i) => {
     set(

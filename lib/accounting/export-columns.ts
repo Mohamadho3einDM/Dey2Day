@@ -1,10 +1,11 @@
-import type { Expense, Invoice } from "./types";
+import type { Expense, Invoice, Payment } from "./types";
 import {
+  CUSTOMER_KIND_LABELS,
   EXPENSE_SOURCE_LABELS,
   INVOICE_STATUS_LABELS,
   PAYMENT_METHOD_LABELS,
 } from "./utils";
-import { faNumber, formatFaDate } from "@/lib/format";
+import { faNumber, formatFaDate, formatFaDateTime } from "@/lib/format";
 
 /** One column the user can include in an Excel or PDF export. */
 export interface ExportColumn<T> {
@@ -22,12 +23,61 @@ function dateText(value: string | null | undefined): string {
   return value ? formatFaDate(value) : "";
 }
 
+function dateTimeText(value: string | null | undefined): string {
+  return formatFaDateTime(value);
+}
+
 function moneyText(value: number): string {
   return faNumber(Number(value) || 0);
 }
 
 function yesNo(value: boolean | number): string {
   return value ? "بله" : "خیر";
+}
+
+/**
+ * Report note for an invoice.
+ * Invoices made from an order keep the order note the customer wrote at
+ * order time; the invoice note of such an invoice only said «از سفارش
+ * شمارهٔ N — تعداد × کالا» and must never be shown as the note.
+ */
+function invoiceNote(r: Invoice): string {
+  if (r.orderNumber !== null && r.orderNumber !== undefined) {
+    return r.orderNote ?? "";
+  }
+  return r.note ?? "";
+}
+
+function paymentMethod(p: Payment): string {
+  return PAYMENT_METHOD_LABELS[p.method] ?? p.method ?? "";
+}
+
+function paymentCheque(p: Payment): string {
+  if (p.method !== "cheque") return "";
+  const parts = [
+    p.chequeNumber ? `شماره چک: ${p.chequeNumber}` : "",
+    p.chequeBank ? `بانک: ${p.chequeBank}` : "",
+    p.chequeOwner ? `صاحب چک: ${p.chequeOwner}` : "",
+    p.chequeNationalId ? `کد ملی: ${p.chequeNationalId}` : "",
+    p.chequeDate ? `تاریخ چک: ${formatFaDate(p.chequeDate)}` : "",
+  ].filter(Boolean);
+  return parts.join(" - ");
+}
+
+function paymentTransfer(p: Payment): string {
+  if (p.method !== "transfer") return "";
+  const parts = [
+    p.transferCard ? `کارت مقصد: ${p.transferCard}` : "",
+    p.transferTracking ? `کد پیگیری: ${p.transferTracking}` : "",
+  ].filter(Boolean);
+  return parts.join(" - ");
+}
+
+function joinPayments(r: Invoice, pick: (p: Payment) => string): string {
+  return (r.payments ?? [])
+    .map((p) => pick(p))
+    .filter(Boolean)
+    .join("؛ ");
 }
 
 export const EXPENSE_EXPORT_COLUMNS: ExportColumn<Expense>[] = [
@@ -78,14 +128,17 @@ export const EXPENSE_EXPORT_COLUMNS: ExportColumn<Expense>[] = [
   { key: "attachmentUrl", label: "پیوست", width: 1.5, text: (r) => r.attachmentUrl, raw: (r) => r.attachmentUrl },
   { key: "note", label: "توضیحات", width: 2, text: (r) => r.note, raw: (r) => r.note },
   { key: "createdByName", label: "ثبت‌کننده", width: 1.2, text: (r) => r.createdByName, raw: (r) => r.createdByName },
-  { key: "createdAt", label: "تاریخ ثبت", width: 1.6, text: (r) => r.createdAt, raw: (r) => r.createdAt },
+  { key: "createdAt", label: "تاریخ ثبت", width: 1.6, text: (r) => dateTimeText(r.createdAt), raw: (r) => dateTimeText(r.createdAt) },
 ];
 
 export const INVOICE_EXPORT_COLUMNS: ExportColumn<Invoice>[] = [
   { key: "number", label: "شماره فاکتور", width: 1.1, text: (r) => faNumber(r.number), raw: (r) => r.number },
   { key: "customerName", label: "نام مشتری", width: 1.8, text: (r) => r.customerName, raw: (r) => r.customerName },
   { key: "customerCode", label: "کد مشتری", width: 1.1, text: (r) => r.customerCode, raw: (r) => r.customerCode },
+  { key: "customerKind", label: "نوع مشتری", width: 1.1, text: (r) => CUSTOMER_KIND_LABELS[r.customerKind] ?? r.customerKind ?? "", raw: (r) => CUSTOMER_KIND_LABELS[r.customerKind] ?? r.customerKind ?? "" },
   { key: "customerPhone", label: "تلفن مشتری", width: 1.3, text: (r) => r.customerPhone, raw: (r) => r.customerPhone },
+  { key: "customerPhone2", label: "تلفن دوم مشتری", width: 1.3, text: (r) => r.customerPhone2 ?? "", raw: (r) => r.customerPhone2 ?? "" },
+  { key: "customerAddress", label: "آدرس مشتری", width: 2.2, text: (r) => r.customerAddress ?? "", raw: (r) => r.customerAddress ?? "" },
   {
     key: "issueDate",
     label: "تاریخ صدور",
@@ -120,7 +173,7 @@ export const INVOICE_EXPORT_COLUMNS: ExportColumn<Invoice>[] = [
     text: (r) => yesNo(r.carryPrevious),
     raw: (r) => yesNo(r.carryPrevious),
   },
-  { key: "note", label: "توضیحات", width: 2, text: (r) => r.note, raw: (r) => r.note },
+  { key: "note", label: "توضیحات", width: 2, text: (r) => invoiceNote(r), raw: (r) => invoiceNote(r) },
   {
     key: "itemsCount",
     label: "تعداد اقلام",
@@ -147,9 +200,62 @@ export const INVOICE_EXPORT_COLUMNS: ExportColumn<Invoice>[] = [
         )
         .join("؛ "),
   },
+  {
+    key: "paymentMethod",
+    label: "روش پرداخت",
+    width: 1.4,
+    text: (r) => joinPayments(r, (p) => paymentMethod(p)),
+    raw: (r) => joinPayments(r, (p) => paymentMethod(p)),
+  },
+  {
+    key: "paymentCheque",
+    label: "جزئیات چک",
+    width: 2.6,
+    text: (r) => joinPayments(r, (p) => paymentCheque(p)),
+    raw: (r) => joinPayments(r, (p) => paymentCheque(p)),
+  },
+  {
+    key: "paymentTransfer",
+    label: "جزئیات کارت به کارت",
+    width: 2.2,
+    text: (r) => joinPayments(r, (p) => paymentTransfer(p)),
+    raw: (r) => joinPayments(r, (p) => paymentTransfer(p)),
+  },
+  {
+    key: "paymentsText",
+    label: "پرداخت‌ها",
+    width: 2.6,
+    text: (r) =>
+      (r.payments ?? [])
+        .map((p) => `${paymentMethod(p)}: ${moneyText(p.amount)} تومان${p.paidAt ? ` (${dateText(p.paidAt)})` : ""}`)
+        .join("؛ "),
+    raw: (r) =>
+      (r.payments ?? [])
+        .map((p) => `${paymentMethod(p)}: ${moneyText(p.amount)} تومان${p.paidAt ? ` (${dateText(p.paidAt)})` : ""}`)
+        .join("؛ "),
+  },
+  {
+    key: "orderNumber",
+    label: "شماره سفارش",
+    width: 1.1,
+    text: (r) => (r.orderNumber == null ? "" : faNumber(r.orderNumber)),
+    raw: (r) => r.orderNumber ?? "",
+  },
+  { key: "orderTitle", label: "عنوان سفارش", width: 1.8, text: (r) => r.orderTitle ?? "", raw: (r) => r.orderTitle ?? "" },
+  { key: "orderCakeText", label: "متن روی کیک", width: 1.8, text: (r) => r.orderCakeText ?? "", raw: (r) => r.orderCakeText ?? "" },
+  {
+    key: "orderDeliveryDate",
+    label: "تاریخ تحویل سفارش",
+    width: 1.3,
+    text: (r) => dateText(r.orderDeliveryDate),
+    raw: (r) => dateText(r.orderDeliveryDate),
+  },
+  { key: "orderDeliveryTime", label: "ساعت تحویل سفارش", width: 1.2, text: (r) => r.orderDeliveryTime ?? "", raw: (r) => r.orderDeliveryTime ?? "" },
+  { key: "recipientName", label: "تحویل‌گیرنده", width: 1.6, text: (r) => r.recipientName ?? "", raw: (r) => r.recipientName ?? "" },
+  { key: "recipientPhone", label: "تلفن تحویل‌گیرنده", width: 1.3, text: (r) => r.recipientPhone ?? "", raw: (r) => r.recipientPhone ?? "" },
   { key: "createdByName", label: "ثبت‌کننده", width: 1.2, text: (r) => r.createdByName, raw: (r) => r.createdByName },
-  { key: "createdAt", label: "تاریخ ثبت", width: 1.6, text: (r) => r.createdAt, raw: (r) => r.createdAt },
-  { key: "updatedAt", label: "آخرین ویرایش", width: 1.6, text: (r) => r.updatedAt, raw: (r) => r.updatedAt },
+  { key: "createdAt", label: "تاریخ ثبت", width: 1.6, text: (r) => dateTimeText(r.createdAt), raw: (r) => dateTimeText(r.createdAt) },
+  { key: "updatedAt", label: "آخرین ویرایش", width: 1.6, text: (r) => dateTimeText(r.updatedAt), raw: (r) => dateTimeText(r.updatedAt) },
 ];
 
 /** Picks columns the client asked for; an empty request means all columns. */

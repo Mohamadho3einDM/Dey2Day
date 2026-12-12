@@ -90,6 +90,22 @@ export interface Invoice {
   createdAt: string;
   updatedAt: string;
   items: InvoiceItem[];
+  /** Money received for this invoice, with cheque and transfer details. */
+  payments: Payment[];
+  /** Extra customer fields from the customer file, when the invoice has one. */
+  customerKind: string;
+  customerPhone2: string;
+  customerAddress: string;
+  /** The order this invoice came from, when it was made from an order. */
+  orderNumber: number | null;
+  /** Note written on the order itself; this is the report note for such invoices. */
+  orderNote: string;
+  orderTitle: string;
+  orderCakeText: string;
+  orderDeliveryDate: string;
+  orderDeliveryTime: string;
+  recipientName: string;
+  recipientPhone: string;
 }
 
 export interface InvoiceItemInput {

@@ -2,7 +2,8 @@ import { getDb } from "@/lib/db";
 import type { Actor } from "../permissions";
 import { getCustomer } from "./customers";
 import { createPayment, recalcInvoiceStatus } from "./payments";
-import type { Invoice, InvoiceInput, InvoiceItem, InvoiceStatus } from "./types";
+import type { Invoice, InvoiceInput, InvoiceItem, InvoiceStatus, Payment } from "./types";
+import { listPayments } from "./payments";
 
 interface InvoiceRow {
   id: string;
@@ -24,6 +25,17 @@ interface InvoiceRow {
   created_by_name: string;
   created_at: string;
   updated_at: string;
+  customer_kind: string | null;
+  customer_phone2: string | null;
+  customer_address: string | null;
+  order_number: number | null;
+  order_note: string | null;
+  order_title: string | null;
+  order_cake_text: string | null;
+  order_delivery_date: string | null;
+  order_delivery_time: string | null;
+  recipient_name: string | null;
+  recipient_phone: string | null;
 }
 
 interface InvoiceItemRow {
@@ -41,6 +53,11 @@ interface InvoiceItemRow {
 
 const SELECT_INVOICES = `
   SELECT i.*,
+         c.kind AS customer_kind, c.phone2 AS customer_phone2, c.address AS customer_address,
+         o.number AS order_number, o.note AS order_note, o.title AS order_title,
+         o.cake_text AS order_cake_text, o.delivery_date AS order_delivery_date,
+         o.delivery_time AS order_delivery_time, o.recipient_name AS recipient_name,
+         o.recipient_phone AS recipient_phone,
          COALESCE((
            SELECT SUM(p.amount) FROM payments p
             WHERE p.invoice_id = i.id AND p.direction = 'in'
@@ -49,7 +66,9 @@ const SELECT_INVOICES = `
            SELECT SUM(a.amount) FROM payment_allocations a
             WHERE a.invoice_id = i.id
          ), 0) AS paid
-    FROM invoices i`;
+    FROM invoices i
+    LEFT JOIN customers c ON c.id = i.customer_id
+    LEFT JOIN orders o ON o.invoice_id = i.id`;
 
 function mapItem(row: InvoiceItemRow): InvoiceItem {
   return {
@@ -66,7 +85,7 @@ function mapItem(row: InvoiceItemRow): InvoiceItem {
   };
 }
 
-function mapInvoice(row: InvoiceRow, items: InvoiceItem[] = []): Invoice {
+function mapInvoice(row: InvoiceRow, items: InvoiceItem[] = [], payments: Payment[] = []): Invoice {
   const total = Number(row.total);
   const paid = Number(row.paid ?? 0);
   return {
@@ -91,6 +110,18 @@ function mapInvoice(row: InvoiceRow, items: InvoiceItem[] = []): Invoice {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     items,
+    payments,
+    customerKind: row.customer_kind ?? "",
+    customerPhone2: row.customer_phone2 ?? "",
+    customerAddress: row.customer_address ?? "",
+    orderNumber: row.order_number === null || row.order_number === undefined ? null : Number(row.order_number),
+    orderNote: row.order_note ?? "",
+    orderTitle: row.order_title ?? "",
+    orderCakeText: row.order_cake_text ?? "",
+    orderDeliveryDate: row.order_delivery_date ?? "",
+    orderDeliveryTime: row.order_delivery_time ?? "",
+    recipientName: row.recipient_name ?? "",
+    recipientPhone: row.recipient_phone ?? "",
   };
 }
 
@@ -149,7 +180,41 @@ export async function listInvoices(filters: InvoiceFilters = {}): Promise<Invoic
     .prepare(sql)
     .bind(...params)
     .all<InvoiceRow>();
-  return results.map((row) => mapInvoice(row));
+  const invoices = results.map((row) => mapInvoice(row));
+  if (invoices.length === 0) return invoices;
+  // The list must carry its lines and its payments, or an export would show
+  // empty item and cheque columns. Load both in two bulk queries.
+  const placeholders = invoices.map(() => "?").join(", ");
+  const { results: itemRows } = await db
+    .prepare(
+      `SELECT * FROM invoice_items WHERE invoice_id IN (${placeholders}) ORDER BY invoice_id, sort_order ASC`,
+    )
+    .bind(...invoices.map((invoice) => invoice.id))
+    .all<InvoiceItemRow>();
+  const itemsByInvoice = new Map<string, InvoiceItem[]>();
+  for (const itemRow of itemRows) {
+    const list = itemsByInvoice.get(itemRow.invoice_id) ?? [];
+    list.push(mapItem(itemRow));
+    itemsByInvoice.set(itemRow.invoice_id, list);
+  }
+  const allPayments = await listPayments({ direction: "in" });
+  const paymentsByInvoice = new Map<string, Payment[]>();
+  for (const payment of allPayments) {
+    const targets = new Set<string>([
+      ...(payment.invoiceId ? [payment.invoiceId] : []),
+      ...payment.allocations.map((allocation) => allocation.invoiceId),
+    ]);
+    for (const targetId of targets) {
+      const list = paymentsByInvoice.get(targetId) ?? [];
+      list.push(payment);
+      paymentsByInvoice.set(targetId, list);
+    }
+  }
+  return invoices.map((invoice) => ({
+    ...invoice,
+    items: itemsByInvoice.get(invoice.id) ?? [],
+    payments: paymentsByInvoice.get(invoice.id) ?? [],
+  }));
 }
 
 export async function getInvoice(id: string): Promise<Invoice | null> {
@@ -165,7 +230,12 @@ export async function getInvoice(id: string): Promise<Invoice | null> {
     .bind(id)
     .all<InvoiceItemRow>();
 
-  return mapInvoice(row, results.map(mapItem));
+  // Only the part that settles this invoice.
+  const linked = (await listPayments({ direction: "in", invoiceId: id })).map((payment) => {
+    const share = payment.allocations.find((allocation) => allocation.invoiceId === id)?.amount;
+    return share === undefined ? payment : { ...payment, amount: share };
+  });
+  return mapInvoice(row, results.map(mapItem), linked);
 }
 
 async function nextNumber(table: "invoices" | "orders"): Promise<number> {

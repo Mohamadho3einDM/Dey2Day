@@ -7,6 +7,15 @@ const INTL_LOCALE: Record<Locale, string> = {
 };
 
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+const dateTimeFormatter = new Intl.DateTimeFormat("fa-IR", {
+  timeZone: "Asia/Tehran",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 
 function dateFormatter(locale: Locale): Intl.DateTimeFormat {
@@ -41,6 +50,16 @@ export function formatNumber(value: number, locale: Locale = "fa"): string {
 /** Formats an ISO date as a Jalali Persian date. */
 export function formatFaDate(value: string | null | undefined): string {
   return formatDate(value, "fa");
+}
+
+/** Formats a stored timestamp (ISO) as a Jalali date with the time of day. */
+export function formatFaDateTime(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return formatDate(value, "fa");
+  const parts = dateTimeFormatter.formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("day")} ${get("month")} ${get("year")} - ${get("hour")}:${get("minute")}`;
 }
 
 /** Formats a number with Persian digits and separators. */

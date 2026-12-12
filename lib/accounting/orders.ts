@@ -285,16 +285,14 @@ export async function convertOrderToInvoice(
     return { ok: false, error: "ابتدا مبلغ توافق‌شده را در سفارش ثبت کنید.", status: 400 };
   }
 
-  const detail = order.items
-    .map((item) => `${item.quantity} × ${item.title}`)
-    .join(" — ");
-
+  // Only the note the customer wrote on the order. The items live in their
+  // own invoice lines, not inside the note text.
   const result = await createInvoice({
     customerId: order.customerId,
     customerName: order.customerName,
     customerPhone: order.customerPhone,
     issueDate: todayIso(),
-    note: `از سفارش شمارهٔ ${order.number}${detail ? ` — ${detail}` : ""}`,
+    note: order.note,
     discount: order.discount,
     withTax: order.withTax,
     paid: Math.min(order.deposit, order.agreedPrice),
