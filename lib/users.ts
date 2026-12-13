@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { TxAbort, type MySqlDatabase } from "./mysql";
 import { hashPassword, matchesPasswordHash } from "./admin-password";
 import {
   PERMISSIONS,
@@ -223,8 +224,7 @@ export async function createUser(input: UserInput): Promise<UserMutation> {
 }
 
 /** Active owners other than this one; the last owner cannot be locked out. */
-async function otherActiveOwners(id: string): Promise<number> {
-  const db = await getDb();
+async function otherActiveOwnersOn(db: MySqlDatabase, id: string): Promise<number> {
   const row = await db
     .prepare(
       "SELECT COUNT(*) AS count FROM admin_users WHERE role = 'owner' AND is_active = 1 AND id <> ?",
@@ -238,57 +238,95 @@ export async function updateUser(
   id: string,
   patch: Partial<UserInput>,
 ): Promise<UserMutation> {
-  const existing = await getUserById(id);
-  if (!existing) return { ok: false, error: "کاربر پیدا نشد.", status: 404 };
-
-  if (patch.username && patch.username !== existing.username) {
-    const taken = await findUserByUsername(patch.username);
-    if (taken) return { ok: false, error: "این نام کاربری قبلاً ثبت شده است.", status: 409 };
-  }
-
-  const role = patch.role ?? existing.role;
-  const isActive = patch.isActive ?? existing.isActive;
-  const losesOwner = existing.role === "owner" && (!isActive || role !== "owner");
-  if (losesOwner && (await otherActiveOwners(id)) === 0) {
-    return {
-      ok: false,
-      error: "این تنها مدیر فعال است؛ ابتدا مدیر دیگری بسازید.",
-      status: 409,
-    };
-  }
-
-  const permissions =
-    role === "owner" ? [...PERMISSIONS] : (patch.permissions ?? existing.permissions);
   const db = await getDb();
-  const sets = [
-    "username = ?",
-    "name = ?",
-    "role = ?",
-    "permissions = ?",
-    "is_active = ?",
-    "updated_at = ?",
-  ];
-  const values: unknown[] = [
-    patch.username ?? existing.username,
-    patch.name ?? existing.name,
-    role,
-    JSON.stringify(permissions),
-    isActive ? 1 : 0,
-    new Date().toISOString(),
-  ];
+  return db.withTransaction(async (tx) => {
+    const existingRow = await tx
+      .prepare("SELECT * FROM admin_users WHERE id = ? FOR UPDATE")
+      .bind(id)
+      .first<UserRow>();
+    if (!existingRow) {
+      throw new TxAbort<UserMutation>({ ok: false, error: "کاربر پیدا نشد.", status: 404 });
+    }
+    const existing = mapUser(existingRow);
 
-  if (patch.password) {
-    sets.push("password_hash = ?");
-    values.push(await hashPassword(patch.password));
-  }
+    if (patch.username && patch.username !== existing.username) {
+      const taken = await tx
+        .prepare("SELECT id FROM admin_users WHERE username = ? AND id <> ?")
+        .bind(patch.username, id)
+        .first<{ id: string }>();
+      if (taken) {
+        throw new TxAbort<UserMutation>({
+          ok: false,
+          error: "این نام کاربری قبلاً ثبت شده است.",
+          status: 409,
+        });
+      }
+    }
 
-  values.push(id);
-  await db
-    .prepare(`UPDATE admin_users SET ${sets.join(", ")} WHERE id = ?`)
-    .bind(...values)
-    .run();
+    const role = patch.role ?? existing.role;
+    const isActive = patch.isActive ?? existing.isActive;
+    const losesOwner = existing.role === "owner" && (!isActive || role !== "owner");
+    if (losesOwner && (await otherActiveOwnersOn(tx, id)) === 0) {
+      throw new TxAbort<UserMutation>({
+        ok: false,
+        error: "این تنها مدیر فعال است؛ ابتدا مدیر دیگری بسازید.",
+        status: 409,
+      });
+    }
 
-  const updated = await getUserById(id);
-  if (!updated) return { ok: false, error: "ویرایش کاربر ناموفق بود.", status: 500 };
-  return { ok: true, user: updated };
+    const permissions =
+      role === "owner" ? [...PERMISSIONS] : (patch.permissions ?? existing.permissions);
+    const sets = [
+      "username = ?",
+      "name = ?",
+      "role = ?",
+      "permissions = ?",
+      "is_active = ?",
+      "updated_at = ?",
+    ];
+    const values: unknown[] = [
+      patch.username ?? existing.username,
+      patch.name ?? existing.name,
+      role,
+      JSON.stringify(permissions),
+      isActive ? 1 : 0,
+      new Date().toISOString(),
+    ];
+
+    if (patch.password) {
+      sets.push("password_hash = ?");
+      values.push(await hashPassword(patch.password));
+    }
+
+    values.push(id);
+    try {
+      await tx
+        .prepare(`UPDATE admin_users SET ${sets.join(", ")} WHERE id = ?`)
+        .bind(...values)
+        .run();
+    } catch (error) {
+      const errno = (error as { errno?: number })?.errno;
+      if (errno === 1062) {
+        throw new TxAbort<UserMutation>({
+          ok: false,
+          error: "این نام کاربری قبلاً ثبت شده است.",
+          status: 409,
+        });
+      }
+      throw error;
+    }
+
+    const updatedRow = await tx
+      .prepare("SELECT * FROM admin_users WHERE id = ?")
+      .bind(id)
+      .first<UserRow>();
+    if (!updatedRow) {
+      throw new TxAbort<UserMutation>({
+        ok: false,
+        error: "ویرایش کاربر ناموفق بود.",
+        status: 500,
+      });
+    }
+    return { ok: true, user: mapUser(updatedRow) } satisfies UserMutation;
+  });
 }

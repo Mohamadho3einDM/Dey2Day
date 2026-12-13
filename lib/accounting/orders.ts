@@ -1,6 +1,8 @@
 import { getDb } from "@/lib/db";
+import { TxAbort } from "@/lib/mysql";
 import type { Actor } from "../permissions";
-import { createInvoice } from "./invoices";
+import { createInvoiceOn } from "./invoices";
+import { nextSequenceNumber } from "./schema";
 import type {
   CakeOrder,
   CakeOrderInput,
@@ -184,6 +186,10 @@ export async function getOrder(id: string): Promise<CakeOrder | null> {
   return row ? mapOrder(row) : null;
 }
 
+/**
+ * Creates an order. The number comes from the sequence table inside the
+ * transaction, so two requests can never take the same one.
+ */
 export async function createOrder(
   input: CakeOrderInput,
   actor?: Actor,
@@ -191,56 +197,59 @@ export async function createOrder(
   const db = await getDb();
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  const numberRow = await db
-    .prepare("SELECT COALESCE(MAX(number), 0) + 1 AS next FROM orders")
-    .first<{ next: number }>();
-  const number = Number(numberRow?.next ?? 1);
 
-  await db
-    .prepare(
-      `INSERT INTO orders
-         (id, number, customer_id, customer_name, customer_phone, recipient_name,
-          recipient_phone, category, title, flavor, weight_grams, layers, cake_text, items,
-          order_date, delivery_date, delivery_time, agreed_price, discount, with_tax,
-          deposit, deposit_method, carry_previous, status, note,
-          created_by, created_by_name, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?, ?, ?)`
-    )
-    .bind(
-      id,
-      number,
-      input.customerId,
-      input.customerName,
-      input.customerPhone,
-      input.recipientName,
-      input.recipientPhone,
-      input.category,
-      input.title,
-      input.flavor,
-      input.weightGrams,
-      input.layers,
-      input.cakeText,
-      JSON.stringify(input.items),
-      todayIso(),
-      input.deliveryDate,
-      input.deliveryTime,
-      input.agreedPrice,
-      input.discount,
-      input.withTax ? 1 : 0,
-      input.deposit,
-      input.depositMethod,
-      input.carryPrevious ? 1 : 0,
-      input.note,
-      actor?.id ?? "",
-      actor?.name ?? "",
-      now,
-      now,
-    )
-    .run();
+  return db.withTransaction(async (tx) => {
+    const number = await nextSequenceNumber(tx, "orders");
 
-  const created = await getOrder(id);
-  if (!created) throw new Error("سفارش ثبت شد اما بازیابی نشد.");
-  return created;
+    await tx
+      .prepare(
+        `INSERT INTO orders
+           (id, number, customer_id, customer_name, customer_phone, recipient_name,
+            recipient_phone, category, title, flavor, weight_grams, layers, cake_text, items,
+            order_date, delivery_date, delivery_time, agreed_price, discount, with_tax,
+            deposit, deposit_method, carry_previous, status, note,
+            created_by, created_by_name, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        id,
+        number,
+        input.customerId,
+        input.customerName,
+        input.customerPhone,
+        input.recipientName,
+        input.recipientPhone,
+        input.category,
+        input.title,
+        input.flavor,
+        input.weightGrams,
+        input.layers,
+        input.cakeText,
+        JSON.stringify(input.items),
+        todayIso(),
+        input.deliveryDate,
+        input.deliveryTime,
+        input.agreedPrice,
+        input.discount,
+        input.withTax ? 1 : 0,
+        input.deposit,
+        input.depositMethod,
+        input.carryPrevious ? 1 : 0,
+        input.note,
+        actor?.id ?? "",
+        actor?.name ?? "",
+        now,
+        now,
+      )
+      .run();
+
+    const row = await tx
+      .prepare(`${SELECT_ORDERS} WHERE o.id = ?`)
+      .bind(id)
+      .first<OrderRow>();
+    if (!row) throw new TxAbort<OrderConversion>({ ok: false, error: "سفارش ثبت شد اما بازیابی نشد.", status: 500 });
+    return mapOrder(row);
+  });
 }
 
 export async function updateOrderStatus(
@@ -248,14 +257,24 @@ export async function updateOrderStatus(
   status: OrderStatus,
 ): Promise<CakeOrder | null> {
   const db = await getDb();
-  const existing = await getOrder(id);
-  if (!existing) return null;
+  return db.withTransaction(async (tx) => {
+    const row = await tx
+      .prepare("SELECT id FROM orders WHERE id = ? FOR UPDATE")
+      .bind(id)
+      .first<{ id: string }>();
+    if (!row) return null;
 
-  await db
-    .prepare("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?")
-    .bind(status, new Date().toISOString(), id)
-    .run();
-  return getOrder(id);
+    await tx
+      .prepare("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?")
+      .bind(status, new Date().toISOString(), id)
+      .run();
+
+    const updated = await tx
+      .prepare(`${SELECT_ORDERS} WHERE o.id = ?`)
+      .bind(id)
+      .first<OrderRow>();
+    return updated ? mapOrder(updated) : null;
+  });
 }
 
 export async function deleteOrder(id: string): Promise<boolean> {
@@ -270,60 +289,78 @@ export type OrderConversion =
 
 /**
  * Turns a custom cake order into a sales invoice and keeps the deposit as the
- * first payment. The order keeps its own record for the production timeline.
+ * first payment. The conversion and the link back to the order happen in one
+ * transaction, and the order row is locked, so a second click cannot make a
+ * second invoice for the same order.
  */
 export async function convertOrderToInvoice(
   id: string,
   actor?: Actor,
 ): Promise<OrderConversion> {
-  const order = await getOrder(id);
-  if (!order) return { ok: false, error: "سفارش پیدا نشد.", status: 404 };
-  if (order.invoiceId) {
-    return { ok: false, error: "برای این سفارش قبلاً فاکتور ساخته شده است.", status: 409 };
-  }
-  if (order.agreedPrice <= 0) {
-    return { ok: false, error: "ابتدا مبلغ توافق‌شده را در سفارش ثبت کنید.", status: 400 };
-  }
-
-  // Only the note the customer wrote on the order. The items live in their
-  // own invoice lines, not inside the note text.
-  const result = await createInvoice({
-    customerId: order.customerId,
-    customerName: order.customerName,
-    customerPhone: order.customerPhone,
-    issueDate: todayIso(),
-    note: order.note,
-    discount: order.discount,
-    withTax: order.withTax,
-    paid: Math.min(order.deposit, order.agreedPrice),
-    carryPrevious: order.carryPrevious,
-    method: order.depositMethod,
-    cheque: {
-      chequeNumber: "",
-      chequeBank: "",
-      chequeOwner: "",
-      chequeNationalId: "",
-      chequeDate: "",
-    },
-    transfer: { transferCard: "", transferTracking: "" },
-    status: "issued",
-    items: order.items.map((item) => ({
-      productId: item.productId,
-      title: item.title,
-      unit: "عدد",
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      discount: 0,
-    })),
-  }, actor);
-
-  if (!result.ok) return { ok: false, error: result.error, status: result.status };
-
   const db = await getDb();
-  await db
-    .prepare("UPDATE orders SET invoice_id = ?, updated_at = ? WHERE id = ?")
-    .bind(result.invoice.id, new Date().toISOString(), id)
-    .run();
+  return db.withTransaction(async (tx) => {
+    const row = await tx
+      .prepare("SELECT * FROM orders WHERE id = ? FOR UPDATE")
+      .bind(id)
+      .first<OrderRow>();
+    if (!row) {
+      throw new TxAbort<OrderConversion>({ ok: false, error: "سفارش پیدا نشد.", status: 404 });
+    }
+    const order = mapOrder(row);
+    if (order.invoiceId) {
+      throw new TxAbort<OrderConversion>({
+        ok: false,
+        error: "برای این سفارش قبلاً فاکتور ساخته شده است.",
+        status: 409,
+      });
+    }
+    if (order.agreedPrice <= 0) {
+      throw new TxAbort<OrderConversion>({
+        ok: false,
+        error: "ابتدا مبلغ توافق‌شده را در سفارش ثبت کنید.",
+        status: 400,
+      });
+    }
 
-  return { ok: true, invoiceNumber: result.invoice.number };
+    // Only the note the customer wrote on the order. The items live in their
+    // own invoice lines, not inside the note text.
+    const result = await createInvoiceOn(tx, {
+      customerId: order.customerId,
+      customerName: order.customerName,
+      customerPhone: order.customerPhone,
+      issueDate: todayIso(),
+      note: order.note,
+      discount: order.discount,
+      withTax: order.withTax,
+      paid: Math.min(order.deposit, order.agreedPrice),
+      carryPrevious: order.carryPrevious,
+      method: order.depositMethod,
+      cheque: {
+        chequeNumber: "",
+        chequeBank: "",
+        chequeOwner: "",
+        chequeNationalId: "",
+        chequeDate: "",
+      },
+      transfer: { transferCard: "", transferTracking: "" },
+      status: "issued",
+      items: order.items.map((item) => ({
+        productId: item.productId,
+        title: item.title,
+        unit: "عدد",
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        discount: 0,
+      })),
+    }, actor);
+
+    if (!result.ok) throw new TxAbort<OrderConversion>(result);
+
+    await tx
+      .prepare("UPDATE orders SET invoice_id = ?, updated_at = ? WHERE id = ?")
+      .bind(result.invoice.id, new Date().toISOString(), id)
+      .run();
+
+    return { ok: true, invoiceNumber: result.invoice.number } satisfies OrderConversion;
+  });
 }

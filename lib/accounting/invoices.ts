@@ -1,7 +1,9 @@
 import { getDb } from "@/lib/db";
+import { TxAbort, type MySqlDatabase } from "@/lib/mysql";
 import type { Actor } from "../permissions";
-import { getCustomer } from "./customers";
-import { createPayment, recalcInvoiceStatus } from "./payments";
+import { getCustomer, getCustomerOn } from "./customers";
+import { createPaymentOn, recalcInvoiceStatusOn } from "./payments";
+import { nextSequenceNumber } from "./schema";
 import type { Invoice, InvoiceInput, InvoiceItem, InvoiceStatus, Payment } from "./types";
 import { listPayments } from "./payments";
 
@@ -238,14 +240,6 @@ export async function getInvoice(id: string): Promise<Invoice | null> {
   return mapInvoice(row, results.map(mapItem), linked);
 }
 
-async function nextNumber(table: "invoices" | "orders"): Promise<number> {
-  const db = await getDb();
-  const row = await db
-    .prepare(`SELECT COALESCE(MAX(number), 0) + 1 AS next FROM ${table}`)
-    .first<{ next: number }>();
-  return Number(row?.next ?? 1);
-}
-
 /** Subtotal, invoice discount, 10 percent tax and total, in whole Toman. */
 export function priceInvoice(input: InvoiceInput): {
   subtotal: number;
@@ -267,7 +261,7 @@ export function priceInvoice(input: InvoiceInput): {
 }
 
 function itemStatements(
-  db: Awaited<ReturnType<typeof getDb>>,
+  db: MySqlDatabase,
   invoiceId: string,
   input: InvoiceInput,
 ) {
@@ -299,86 +293,198 @@ export type InvoiceMutation =
   | { ok: true; invoice: Invoice }
   | { ok: false; error: string; status: number };
 
+/** Transactional form of `createInvoice`; joins the caller's transaction. */
+export async function createInvoiceOn(
+  db: MySqlDatabase,
+  input: InvoiceInput,
+  actor?: Actor,
+): Promise<InvoiceMutation> {
+  return db.withTransaction((tx) => createInvoiceTx(tx, input, actor));
+}
+
+/**
+ * Creates an invoice (and its first payment, when one is given) in one
+ * transaction: either the invoice, its lines and its payment all exist, or
+ * none of them does. The number comes from the sequence table, so two
+ * requests can never take the same one.
+ */
 export async function createInvoice(
   input: InvoiceInput,
   actor?: Actor,
 ): Promise<InvoiceMutation> {
   const db = await getDb();
+  return db.withTransaction((tx) => createInvoiceTx(tx, input, actor));
+}
+
+async function createInvoiceTx(
+  tx: MySqlDatabase,
+  input: InvoiceInput,
+  actor?: Actor,
+): Promise<InvoiceMutation> {
   const id = crypto.randomUUID();
-  const number = await nextNumber("invoices");
-  const { subtotal, tax, total } = priceInvoice(input);
   const now = new Date().toISOString();
+  const { subtotal, tax, total } = priceInvoice(input);
   const status: InvoiceStatus = input.status === "draft" ? "draft" : "issued";
 
-  // A fixed customer is the source of truth: name, code and phone come from
-  // the customer file, not from what the browser sent.
-  const customer = input.customerId ? await getCustomer(input.customerId) : null;
-  const customerName = customer?.name ?? input.customerName;
-  const customerPhone = customer?.phone ?? input.customerPhone;
-  const customerCode = customer?.code ?? "";
-  // Snapshot of what the customer already owed (or had in credit) before
-  // this invoice, so the paper copy keeps the same number forever.
-  const previousBalance = customer?.balance ?? 0;
-  // When the owner adds the old balance to this invoice, the first payment may
-  // cover both; the older invoices are closed by the payment allocations.
-  const carryPrevious = input.carryPrevious && previousBalance > 0;
-  const payable = carryPrevious ? total + previousBalance : total;
+  const number = await nextSequenceNumber(tx, "invoices");
 
-  await db.batch([
-    db
-      .prepare(
-        `INSERT INTO invoices
-           (id, number, customer_id, customer_name, customer_code, customer_phone,
-            issue_date, note, subtotal, discount, tax, total, previous_balance,
-            carry_previous, status, created_by, created_by_name, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        id,
-        number,
-        input.customerId,
-        customerName,
-        customerCode,
-        customerPhone,
-        input.issueDate,
-        input.note,
-        subtotal,
-        input.discount,
-        tax,
-        total,
-        previousBalance,
-        carryPrevious ? 1 : 0,
-        status,
-        actor?.id ?? "",
-        actor?.name ?? "",
-        now,
-        now,
-      ),
-    ...itemStatements(db, id, input),
-  ]);
+    // A fixed customer is the source of truth: name, code and phone come from
+    // the customer file, not from what the browser sent.
+    const customer = input.customerId ? await getCustomerOn(tx, input.customerId) : null;
+    const customerName = customer?.name ?? input.customerName;
+    const customerPhone = customer?.phone ?? input.customerPhone;
+    const customerCode = customer?.code ?? "";
+    // Snapshot of what the customer already owed (or had in credit) before
+    // this invoice, so the paper copy keeps the same number forever.
+    const previousBalance = customer?.balance ?? 0;
+    // When the owner adds the old balance to this invoice, the first payment may
+    // cover both; the older invoices are closed by the payment allocations.
+    const carryPrevious = input.carryPrevious && previousBalance > 0;
+    const payable = carryPrevious ? total + previousBalance : total;
 
-  if (input.paid > 0 && status === "issued") {
-    const payment = await createPayment({
-      direction: "in",
-      amount: Math.min(input.paid, payable),
-      method: input.method,
-      ...input.cheque,
-      ...input.transfer,
-      paidAt: input.issueDate,
-      invoiceId: id,
-      customerId: input.customerId,
-      title: `پرداخت اولیه فاکتور ${number}`,
-      note: "",
-    }, actor);
-    if (!payment.ok) {
-      await db.prepare("DELETE FROM invoices WHERE id = ?").bind(id).run();
-      return { ok: false, error: payment.error, status: payment.status };
+    await tx.batch([
+      tx
+        .prepare(
+          `INSERT INTO invoices
+             (id, number, customer_id, customer_name, customer_code, customer_phone,
+              issue_date, note, subtotal, discount, tax, total, previous_balance,
+              carry_previous, status, created_by, created_by_name, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          id,
+          number,
+          input.customerId,
+          customerName,
+          customerCode,
+          customerPhone,
+          input.issueDate,
+          input.note,
+          subtotal,
+          input.discount,
+          tax,
+          total,
+          previousBalance,
+          carryPrevious ? 1 : 0,
+          status,
+          actor?.id ?? "",
+          actor?.name ?? "",
+          now,
+          now,
+        ),
+      ...itemStatements(tx, id, input),
+    ]);
+
+    if (input.paid > 0 && status === "issued") {
+      const payment = await createPaymentOn(tx, {
+        direction: "in",
+        amount: Math.min(input.paid, payable),
+        method: input.method,
+        ...input.cheque,
+        ...input.transfer,
+        paidAt: input.issueDate,
+        invoiceId: id,
+        customerId: input.customerId,
+        title: `پرداخت اولیه فاکتور ${number}`,
+        note: "",
+      }, actor);
+      if (!payment.ok) throw new TxAbort(payment);
     }
-  }
 
-  const created = await getInvoice(id);
-  if (!created) return { ok: false, error: "ثبت فاکتور ناموفق بود.", status: 500 };
-  return { ok: true, invoice: created };
+    const row = await tx
+      .prepare(`${SELECT_INVOICES} WHERE i.id = ?`)
+      .bind(id)
+      .first<InvoiceRow>();
+    if (!row) {
+      throw new TxAbort<InvoiceMutation>({
+        ok: false,
+        error: "ثبت فاکتور ناموفق بود.",
+        status: 500,
+      });
+    }
+    const { results } = await tx
+      .prepare("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order ASC")
+      .bind(id)
+      .all<InvoiceItemRow>();
+    const linked = (await listPaymentsOn(tx, id)).map((payment) => {
+      const share = payment.allocations.find((allocation) => allocation.invoiceId === id)?.amount;
+      return share === undefined ? payment : { ...payment, amount: share };
+    });
+    return { ok: true, invoice: mapInvoice(row, results.map(mapItem), linked) } satisfies InvoiceMutation;
+}
+
+/** Payments linked to one invoice, through this handle. */
+async function listPaymentsOn(tx: MySqlDatabase, invoiceId: string): Promise<Payment[]> {
+  const { results: rows } = await tx
+    .prepare(
+      `SELECT p.id, p.direction, p.amount, p.method, p.cheque_number, p.cheque_bank,
+              p.cheque_owner, p.cheque_national_id, p.cheque_date, p.transfer_card,
+              p.transfer_tracking, p.paid_at, p.invoice_id, i.number AS invoice_number,
+              p.customer_id, c.name AS customer_name, p.title, p.note,
+              p.created_by_name, p.created_at
+         FROM payments p
+         LEFT JOIN invoices i ON i.id = p.invoice_id
+         LEFT JOIN customers c ON c.id = COALESCE(p.customer_id, i.customer_id)
+        WHERE p.direction = 'in'
+          AND (p.invoice_id = ?
+               OR EXISTS (SELECT 1 FROM payment_allocations a
+                           WHERE a.payment_id = p.id AND a.invoice_id = ?))
+        ORDER BY p.paid_at DESC, p.created_at DESC`,
+    )
+    .bind(invoiceId, invoiceId)
+    .all<{
+      id: string; direction: "in" | "out"; amount: number;
+      method: Payment["method"]; cheque_number: string; cheque_bank: string;
+      cheque_owner: string; cheque_national_id: string; cheque_date: string;
+      transfer_card: string; transfer_tracking: string; paid_at: string;
+      invoice_id: string | null; invoice_number: number | null;
+      customer_id: string | null; customer_name: string | null;
+      title: string; note: string; created_by_name: string; created_at: string;
+    }>();
+  const payments: Payment[] = rows.map((row) => ({
+    id: row.id,
+    direction: row.direction,
+    amount: Number(row.amount),
+    method: row.method,
+    chequeNumber: row.cheque_number ?? "",
+    chequeBank: row.cheque_bank ?? "",
+    chequeOwner: row.cheque_owner ?? "",
+    chequeNationalId: row.cheque_national_id ?? "",
+    chequeDate: row.cheque_date ?? "",
+    transferCard: row.transfer_card ?? "",
+    transferTracking: row.transfer_tracking ?? "",
+    paidAt: row.paid_at,
+    invoiceId: row.invoice_id,
+    invoiceNumber: row.invoice_number === null ? null : Number(row.invoice_number),
+    allocations: [],
+    customerId: row.customer_id,
+    customerName: row.customer_name,
+    title: row.title,
+    note: row.note,
+    createdByName: row.created_by_name ?? "",
+    createdAt: row.created_at,
+  }));
+  if (payments.length === 0) return payments;
+  const placeholders = payments.map(() => "?").join(", ");
+  const { results: allocations } = await tx
+    .prepare(
+      `SELECT a.payment_id, a.invoice_id, a.amount, i.number AS invoice_number
+         FROM payment_allocations a
+         LEFT JOIN invoices i ON i.id = a.invoice_id
+        WHERE a.payment_id IN (${placeholders})`,
+    )
+    .bind(...payments.map((payment) => payment.id))
+    .all<{ payment_id: string; invoice_id: string; amount: number; invoice_number: number | null }>();
+  for (const payment of payments) {
+    payment.allocations = allocations
+      .filter((row) => row.payment_id === payment.id)
+      .map((row) => ({
+        invoiceId: row.invoice_id,
+        invoiceNumber: row.invoice_number === null ? null : Number(row.invoice_number),
+        amount: Number(row.amount),
+      }));
+  }
+  return payments;
 }
 
 /** Only a draft can be rewritten; a final invoice is corrected by canceling it. */
@@ -388,99 +494,137 @@ export async function updateDraftInvoice(
   actor?: Actor,
 ): Promise<InvoiceMutation> {
   const db = await getDb();
-  const existing = await getInvoice(id);
-  if (!existing) return { ok: false, error: "فاکتور پیدا نشد.", status: 404 };
-  if (existing.status !== "draft") {
-    return {
-      ok: false,
-      error: "فاکتور قطعی‌شده ویرایش نمی‌شود؛ آن را لغو کنید و فاکتور تازه بزنید.",
-      status: 409,
-    };
-  }
-
   const { subtotal, tax, total } = priceInvoice(input);
   const now = new Date().toISOString();
-  const customer = input.customerId ? await getCustomer(input.customerId) : null;
 
-  await db.batch([
-    db
-      .prepare(
-        `UPDATE invoices SET customer_id = ?, customer_name = ?, customer_code = ?,
-           customer_phone = ?, issue_date = ?, note = ?, subtotal = ?, discount = ?,
-           tax = ?, total = ?, previous_balance = ?, carry_previous = ?, status = ?,
-           updated_at = ?
-         WHERE id = ?`
-      )
-      .bind(
-        input.customerId,
-        customer?.name ?? input.customerName,
-        customer?.code ?? "",
-        customer?.phone ?? input.customerPhone,
-        input.issueDate,
-        input.note,
-        subtotal,
-        input.discount,
-        tax,
-        total,
-        customer?.balance ?? 0,
-        input.carryPrevious && (customer?.balance ?? 0) > 0 ? 1 : 0,
-        input.status === "draft" ? "draft" : "issued",
-        now,
-        id,
-      ),
-    db.prepare("DELETE FROM invoice_items WHERE invoice_id = ?").bind(id),
-    ...itemStatements(db, id, input),
-  ]);
+  return db.withTransaction(async (tx) => {
+    // Lock the row first: two open edits cannot both rewrite the draft.
+    const locked = await tx
+      .prepare("SELECT number, status FROM invoices WHERE id = ? FOR UPDATE")
+      .bind(id)
+      .first<{ number: number; status: string }>();
+    if (!locked) {
+      throw new TxAbort<InvoiceMutation>({ ok: false, error: "فاکتور پیدا نشد.", status: 404 });
+    }
+    if (locked.status !== "draft") {
+      throw new TxAbort<InvoiceMutation>({
+        ok: false,
+        error: "فاکتور قطعی‌شده ویرایش نمی‌شود؛ آن را لغو کنید و فاکتور تازه بزنید.",
+        status: 409,
+      });
+    }
 
-  if (input.status === "issued" && input.paid > 0) {
-    const payment = await createPayment({
-      direction: "in",
-      amount: Math.min(input.paid, total),
-      method: input.method,
-      ...input.cheque,
-      ...input.transfer,
-      paidAt: input.issueDate,
-      invoiceId: id,
-      customerId: input.customerId,
-      title: `پرداخت فاکتور ${existing.number}`,
-      note: "",
-    }, actor);
-    if (!payment.ok) return { ok: false, error: payment.error, status: payment.status };
-  } else {
-    await recalcInvoiceStatus(id);
-  }
+    const customer = input.customerId ? await getCustomerOn(tx, input.customerId) : null;
 
-  const updated = await getInvoice(id);
-  if (!updated) return { ok: false, error: "ویرایش فاکتور ناموفق بود.", status: 500 };
-  return { ok: true, invoice: updated };
+    await tx.batch([
+      tx
+        .prepare(
+          `UPDATE invoices SET customer_id = ?, customer_name = ?, customer_code = ?,
+             customer_phone = ?, issue_date = ?, note = ?, subtotal = ?, discount = ?,
+             tax = ?, total = ?, previous_balance = ?, carry_previous = ?, status = ?,
+             updated_at = ?
+           WHERE id = ?`
+        )
+        .bind(
+          input.customerId,
+          customer?.name ?? input.customerName,
+          customer?.code ?? "",
+          customer?.phone ?? input.customerPhone,
+          input.issueDate,
+          input.note,
+          subtotal,
+          input.discount,
+          tax,
+          total,
+          customer?.balance ?? 0,
+          input.carryPrevious && (customer?.balance ?? 0) > 0 ? 1 : 0,
+          input.status === "draft" ? "draft" : "issued",
+          now,
+          id,
+        ),
+      tx.prepare("DELETE FROM invoice_items WHERE invoice_id = ?").bind(id),
+      ...itemStatements(tx, id, input),
+    ]);
+
+    if (input.status === "issued" && input.paid > 0) {
+      const payment = await createPaymentOn(tx, {
+        direction: "in",
+        amount: Math.min(input.paid, total),
+        method: input.method,
+        ...input.cheque,
+        ...input.transfer,
+        paidAt: input.issueDate,
+        invoiceId: id,
+        customerId: input.customerId,
+        title: `پرداخت فاکتور ${locked.number}`,
+        note: "",
+      }, actor);
+      if (!payment.ok) throw new TxAbort(payment);
+    } else {
+      await recalcInvoiceStatusOn(tx, id);
+    }
+
+    const row = await tx
+      .prepare(`${SELECT_INVOICES} WHERE i.id = ?`)
+      .bind(id)
+      .first<InvoiceRow>();
+    if (!row) {
+      throw new TxAbort<InvoiceMutation>({
+        ok: false,
+        error: "ویرایش فاکتور ناموفق بود.",
+        status: 500,
+      });
+    }
+    const { results } = await tx
+      .prepare("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order ASC")
+      .bind(id)
+      .all<InvoiceItemRow>();
+    const linked = (await listPaymentsOn(tx, id)).map((payment) => {
+      const share = payment.allocations.find((allocation) => allocation.invoiceId === id)?.amount;
+      return share === undefined ? payment : { ...payment, amount: share };
+    });
+    return { ok: true, invoice: mapInvoice(row, results.map(mapItem), linked) } satisfies InvoiceMutation;
+  });
 }
 
 export async function cancelInvoice(id: string): Promise<Invoice | null> {
   const db = await getDb();
   const existing = await getInvoice(id);
   if (!existing) return null;
-  if (existing.status === "settled" && existing.paid > 0) {
-    // Keep the money record; only block silent deletion.
-  }
 
-  await db
-    .prepare("UPDATE invoices SET status = 'canceled', updated_at = ? WHERE id = ?")
-    .bind(new Date().toISOString(), id)
-    .run();
+  await db.withTransaction(async (tx) => {
+    await tx
+      .prepare("UPDATE invoices SET status = 'canceled', updated_at = ? WHERE id = ?")
+      .bind(new Date().toISOString(), id)
+      .run();
+  });
 
   return getInvoice(id);
 }
 
 export async function deleteInvoice(id: string): Promise<boolean> {
   const db = await getDb();
-  const existing = await getInvoice(id);
-  if (!existing) return false;
-  if (existing.status !== "draft" && existing.paid > 0) return false;
+  return db.withTransaction(async (tx) => {
+    const locked = await tx
+      .prepare("SELECT status FROM invoices WHERE id = ? FOR UPDATE")
+      .bind(id)
+      .first<{ status: string }>();
+    if (!locked) return false;
 
-  await db.batch([
-    db.prepare("DELETE FROM payment_allocations WHERE invoice_id = ?").bind(id),
-    db.prepare("DELETE FROM payments WHERE invoice_id = ?").bind(id),
-    db.prepare("DELETE FROM invoices WHERE id = ?").bind(id),
-  ]);
-  return true;
+    const { first: paidRow } = { first: await tx
+      .prepare(
+        `SELECT COALESCE((SELECT SUM(amount) FROM payments WHERE invoice_id = ? AND direction = 'in'), 0)
+              + COALESCE((SELECT SUM(amount) FROM payment_allocations WHERE invoice_id = ?), 0) AS paid`,
+      )
+      .bind(id, id)
+      .first<{ paid: number }>() };
+    if (locked.status !== "draft" && Number(paidRow?.paid ?? 0) > 0) return false;
+
+    await tx.batch([
+      tx.prepare("DELETE FROM payment_allocations WHERE invoice_id = ?").bind(id),
+      tx.prepare("DELETE FROM payments WHERE invoice_id = ?").bind(id),
+      tx.prepare("DELETE FROM invoices WHERE id = ?").bind(id),
+    ]);
+    return true;
+  });
 }

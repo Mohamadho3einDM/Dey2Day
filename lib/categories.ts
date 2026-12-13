@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import type { MySqlDatabase } from "./mysql";
 
 export interface Category {
   id: string;
@@ -145,6 +146,17 @@ export async function ensureCategory(rawName: string): Promise<void> {
   if (!name) return;
 
   const db = await getDb();
+  await ensureCategoryOn(db, name);
+}
+
+/**
+ * Same insert through the caller's own handle, so a product, its category
+ * and its media land in one transaction (or none of them does).
+ */
+export async function ensureCategoryOn(db: MySqlDatabase, rawName: string): Promise<void> {
+  const name = normalizeCategoryName(rawName);
+  if (!name) return;
+
   await db
     .prepare(
       `INSERT INTO categories (id, name, is_active, sort_order, created_at)

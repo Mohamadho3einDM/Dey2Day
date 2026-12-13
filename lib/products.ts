@@ -1,5 +1,6 @@
-import { ensureCategory, listCategories } from "./categories";
+import { ensureCategoryOn, listCategories } from "./categories";
 import { getDb } from "./db";
+import type { MySqlDatabase } from "./mysql";
 import type {
   CategoryCount,
   MediaItem,
@@ -68,10 +69,17 @@ function mapProduct(row: ProductRow, media: MediaItem[]): Product {
 }
 
 async function mediaForProducts(ids: string[]): Promise<Map<string, MediaItem[]>> {
+  const db = await getDb();
+  return mediaForProductsOn(db, ids);
+}
+
+async function mediaForProductsOn(
+  db: MySqlDatabase,
+  ids: string[],
+): Promise<Map<string, MediaItem[]>> {
   const grouped = new Map<string, MediaItem[]>();
   if (ids.length === 0) return grouped;
 
-  const db = await getDb();
   const placeholders = ids.map(() => "?").join(", ");
   const { results } = await db
     .prepare(
@@ -144,6 +152,17 @@ export async function getProductById(id: string): Promise<Product | null> {
   return getProductBy("id", id, true);
 }
 
+/** Same admin lookup through the caller's own handle (transaction reads). */
+async function getProductByIdOn(db: MySqlDatabase, id: string): Promise<Product | null> {
+  const row = await db
+    .prepare("SELECT * FROM products WHERE id = ?")
+    .bind(id)
+    .first<ProductRow>();
+  if (!row) return null;
+  const media = await mediaForProductsOn(db, [row.id]);
+  return mapProduct(row, media.get(row.id) ?? []);
+}
+
 async function getProductBy(
   column: "id" | "slug",
   value: string,
@@ -199,6 +218,14 @@ export async function getArchiveStats() {
 
 async function uniqueSlug(base: string, exceptId?: string): Promise<string> {
   const db = await getDb();
+  return uniqueSlugOn(db, base, exceptId);
+}
+
+async function uniqueSlugOn(
+  db: MySqlDatabase,
+  base: string,
+  exceptId?: string,
+): Promise<string> {
   let candidate = base;
   let attempt = 2;
 
@@ -213,7 +240,7 @@ async function uniqueSlug(base: string, exceptId?: string): Promise<string> {
   }
 }
 
-function mediaStatements(db: Awaited<ReturnType<typeof getDb>>, productId: string, media: ProductInput["media"]) {
+function mediaStatements(db: MySqlDatabase, productId: string, media: ProductInput["media"]) {
   return media.map((item, index) =>
     db
       .prepare(
@@ -233,88 +260,93 @@ function mediaStatements(db: Awaited<ReturnType<typeof getDb>>, productId: strin
 export async function createProduct(input: ProductInput): Promise<Product> {
   const db = await getDb();
   const id = crypto.randomUUID();
-  const slug = await uniqueSlug(input.slug);
   const now = new Date().toISOString();
 
-  await ensureCategory(input.category);
+  return db.withTransaction(async (tx) => {
+    // Category first, then the product and its media: if the product write
+    // fails, the category insert rolls back with it.
+    await ensureCategoryOn(tx, input.category);
+    const slug = await uniqueSlugOn(tx, input.slug);
 
-  await db.batch([
-    db
-      .prepare(
-        `INSERT INTO products
-           (id, slug, title, description, category, baking_date, baking_history,
-            ingredients, is_archived, is_featured, sale_price, unit, sku,
-            created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        id,
-        slug,
-        input.title,
-        input.description,
-        input.category,
-        input.bakingDate,
-        input.bakingHistory,
-        input.ingredients,
-        input.isArchived ? 1 : 0,
-        input.isFeatured ? 1 : 0,
-        input.salePrice,
-        input.unit,
-        input.sku,
-        now,
-        now,
-      ),
-    ...mediaStatements(db, id, input.media),
-  ]);
+    await tx.batch([
+      tx
+        .prepare(
+          `INSERT INTO products
+             (id, slug, title, description, category, baking_date, baking_history,
+              ingredients, is_archived, is_featured, sale_price, unit, sku,
+              created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          id,
+          slug,
+          input.title,
+          input.description,
+          input.category,
+          input.bakingDate,
+          input.bakingHistory,
+          input.ingredients,
+          input.isArchived ? 1 : 0,
+          input.isFeatured ? 1 : 0,
+          input.salePrice,
+          input.unit,
+          input.sku,
+          now,
+          now,
+        ),
+      ...mediaStatements(tx, id, input.media),
+    ]);
 
-  const created = await getProductById(id);
-  if (!created) throw new Error("محصول ساخته شد اما بازیابی نشد.");
-  return created;
+    const created = await getProductByIdOn(tx, id);
+    if (!created) throw new Error("محصول ساخته شد اما بازیابی نشد.");
+    return created;
+  });
 }
 
 export async function updateProduct(id: string, input: ProductInput): Promise<Product | null> {
   const db = await getDb();
-  const existing = await db
-    .prepare("SELECT id FROM products WHERE id = ?")
-    .bind(id)
-    .first<{ id: string }>();
-  if (!existing) return null;
+  return db.withTransaction(async (tx) => {
+    const existing = await tx
+      .prepare("SELECT id FROM products WHERE id = ? FOR UPDATE")
+      .bind(id)
+      .first<{ id: string }>();
+    if (!existing) return null;
 
-  const slug = await uniqueSlug(input.slug, id);
-  const now = new Date().toISOString();
+    await ensureCategoryOn(tx, input.category);
+    const slug = await uniqueSlugOn(tx, input.slug, id);
+    const now = new Date().toISOString();
 
-  await ensureCategory(input.category);
+    await tx.batch([
+      tx
+        .prepare(
+          `UPDATE products SET
+             slug = ?, title = ?, description = ?, category = ?, baking_date = ?,
+             baking_history = ?, ingredients = ?, is_archived = ?, is_featured = ?,
+             sale_price = ?, unit = ?, sku = ?, updated_at = ?
+           WHERE id = ?`,
+        )
+        .bind(
+          slug,
+          input.title,
+          input.description,
+          input.category,
+          input.bakingDate,
+          input.bakingHistory,
+          input.ingredients,
+          input.isArchived ? 1 : 0,
+          input.isFeatured ? 1 : 0,
+          input.salePrice,
+          input.unit,
+          input.sku,
+          now,
+          id,
+        ),
+      tx.prepare("DELETE FROM media WHERE product_id = ?").bind(id),
+      ...mediaStatements(tx, id, input.media),
+    ]);
 
-  await db.batch([
-    db
-      .prepare(
-        `UPDATE products SET
-           slug = ?, title = ?, description = ?, category = ?, baking_date = ?,
-           baking_history = ?, ingredients = ?, is_archived = ?, is_featured = ?,
-           sale_price = ?, unit = ?, sku = ?, updated_at = ?
-         WHERE id = ?`,
-      )
-      .bind(
-        slug,
-        input.title,
-        input.description,
-        input.category,
-        input.bakingDate,
-        input.bakingHistory,
-        input.ingredients,
-        input.isArchived ? 1 : 0,
-        input.isFeatured ? 1 : 0,
-        input.salePrice,
-        input.unit,
-        input.sku,
-        now,
-        id,
-      ),
-    db.prepare("DELETE FROM media WHERE product_id = ?").bind(id),
-    ...mediaStatements(db, id, input.media),
-  ]);
-
-  return getProductById(id);
+    return getProductByIdOn(tx, id);
+  });
 }
 
 export async function setArchived(id: string, isArchived: boolean): Promise<Product | null> {

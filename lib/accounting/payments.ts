@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import { TxAbort, type MySqlDatabase } from "@/lib/mysql";
 import type { Actor } from "../permissions";
 import type { Payment, PaymentAllocation, PaymentInput } from "./types";
 
@@ -116,7 +117,7 @@ interface AllocationRow {
 
 /** Allocations of several payments, grouped by payment id. */
 async function allocationsFor(
-  db: Awaited<ReturnType<typeof getDb>>,
+  db: MySqlDatabase,
   paymentIds: string[],
 ): Promise<Map<string, PaymentAllocation[]>> {
   const grouped = new Map<string, PaymentAllocation[]>();
@@ -175,27 +176,71 @@ export async function paidForInvoice(invoiceId: string): Promise<number> {
   return Number(row?.paid ?? 0);
 }
 
+/** Same figure, read through the handle the caller is already using. */
+async function paidForInvoiceOn(db: MySqlDatabase, invoiceId: string): Promise<number> {
+  const row = await db
+    .prepare(
+      `SELECT COALESCE((
+                SELECT SUM(amount) FROM payments
+                 WHERE invoice_id = ? AND direction = 'in'
+              ), 0)
+            + COALESCE((
+                SELECT SUM(amount) FROM payment_allocations WHERE invoice_id = ?
+              ), 0) AS paid`,
+    )
+    .bind(invoiceId, invoiceId)
+    .first<{ paid: number }>();
+  return Number(row?.paid ?? 0);
+}
+
 /**
  * Recomputes an invoice status from its payments:
  * no payment → issued, partial → debt, full → settled.
- * Canceled and draft invoices keep their status.
+ * Canceled and draft invoices keep their status. One UPDATE, so the status
+ * can never disagree with the money even when two requests race.
  */
 export async function recalcInvoiceStatus(invoiceId: string): Promise<void> {
   const db = await getDb();
-  const invoice = await db
-    .prepare("SELECT total, status FROM invoices WHERE id = ?")
-    .bind(invoiceId)
-    .first<{ total: number; status: string }>();
-  if (!invoice) return;
-  if (invoice.status === "canceled" || invoice.status === "draft") return;
+  await db.withTransaction(async (tx) => {
+    await recalcInvoiceStatusOn(tx, invoiceId);
+  });
+}
 
-  const total = Number(invoice.total ?? 0);
-  const paid = await paidForInvoice(invoiceId);
-  const status = paid <= 0 ? "issued" : paid >= total ? "settled" : "debt";
-
+/**
+ * Transactional form: runs on the caller's connection, so a payment and the
+ * status it causes commit (or roll back) together.
+ */
+export async function recalcInvoiceStatusOn(
+  db: MySqlDatabase,
+  invoiceId: string,
+): Promise<void> {
   await db
-    .prepare("UPDATE invoices SET status = ?, updated_at = ? WHERE id = ?")
-    .bind(status, new Date().toISOString(), invoiceId)
+    .prepare(
+      `UPDATE invoices i
+          SET i.status = CASE
+                WHEN COALESCE((
+                       SELECT SUM(p.amount) FROM payments p
+                        WHERE p.invoice_id = i.id AND p.direction = 'in'
+                     ), 0)
+                   + COALESCE((
+                       SELECT SUM(a.amount) FROM payment_allocations a
+                        WHERE a.invoice_id = i.id
+                     ), 0) >= i.total AND i.total > 0 THEN 'settled'
+                WHEN COALESCE((
+                       SELECT SUM(p.amount) FROM payments p
+                        WHERE p.invoice_id = i.id AND p.direction = 'in'
+                     ), 0)
+                   + COALESCE((
+                       SELECT SUM(a.amount) FROM payment_allocations a
+                        WHERE a.invoice_id = i.id
+                     ), 0) > 0 THEN 'debt'
+                ELSE 'issued'
+              END,
+              i.updated_at = ?
+        WHERE i.id = ?
+          AND i.status NOT IN ('canceled', 'draft')`,
+    )
+    .bind(new Date().toISOString(), invoiceId)
     .run();
 }
 
@@ -222,21 +267,25 @@ interface TargetRow {
   carry_previous: number;
 }
 
-/** One invoice with its open amount, read fresh from the database. */
+/**
+ * One invoice with its open amount, read fresh from the database and
+ * locked with FOR UPDATE, so a second request waits instead of spending
+ * the same remaining balance twice.
+ */
 async function loadTarget(
-  db: Awaited<ReturnType<typeof getDb>>,
+  db: MySqlDatabase,
   id: string,
 ): Promise<InvoiceTarget | null> {
   const row = await db
     .prepare(
       `SELECT id, number, total, status, customer_id, carry_previous
-         FROM invoices WHERE id = ?`,
+         FROM invoices WHERE id = ? FOR UPDATE`,
     )
     .bind(id)
     .first<TargetRow>();
   if (!row) return null;
 
-  const paid = await paidForInvoice(row.id);
+  const paid = await paidForInvoiceOn(db, row.id);
   return {
     id: row.id,
     number: Number(row.number),
@@ -250,7 +299,7 @@ async function loadTarget(
 
 /** Older open invoices of one customer, oldest first. */
 async function olderOpenTargets(
-  db: Awaited<ReturnType<typeof getDb>>,
+  db: MySqlDatabase,
   customerId: string,
   beforeNumber: number,
 ): Promise<InvoiceTarget[]> {
@@ -259,17 +308,41 @@ async function olderOpenTargets(
       `SELECT id, number, total, status, customer_id, carry_previous
          FROM invoices
         WHERE customer_id = ? AND number < ? AND status IN ('issued', 'debt')
-        ORDER BY number ASC`,
+        ORDER BY number ASC FOR UPDATE`,
     )
     .bind(customerId, beforeNumber)
     .all<TargetRow>();
 
   const targets: InvoiceTarget[] = [];
   for (const row of results) {
-    const target = await loadTarget(db, row.id);
-    if (target && target.remaining > 0) targets.push(target);
+    const paid = await paidForInvoiceOn(db, row.id);
+    const remaining = Math.max(0, Number(row.total) - paid);
+    if (remaining > 0) {
+      targets.push({
+        id: row.id,
+        number: Number(row.number),
+        total: Number(row.total),
+        customerId: row.customer_id,
+        status: row.status,
+        carryPrevious: Number(row.carry_previous ?? 0) === 1,
+        remaining,
+      });
+    }
   }
   return targets;
+}
+
+/**
+ * Transactional form of `createPayment`. When `db` already sits inside a
+ * transaction it joins it (invoice line + payment + status commit together);
+ * otherwise it opens its own. Validation failures roll back with TxAbort.
+ */
+export async function createPaymentOn(
+  db: MySqlDatabase,
+  input: PaymentInput,
+  actor?: Actor,
+): Promise<PaymentMutation> {
+  return db.withTransaction((tx) => createPaymentTx(tx, input, actor));
 }
 
 export async function createPayment(
@@ -277,209 +350,259 @@ export async function createPayment(
   actor?: Actor,
 ): Promise<PaymentMutation> {
   const db = await getDb();
+  return db.withTransaction((tx) => createPaymentTx(tx, input, actor));
+}
 
-  let customerId = input.customerId ?? null;
-  let title = input.title;
-  let invoiceId = input.invoiceId ?? null;
-  /** Which part of this money closes which invoice. */
-  const allocations: { invoiceId: string; amount: number }[] = [];
-  const touched: string[] = [];
+async function createPaymentTx(
+  tx: MySqlDatabase,
+  input: PaymentInput,
+  actor?: Actor,
+): Promise<PaymentMutation> {
+    let customerId = input.customerId ?? null;
+    let title = input.title;
+    let invoiceId = input.invoiceId ?? null;
+    /** Which part of this money closes which invoice. */
+    const allocations: { invoiceId: string; amount: number }[] = [];
+    const touched: string[] = [];
 
-  if (input.direction === "out" && (input.invoiceId || input.invoiceIds?.length)) {
-    return { ok: false, error: "پرداخت هزینه را از بخش هزینه‌ها ثبت کنید.", status: 400 };
-  }
-
-  if (input.direction === "in") {
-    const requested = [...new Set(input.invoiceIds ?? [])].filter(Boolean);
-
-    if (requested.length > 0) {
-      // One amount covers several invoices of the same customer.
-      const targets: InvoiceTarget[] = [];
-      for (const id of requested) {
-        const target = await loadTarget(db, id);
-        if (!target) return { ok: false, error: "فاکتور پیدا نشد.", status: 404 };
-        if (target.status === "canceled" || target.status === "draft") {
-          return {
-            ok: false,
-            error: `فاکتور ${target.number} قابل تسویه نیست.`,
-            status: 409,
-          };
-        }
-        targets.push(target);
-      }
-
-      if (new Set(targets.map((row) => row.customerId ?? "")).size > 1) {
-        return {
-          ok: false,
-          error: "همهٔ فاکتورها باید برای یک مشتری باشند.",
-          status: 400,
-        };
-      }
-
-      targets.sort((a, b) => a.number - b.number);
-      const available = targets.reduce((sum, row) => sum + row.remaining, 0);
-      if (available <= 0) {
-        return { ok: false, error: "مانده‌ای برای تسویه نمانده است.", status: 400 };
-      }
-      if (input.amount > available) {
-        return {
-          ok: false,
-          error: `مبلغ از ماندهٔ فاکتورها بیشتر است. مانده: ${available} تومان.`,
-          status: 400,
-        };
-      }
-
-      let left = input.amount;
-      for (const target of targets) {
-        if (left <= 0) break;
-        const part = Math.min(left, target.remaining);
-        if (part <= 0) continue;
-        allocations.push({ invoiceId: target.id, amount: part });
-        touched.push(target.id);
-        left -= part;
-      }
-
-      customerId = customerId ?? targets[0].customerId;
-      title =
-        title ||
-        `تسویه فاکتورهای ${allocations
-          .map((row) => `#${targets.find((t) => t.id === row.invoiceId)?.number}`)
-          .join("، ")}`;
-      invoiceId = null;
-    } else if (invoiceId) {
-      const target = await loadTarget(db, invoiceId);
-      if (!target) return { ok: false, error: "فاکتور پیدا نشد.", status: 404 };
-      if (target.status === "canceled") {
-        return { ok: false, error: "فاکتور لغو شده است و پرداخت نمی‌پذیرد.", status: 409 };
-      }
-      if (target.status === "draft") {
-        return {
-          ok: false,
-          error: "این فاکتور پیش‌نویس است؛ ابتدا آن را قطعی کنید.",
-          status: 409,
-        };
-      }
-
-      if (input.amount > target.remaining) {
-        if (!target.carryPrevious) {
-          return {
-            ok: false,
-            error: `مبلغ از ماندهٔ فاکتور بیشتر است. مانده: ${target.remaining} تومان.`,
-            status: 400,
-          };
-        }
-
-        // The customer is paying the old balance together with this invoice:
-        // the extra amount closes the older invoices, oldest first.
-        let left = input.amount;
-        if (target.remaining > 0) {
-          allocations.push({ invoiceId: target.id, amount: target.remaining });
-          touched.push(target.id);
-          left -= target.remaining;
-        }
-
-        if (target.customerId) {
-          const older = await olderOpenTargets(db, target.customerId, target.number);
-          for (const invoice of older) {
-            if (left <= 0) break;
-            const part = Math.min(left, invoice.remaining);
-            if (part <= 0) continue;
-            allocations.push({ invoiceId: invoice.id, amount: part });
-            touched.push(invoice.id);
-            left -= part;
-          }
-        }
-
-        if (left > 0) {
-          return {
-            ok: false,
-            error: `مبلغ از ماندهٔ فاکتور و بدهی قبلی بیشتر است. جمع مانده: ${input.amount - left} تومان.`,
-            status: 400,
-          };
-        }
-
-        invoiceId = null;
-      }
-
-      customerId = customerId ?? target.customerId;
-      title = title || `پرداخت فاکتور ${target.number}`;
+    if (input.direction === "out" && (input.invoiceId || input.invoiceIds?.length)) {
+      throw new TxAbort<PaymentMutation>({
+        ok: false,
+        error: "پرداخت هزینه را از بخش هزینه‌ها ثبت کنید.",
+        status: 400,
+      });
     }
-  }
 
-  // A single target needs no allocation row: the payment links to it directly.
-  if (!invoiceId && allocations.length === 1) {
-    invoiceId = allocations[0].invoiceId;
-    allocations.length = 0;
-    touched.length = 0;
-  }
+    if (input.direction === "in") {
+      const requested = [...new Set(input.invoiceIds ?? [])].filter(Boolean);
 
-  const id = crypto.randomUUID();
-  const statement = db
-    .prepare(
-      `INSERT INTO payments
-         (id, direction, amount, method, cheque_number, cheque_bank, cheque_owner,
-          cheque_national_id, cheque_date, transfer_card, transfer_tracking, paid_at,
-          invoice_id, customer_id, title, note, created_by, created_by_name, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      id,
-      input.direction,
-      input.amount,
-      input.method,
-      input.chequeNumber ?? "",
-      input.chequeBank ?? "",
-      input.chequeOwner ?? "",
-      input.chequeNationalId ?? "",
-      input.chequeDate ?? "",
-      input.transferCard ?? "",
-      input.transferTracking ?? "",
-      input.paidAt,
-      invoiceId,
-      customerId,
-      title || (input.direction === "in" ? "دریافت وجه" : "پرداخت به مشتری"),
-      input.note,
-      actor?.id ?? "",
-      actor?.name ?? "",
-      new Date().toISOString(),
-    );
+      if (requested.length > 0) {
+        // One amount covers several invoices of the same customer.
+        const targets: InvoiceTarget[] = [];
+        for (const id of requested) {
+          const target = await loadTarget(tx, id);
+          if (!target) {
+            throw new TxAbort<PaymentMutation>({
+              ok: false,
+              error: "فاکتور پیدا نشد.",
+              status: 404,
+            });
+          }
+          if (target.status === "canceled" || target.status === "draft") {
+            throw new TxAbort<PaymentMutation>({
+              ok: false,
+              error: `فاکتور ${target.number} قابل تسویه نیست.`,
+              status: 409,
+            });
+          }
+          targets.push(target);
+        }
 
-  const now = new Date().toISOString();
-  await db.batch([
-    statement,
-    ...allocations.map((row) =>
-      db
-        .prepare(
-          `INSERT INTO payment_allocations (id, payment_id, invoice_id, amount, created_at)
-           VALUES (?, ?, ?, ?, ?)`,
-        )
-        .bind(crypto.randomUUID(), id, row.invoiceId, row.amount, now),
-    ),
-  ]);
+        if (new Set(targets.map((row) => row.customerId ?? "")).size > 1) {
+          throw new TxAbort<PaymentMutation>({
+            ok: false,
+            error: "همهٔ فاکتورها باید برای یک مشتری باشند.",
+            status: 400,
+          });
+        }
 
-  const affected = new Set<string>(touched);
-  if (invoiceId) affected.add(invoiceId);
-  for (const targetId of affected) await recalcInvoiceStatus(targetId);
+        targets.sort((a, b) => a.number - b.number);
+        const available = targets.reduce((sum, row) => sum + row.remaining, 0);
+        if (available <= 0) {
+          throw new TxAbort<PaymentMutation>({
+            ok: false,
+            error: "مانده‌ای برای تسویه نمانده است.",
+            status: 400,
+          });
+        }
+        if (input.amount > available) {
+          throw new TxAbort<PaymentMutation>({
+            ok: false,
+            error: `مبلغ از ماندهٔ فاکتورها بیشتر است. مانده: ${available} تومان.`,
+            status: 400,
+          });
+        }
 
-  const payment = await getPayment(id);
-  if (!payment) return { ok: false, error: "ثبت پرداخت ناموفق بود.", status: 500 };
-  return { ok: true, payment };
+        let left = input.amount;
+        for (const target of targets) {
+          if (left <= 0) break;
+          const part = Math.min(left, target.remaining);
+          if (part <= 0) continue;
+          allocations.push({ invoiceId: target.id, amount: part });
+          touched.push(target.id);
+          left -= part;
+        }
+
+        customerId = customerId ?? targets[0].customerId;
+        title =
+          title ||
+          `تسویه فاکتورهای ${allocations
+            .map((row) => `#${targets.find((t) => t.id === row.invoiceId)?.number}`)
+            .join("، ")}`;
+        invoiceId = null;
+      } else if (invoiceId) {
+        const target = await loadTarget(tx, invoiceId);
+        if (!target) {
+          throw new TxAbort<PaymentMutation>({
+            ok: false,
+            error: "فاکتور پیدا نشد.",
+            status: 404,
+          });
+        }
+        if (target.status === "canceled") {
+          throw new TxAbort<PaymentMutation>({
+            ok: false,
+            error: "فاکتور لغو شده است و پرداخت نمی‌پذیرد.",
+            status: 409,
+          });
+        }
+        if (target.status === "draft") {
+          throw new TxAbort<PaymentMutation>({
+            ok: false,
+            error: "این فاکتور پیش‌نویس است؛ ابتدا آن را قطعی کنید.",
+            status: 409,
+          });
+        }
+
+        if (input.amount > target.remaining) {
+          if (!target.carryPrevious) {
+            throw new TxAbort<PaymentMutation>({
+              ok: false,
+              error: `مبلغ از ماندهٔ فاکتور بیشتر است. مانده: ${target.remaining} تومان.`,
+              status: 400,
+            });
+          }
+
+          // The customer is paying the old balance together with this invoice:
+          // the extra amount closes the older invoices, oldest first.
+          let left = input.amount;
+          if (target.remaining > 0) {
+            allocations.push({ invoiceId: target.id, amount: target.remaining });
+            touched.push(target.id);
+            left -= target.remaining;
+          }
+
+          if (target.customerId) {
+            const older = await olderOpenTargets(tx, target.customerId, target.number);
+            for (const invoice of older) {
+              if (left <= 0) break;
+              const part = Math.min(left, invoice.remaining);
+              if (part <= 0) continue;
+              allocations.push({ invoiceId: invoice.id, amount: part });
+              touched.push(invoice.id);
+              left -= part;
+            }
+          }
+
+          if (left > 0) {
+            throw new TxAbort<PaymentMutation>({
+              ok: false,
+              error: `مبلغ از ماندهٔ فاکتور و بدهی قبلی بیشتر است. جمع مانده: ${input.amount - left} تومان.`,
+              status: 400,
+            });
+          }
+
+          invoiceId = null;
+        }
+
+        customerId = customerId ?? target.customerId;
+        title = title || `پرداخت فاکتور ${target.number}`;
+      }
+    }
+
+    // A single target needs no allocation row: the payment links to it directly.
+    if (!invoiceId && allocations.length === 1) {
+      invoiceId = allocations[0].invoiceId;
+      touched.length = 0;
+    }
+
+    const id = crypto.randomUUID();
+    const statement = tx
+      .prepare(
+        `INSERT INTO payments
+           (id, direction, amount, method, cheque_number, cheque_bank, cheque_owner,
+            cheque_national_id, cheque_date, transfer_card, transfer_tracking, paid_at,
+            invoice_id, customer_id, title, note, created_by, created_by_name, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        input.direction,
+        input.amount,
+        input.method,
+        input.chequeNumber ?? "",
+        input.chequeBank ?? "",
+        input.chequeOwner ?? "",
+        input.chequeNationalId ?? "",
+        input.chequeDate ?? "",
+        input.transferCard ?? "",
+        input.transferTracking ?? "",
+        input.paidAt,
+        invoiceId,
+        customerId,
+        title || (input.direction === "in" ? "دریافت وجه" : "پرداخت به مشتری"),
+        input.note,
+        actor?.id ?? "",
+        actor?.name ?? "",
+        new Date().toISOString(),
+      );
+
+    const now = new Date().toISOString();
+    await tx.batch([
+      statement,
+      ...allocations.map((row) =>
+        tx
+          .prepare(
+            `INSERT INTO payment_allocations (id, payment_id, invoice_id, amount, created_at)
+             VALUES (?, ?, ?, ?, ?)`,
+          )
+          .bind(crypto.randomUUID(), id, row.invoiceId, row.amount, now),
+      ),
+    ]);
+
+    const affected = new Set<string>(touched);
+    if (invoiceId) affected.add(invoiceId);
+    for (const targetId of affected) await recalcInvoiceStatusOn(tx, targetId);
+
+    const row = await tx
+      .prepare(`${SELECT_PAYMENTS} WHERE p.id = ?`)
+      .bind(id)
+      .first<PaymentRow>();
+    if (!row) {
+      throw new TxAbort<PaymentMutation>({
+        ok: false,
+        error: "ثبت پرداخت ناموفق بود.",
+        status: 500,
+      });
+    }
+    const byPayment = await allocationsFor(tx, [id]);
+    return { ok: true, payment: mapPayment(row, byPayment.get(id) ?? []) } satisfies PaymentMutation;
 }
 
 export async function deletePayment(id: string): Promise<boolean> {
   const db = await getDb();
-  const payment = await getPayment(id);
-  if (!payment) return false;
+  return db.withTransaction(async (tx) => {
+    const row = await tx
+      .prepare("SELECT invoice_id FROM payments WHERE id = ? FOR UPDATE")
+      .bind(id)
+      .first<{ invoice_id: string | null }>();
+    if (!row) return false;
 
-  await db.batch([
-    db.prepare("DELETE FROM payment_allocations WHERE payment_id = ?").bind(id),
-    db.prepare("DELETE FROM payments WHERE id = ?").bind(id),
-  ]);
+    const { results } = await tx
+      .prepare("SELECT invoice_id FROM payment_allocations WHERE payment_id = ?")
+      .bind(id)
+      .all<{ invoice_id: string }>();
 
-  const affected = new Set<string>([
-    ...(payment.invoiceId ? [payment.invoiceId] : []),
-    ...payment.allocations.map((row) => row.invoiceId),
-  ]);
-  for (const targetId of affected) await recalcInvoiceStatus(targetId);
-  return true;
+    await tx.batch([
+      tx.prepare("DELETE FROM payment_allocations WHERE payment_id = ?").bind(id),
+      tx.prepare("DELETE FROM payments WHERE id = ?").bind(id),
+    ]);
+
+    const affected = new Set<string>([
+      ...(row.invoice_id ? [row.invoice_id] : []),
+      ...results.map((item) => item.invoice_id),
+    ]);
+    for (const targetId of affected) await recalcInvoiceStatusOn(tx, targetId);
+    return true;
+  });
 }

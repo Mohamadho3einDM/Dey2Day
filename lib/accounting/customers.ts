@@ -1,5 +1,7 @@
 import type { MySqlDatabase } from "../mysql";
+import { TxAbort } from "../mysql";
 import { getDb } from "@/lib/db";
+import { nextSequenceNumber } from "./schema";
 import type { Actor } from "../permissions";
 import type { Customer, CustomerInput } from "./types";
 
@@ -63,12 +65,12 @@ function mapCustomer(row: CustomerRow): Customer {
 
 /** The next free code, shaped like C-1001. */
 export async function nextCustomerCode(db: MySqlDatabase): Promise<string> {
-  const row = await db
-    .prepare(
-      "SELECT COALESCE(MAX(CAST(SUBSTR(code, 3) AS SIGNED)), 1000) AS next FROM customers WHERE code LIKE 'C-%'",
-    )
-    .first<{ next: number }>();
-  return `C-${Number(row?.next ?? 1000) + 1}`;
+  if (!db.inTransaction) {
+    const value = await nextSequenceNumber(db, "customers");
+    return `C-${value}`;
+  }
+  const value = await nextSequenceNumber(db, "customers");
+  return `C-${value}`;
 }
 
 export interface CustomerListOptions {
@@ -100,6 +102,11 @@ export async function listCustomers(
 
 export async function getCustomer(id: string): Promise<Customer | null> {
   const db = await getDb();
+  return getCustomerOn(db, id);
+}
+
+/** Same read through the caller's own handle, so a transaction sees its writes. */
+export async function getCustomerOn(db: MySqlDatabase, id: string): Promise<Customer | null> {
   const row = await db
     .prepare(`${SELECT_CUSTOMERS} WHERE c.id = ?`)
     .bind(id)
@@ -138,45 +145,64 @@ export async function createCustomer(
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
 
-  const requested = input.code.trim();
-  const code = requested || (await nextCustomerCode(db));
-  if (await codeIsTaken(db, code)) {
-    return {
-      ok: false,
-      error: `کد «${code}» برای مشتری دیگری ثبت شده است.`,
-      status: 409,
-    };
-  }
+  return db.withTransaction(async (tx) => {
+    const requested = input.code.trim();
+    const code = requested || (await nextCustomerCode(tx));
+    if (await codeIsTaken(tx, code)) {
+      throw new TxAbort<CustomerMutation>({
+        ok: false,
+        error: `کد «${code}» برای مشتری دیگری ثبت شده است.`,
+        status: 409,
+      });
+    }
 
-  await db
-    .prepare(
-      `INSERT INTO customers
-         (id, code, kind, name, phone, phone2, address, address2, note,
-          created_by, created_by_name, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      id,
-      code,
-      input.kind,
-      input.name,
-      input.phone,
-      input.phone2,
-      input.address,
-      input.address2,
-      input.note,
-      actor?.id ?? "",
-      actor?.name ?? "",
-      now,
-      now,
-    )
-    .run();
+    try {
+      await tx
+        .prepare(
+          `INSERT INTO customers
+             (id, code, kind, name, phone, phone2, address, address2, note,
+              created_by, created_by_name, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          id,
+          code,
+          input.kind,
+          input.name,
+          input.phone,
+          input.phone2,
+          input.address,
+          input.address2,
+          input.note,
+          actor?.id ?? "",
+          actor?.name ?? "",
+          now,
+          now,
+        )
+        .run();
+    } catch (error) {
+      // A concurrent insert took this code first; the UNIQUE index decides.
+      const errno = (error as { errno?: number })?.errno;
+      if (errno === 1062) {
+        throw new TxAbort<CustomerMutation>({
+          ok: false,
+          error: `کد «${code}» برای مشتری دیگری ثبت شده است.`,
+          status: 409,
+        });
+      }
+      throw error;
+    }
 
-  const created = await getCustomer(id);
-  if (!created) {
-    return { ok: false, error: "مشتری ساخته شد اما بازیابی نشد.", status: 500 };
-  }
-  return { ok: true, customer: created };
+    const created = await getCustomerOn(tx, id);
+    if (!created) {
+      throw new TxAbort<CustomerMutation>({
+        ok: false,
+        error: "مشتری ساخته شد اما بازیابی نشد.",
+        status: 500,
+      });
+    }
+    return { ok: true, customer: created } satisfies CustomerMutation;
+  });
 }
 
 export async function updateCustomer(

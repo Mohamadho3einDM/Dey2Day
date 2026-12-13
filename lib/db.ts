@@ -7,6 +7,7 @@ import {
   PAYMENT_COLUMNS,
   PRODUCT_COLUMN_UPGRADES,
   paymentsTableSql,
+  upgradeAccountingIntegrity,
 } from "./accounting/schema";
 import { getEnv } from "./cloudflare";
 import { SCHEMA_STATEMENTS } from "./schema";
@@ -185,6 +186,9 @@ async function bootstrap(): Promise<MySqlDatabase> {
   await DB.batch(USER_STATEMENTS.map((sql) => DB.prepare(sql)));
   await rebuildPaymentsMethodCheck(DB);
   await DB.batch(PAYMENT_ALLOCATION_STATEMENTS.map((sql) => DB.prepare(sql)));
+  // FKs, CHECKs, the unique customer code and the number sequences. Safe to
+  // run on every boot: each step checks first, so nothing is rebuilt twice.
+  await upgradeAccountingIntegrity(DB);
   await backfillCustomerCodes(DB);
   await backfillInvoiceCustomerCodes(DB);
   await backfillOrderDates(DB);
