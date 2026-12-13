@@ -1,5 +1,5 @@
 import nodemailer, { type Transporter } from "nodemailer";
-import { getEnv } from "./cloudflare";
+import { getEmailSettings } from "./email-settings";
 
 /**
  * Sends the short login codes and mail.
@@ -19,21 +19,18 @@ export interface MailConfig {
   from: string;
 }
 
-const DEFAULT_FROM = "Dey2day <admin@dey2day.ir>";
-
 /** Returns null when mail is not configured yet. */
 export async function mailConfig(): Promise<MailConfig | null> {
-  const env = await getEnv();
-  const user = (env.MAIL_USER || "").trim();
-  const pass = env.MAIL_PASSWORD || "";
+  const s = await getEmailSettings();
+  const user = (s.user || "").trim();
+  const pass = s.password || "";
   if (!user || !pass) return null;
-  const port = Number(env.SMTP_PORT || 465);
   return {
-    host: (env.SMTP_HOST || "localhost").trim(),
-    port: Number.isFinite(port) && port > 0 ? port : 465,
+    host: (s.host || "localhost").trim(),
+    port: s.port && s.port > 0 ? s.port : 465,
     user,
     pass,
-    from: (env.MAIL_FROM || "").trim() || DEFAULT_FROM,
+    from: (s.from || "").trim() || "Dey2day <admin@deytoday.ir>",
   };
 }
 

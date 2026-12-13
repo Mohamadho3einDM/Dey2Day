@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth";
 import { issueLoginCode } from "@/lib/login-otp";
 import { PENDING_COOKIE } from "@/lib/login-otp";
+import { getEmailSettings } from "@/lib/email-settings";
 import { PERMISSIONS } from "@/lib/permissions";
 import { verifyUserPassword } from "@/lib/users";
 
@@ -81,7 +82,12 @@ export async function POST(request: Request) {
   }
 
   attempts.delete(key);
-  const email = (session as Session & { email?: string }).email ?? "";
+  let email = (session as Session & { email?: string }).email ?? "";
+  if (!email && session.userId === null) {
+    // The single panel password has no user row and no email field.
+    // Its codes go to the owner mailbox from settings, then environment.
+    email = (await getEmailSettings()).ownerEmail.trim();
+  }
   const issued = await issueLoginCode({ userId: session.userId, email });
 
   if (!issued.ok) {

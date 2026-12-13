@@ -19,6 +19,8 @@ export interface AppEnv {
   MAIL_USER?: string;
   MAIL_PASSWORD?: string;
   MAIL_FROM?: string;
+  /** Owner mailbox for the panel-password login (no user row). */
+  OWNER_EMAIL?: string;
 }
 
 let database: MySqlDatabase | null = null;
