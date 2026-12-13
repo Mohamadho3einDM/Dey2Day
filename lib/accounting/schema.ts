@@ -181,7 +181,7 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     created_by      VARCHAR(64) NOT NULL DEFAULT '',
     created_by_name VARCHAR(191) NOT NULL DEFAULT '',
     created_at VARCHAR(32) NOT NULL,
-    INDEX idx_expenses_spent_at (spent_at)${EXPENSE_CHECKS}
+    INDEX idx_expenses_spent_at (spent_at),${EXPENSE_CHECKS}
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
   `CREATE TABLE IF NOT EXISTS expense_categories (
