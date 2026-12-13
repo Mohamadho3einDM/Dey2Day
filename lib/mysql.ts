@@ -46,6 +46,9 @@ export function getPool(): Pool {
     connectionLimit: Number(process.env.DB_POOL_SIZE || 5),
     dateStrings: true,
     timezone: "Z",
+    // One statement per query, so a value can never smuggle a second
+    // statement (e.g. a stacked DROP) past the placeholders.
+    multipleStatements: false,
   });
 
   // Every new session keeps strict checks on, so a bad write fails inside its

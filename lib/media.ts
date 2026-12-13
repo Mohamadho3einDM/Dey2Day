@@ -12,23 +12,27 @@ export function getVideoEmbed(rawUrl: string): VideoEmbed {
   try {
     url = new URL(rawUrl);
   } catch {
-    return { kind: "link", src: rawUrl };
+    // Relative uploads are fine; anything else is not a video we render.
+    if (rawUrl.startsWith("/") && !rawUrl.startsWith("//")) {
+      return /.(mp4|webm|ogg|mov)$/i.test(rawUrl) ? { kind: "file", src: rawUrl } : { kind: "link", src: rawUrl };
+    }
+    return { kind: "link", src: "#" };
   }
 
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    return { kind: "link", src: rawUrl };
+    return { kind: "link", src: "#" };
   }
 
   const host = url.hostname.replace(/^www\./, "");
 
   if (host === "youtu.be") {
     const id = url.pathname.slice(1).split("/")[0];
-    if (id) return { kind: "iframe", src: `https://www.youtube-nocookie.com/embed/${id}` };
+    if (id && /^[A-Za-z0-9_-]+$/.test(id)) return { kind: "iframe", src: `https://www.youtube-nocookie.com/embed/${id}` };
   }
 
   if (host.endsWith("youtube.com")) {
     const id = url.searchParams.get("v");
-    if (id) return { kind: "iframe", src: `https://www.youtube-nocookie.com/embed/${id}` };
+    if (id && /^[A-Za-z0-9_-]+$/.test(id)) return { kind: "iframe", src: `https://www.youtube-nocookie.com/embed/${id}` };
     const embedMatch = url.pathname.match(/\/embed\/([\w-]+)/);
     if (embedMatch) {
       return { kind: "iframe", src: `https://www.youtube-nocookie.com/embed/${embedMatch[1]}` };

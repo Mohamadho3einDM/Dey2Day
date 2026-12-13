@@ -1,5 +1,6 @@
 import { ensureCategoryOn, listCategories } from "./categories";
 import { getDb } from "./db";
+import { escapeLike } from "./sql-safety";
 import type { MySqlDatabase } from "./mysql";
 import type {
   CategoryCount,
@@ -102,8 +103,8 @@ export async function listProducts(filters: ProductFilters = {}): Promise<Produc
 
   const q = filters.q?.trim();
   if (q) {
-    const like = `%${q}%`;
-    where.push("(title LIKE ? OR description LIKE ? OR ingredients LIKE ? OR baking_history LIKE ?)");
+    const like = `%${escapeLike(q)}%`;
+    where.push("(title LIKE ? ESCAPE '\' OR description LIKE ? ESCAPE '\' OR ingredients LIKE ? ESCAPE '\' OR baking_history LIKE ? ESCAPE '\')");
     params.push(like, like, like, like);
   }
 
@@ -129,7 +130,7 @@ export async function listProducts(filters: ProductFilters = {}): Promise<Produc
 
   if (filters.limit && filters.limit > 0) {
     sql += " LIMIT ?";
-    params.push(filters.limit);
+    params.push(Math.min(Math.floor(filters.limit), 10000));
   }
 
   const db = await getDb();

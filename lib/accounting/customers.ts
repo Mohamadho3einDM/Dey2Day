@@ -2,6 +2,7 @@ import type { MySqlDatabase } from "../mysql";
 import { TxAbort } from "../mysql";
 import { getDb } from "@/lib/db";
 import { nextSequenceNumber } from "./schema";
+import { escapeLike } from "../sql-safety";
 import type { Actor } from "../permissions";
 import type { Customer, CustomerInput } from "./types";
 
@@ -86,7 +87,7 @@ export async function listCustomers(
   const search = q?.trim();
   const where: string[] = [];
   if (search) {
-    where.push("(c.name LIKE ? OR c.phone LIKE ? OR c.phone2 LIKE ? OR c.code LIKE ?)");
+    where.push("(c.name LIKE ? ESCAPE '\' OR c.phone LIKE ? ESCAPE '\' OR c.phone2 LIKE ? ESCAPE '\' OR c.code LIKE ? ESCAPE '\')");
   }
   if (!options.includeDeleted) where.push("c.is_deleted = 0");
   const sql = `${SELECT_CUSTOMERS}${
@@ -94,7 +95,7 @@ export async function listCustomers(
   } ORDER BY c.code ASC, c.name ASC`;
   const statement = db.prepare(sql);
   const { results } = await (search
-    ? statement.bind(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`)
+    ? statement.bind(`%${escapeLike(search)}%`, `%${escapeLike(search)}%`, `%${escapeLike(search)}%`, `%${escapeLike(search)}%`)
     : statement
   ).all<CustomerRow>();
   return results.map(mapCustomer);

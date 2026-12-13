@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db";
 import { TxAbort } from "@/lib/mysql";
 import type { Actor } from "../permissions";
+import { escapeLike } from "../sql-safety";
 import { createInvoiceOn } from "./invoices";
 import { nextSequenceNumber } from "./schema";
 import type {
@@ -156,8 +157,8 @@ export async function listOrders(filters: OrderFilters = {}): Promise<CakeOrder[
     params.push(filters.to);
   }
   if (filters.q) {
-    where.push("(o.customer_name LIKE ? OR o.title LIKE ? OR o.cake_text LIKE ?)");
-    const like = `%${filters.q.trim()}%`;
+    where.push("(o.customer_name LIKE ? ESCAPE '\' OR o.title LIKE ? ESCAPE '\' OR o.cake_text LIKE ? ESCAPE '\')");
+    const like = `%${escapeLike(filters.q)}%`;
     params.push(like, like, like);
   }
 
@@ -167,7 +168,7 @@ export async function listOrders(filters: OrderFilters = {}): Promise<CakeOrder[
 
   if (filters.limit && filters.limit > 0) {
     sql += " LIMIT ?";
-    params.push(filters.limit);
+    params.push(Math.min(Math.floor(filters.limit), 10000));
   }
 
   const { results } = await db

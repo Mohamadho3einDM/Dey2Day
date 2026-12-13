@@ -96,7 +96,7 @@ export async function listPayments(filters: PaymentFilters = {}): Promise<Paymen
 
   if (filters.limit && filters.limit > 0) {
     sql += " LIMIT ?";
-    params.push(filters.limit);
+    params.push(Math.min(Math.floor(filters.limit), 10000));
   }
 
   const { results } = await db

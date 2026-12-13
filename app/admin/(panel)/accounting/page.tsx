@@ -4,10 +4,12 @@ import { listInvoices } from "@/lib/accounting/invoices";
 import { listOrders } from "@/lib/accounting/orders";
 import { getOverview, getMonthlySales, monthLabel } from "@/lib/accounting/reports";
 import { ORDER_STATUS_LABELS, todayIso, formatMoney } from "@/lib/accounting/utils";
+import { requirePage } from "@/lib/admin-access";
 
 export const dynamic = "force-dynamic";
 
 export default async function AccountingDashboardPage() {
+  await requirePage("reports");
   const today = todayIso();
   const [overview, invoices, orders, months] = await Promise.all([
     getOverview(),

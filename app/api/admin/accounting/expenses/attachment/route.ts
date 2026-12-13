@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { guard } from "@/lib/auth";
-import { MAX_RECEIPT_BYTES, RECEIPT_TYPES, saveUpload } from "@/lib/uploads";
+import { MAX_RECEIPT_BYTES, RECEIPT_TYPES, saveUpload, verifiedExtension } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 
@@ -33,9 +33,18 @@ export async function POST(request: Request) {
     );
   }
 
-  const fileName = `${crypto.randomUUID()}.${extension}`;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  // Check the file bytes, not only what the browser claimed.
+  const verified = verifiedExtension(bytes, extension, true);
+  if (!verified) {
+    return NextResponse.json(
+      { error: "فایل انتخاب‌شده معتبر نیست." },
+      { status: 415 },
+    );
+  }
+  const fileName = `${crypto.randomUUID()}.${verified}`;
   try {
-    const url = await saveUpload(fileName, new Uint8Array(await file.arrayBuffer()));
+    const url = await saveUpload(fileName, bytes);
     return NextResponse.json({ url, name: file.name.slice(0, 120) || "رسید" });
   } catch (error) {
     console.error("expense attachment upload failed", error);

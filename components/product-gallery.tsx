@@ -50,6 +50,7 @@ export function ProductGallery({ items, title, locale = "fa" }: ProductGalleryPr
           <div className="h-full w-full bg-plum-night">
             {embed.kind === "iframe" && (
               <iframe
+                sandbox="allow-scripts allow-same-origin allow-presentation"
                 src={embed.src}
                 title={t(locale, "gallery.video", { title })}
                 className="h-full w-full"

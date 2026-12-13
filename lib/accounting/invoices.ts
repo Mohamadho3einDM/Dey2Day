@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db";
 import { TxAbort, type MySqlDatabase } from "@/lib/mysql";
 import type { Actor } from "../permissions";
+import { escapeLike } from "../sql-safety";
 import { getCustomer, getCustomerOn } from "./customers";
 import { createPaymentOn, recalcInvoiceStatusOn } from "./payments";
 import { nextSequenceNumber } from "./schema";
@@ -143,9 +144,9 @@ export async function listInvoices(filters: InvoiceFilters = {}): Promise<Invoic
 
   if (filters.q) {
     where.push(
-      "(i.customer_name LIKE ? OR i.customer_code LIKE ? OR i.note LIKE ? OR CAST(i.number AS TEXT) LIKE ?)",
+      "(i.customer_name LIKE ? ESCAPE '\' OR i.customer_code LIKE ? ESCAPE '\' OR i.note LIKE ? ESCAPE '\' OR CAST(i.number AS TEXT) LIKE ? ESCAPE '\')",
     );
-    const like = `%${filters.q.trim()}%`;
+    const like = `%${escapeLike(filters.q)}%`;
     params.push(like, like, like, like);
   }
   if (filters.status && filters.status !== "all") {
@@ -175,7 +176,7 @@ export async function listInvoices(filters: InvoiceFilters = {}): Promise<Invoic
 
   if (filters.limit && filters.limit > 0) {
     sql += " LIMIT ?";
-    params.push(filters.limit);
+    params.push(Math.min(Math.floor(filters.limit), 10000));
   }
 
   const { results } = await db

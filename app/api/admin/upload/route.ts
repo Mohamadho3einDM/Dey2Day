@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { guard } from "@/lib/auth";
-import { IMAGE_TYPES, MAX_UPLOAD_BYTES, saveUpload } from "@/lib/uploads";
+import { IMAGE_TYPES, MAX_UPLOAD_BYTES, saveUpload, verifiedExtension } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 
@@ -42,9 +42,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const fileName = `${crypto.randomUUID()}.${extension}`;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // The browser-declared type is only a claim; check the file itself.
+    const verified = verifiedExtension(bytes, extension, false);
+    if (!verified) {
+      return NextResponse.json(
+        { error: "فایل انتخاب‌شده تصویر معتبر نیست." },
+        { status: 415 },
+      );
+    }
+    const fileName = `${crypto.randomUUID()}.${verified}`;
     try {
-      urls.push(await saveUpload(fileName, new Uint8Array(await file.arrayBuffer())));
+      urls.push(await saveUpload(fileName, bytes));
     } catch (error) {
       console.error("upload failed", error);
       return NextResponse.json({ error: "ذخیرهٔ تصویر روی سرور ناموفق بود." }, { status: 500 });

@@ -64,9 +64,24 @@ async function sha256Hex(value: string): Promise<string> {
     .join("");
 }
 
+const DEV_SECRET = "dey2day-development-secret-change-me";
+const DEV_PASSWORD = "dey2day";
+
+/**
+ * The signing secret. In production a missing or placeholder secret must
+ * fail closed: with the known development secret anyone could forge an
+ * owner session. Local development keeps the fallback.
+ */
 async function secret(): Promise<string> {
   const env = await getEnv();
-  return env.AUTH_SECRET || "dey2day-development-secret-change-me";
+  const value = env.AUTH_SECRET || "";
+  if (process.env.NODE_ENV === "production") {
+    if (!value || value === DEV_SECRET || value.length < 32) {
+      throw new Error("AUTH_SECRET is not set to a strong value.");
+    }
+    return value;
+  }
+  return value || DEV_SECRET;
 }
 
 /**
@@ -84,7 +99,9 @@ export async function checkPassword(input: string): Promise<boolean> {
   }
 
   const env = await getEnv();
-  const expected = env.ADMIN_PASSWORD || "dey2day";
+  // In production the weak default password never signs anyone in.
+  if (process.env.NODE_ENV === "production" && !env.ADMIN_PASSWORD) return false;
+  const expected = env.ADMIN_PASSWORD || DEV_PASSWORD;
   const [inputHash, expectedHash] = await Promise.all([sha256Hex(input), sha256Hex(expected)]);
   return constantTimeEqual(inputHash, expectedHash);
 }

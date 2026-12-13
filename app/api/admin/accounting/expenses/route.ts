@@ -8,6 +8,7 @@ import {
   listExpenses,
 } from "@/lib/accounting/expenses";
 import { validateExpenseInput } from "@/lib/accounting/validation";
+import { clampLimit } from "@/lib/sql-safety";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
       from: params.get("from") ?? undefined,
       to: params.get("to") ?? undefined,
       q: params.get("q") ?? undefined,
-      limit: Number(params.get("limit") ?? 0) || undefined,
+      limit: clampLimit(params.get("limit"), 0, 5000) || undefined,
     }),
     listExpenseCategories(),
   ]);

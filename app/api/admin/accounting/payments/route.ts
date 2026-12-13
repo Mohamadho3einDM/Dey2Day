@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { actorOf, guard } from "@/lib/auth";
 import { createPayment, deletePayment, listPayments } from "@/lib/accounting/payments";
 import { validatePaymentInput } from "@/lib/accounting/validation";
+import { clampLimit } from "@/lib/sql-safety";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
         invoiceId: params.get("invoiceId") ?? undefined,
         from: params.get("from") ?? undefined,
         to: params.get("to") ?? undefined,
-        limit: Number(params.get("limit") ?? 0) || undefined,
+        limit: clampLimit(params.get("limit"), 0, 5000) || undefined,
       }),
     },
     { headers: { "cache-control": "no-store" } },

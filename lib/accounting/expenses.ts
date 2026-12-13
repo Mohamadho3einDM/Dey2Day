@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db";
 import type { Actor } from "../permissions";
+import { escapeLike } from "../sql-safety";
 import type { Expense, ExpenseInput } from "./types";
 
 interface ExpenseRow {
@@ -74,8 +75,8 @@ export async function listExpenses(filters: ExpenseFilters = {}): Promise<Expens
     params.push(filters.to);
   }
   if (filters.q) {
-    where.push("(title LIKE ? OR note LIKE ?)");
-    const like = `%${filters.q.trim()}%`;
+    where.push("(title LIKE ? ESCAPE '\' OR note LIKE ? ESCAPE '\')");
+    const like = `%${escapeLike(filters.q)}%`;
     params.push(like, like);
   }
 
@@ -85,7 +86,7 @@ export async function listExpenses(filters: ExpenseFilters = {}): Promise<Expens
 
   if (filters.limit && filters.limit > 0) {
     sql += " LIMIT ?";
-    params.push(filters.limit);
+    params.push(Math.min(Math.floor(filters.limit), 10000));
   }
 
   const { results } = await db

@@ -39,3 +39,58 @@ export async function saveUpload(fileName: string, bytes: Uint8Array): Promise<s
 export function isSafeFileName(name: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) && !name.includes("..");
 }
+
+/**
+ * The real type of a file, read from its first bytes.
+ *
+ * The `type` a browser sends is just a claim: anyone can label an HTML or
+ * script file `image/png`. These magic-byte checks make the stored
+ * extension (and therefore the Content-Type on the way out) match what the
+ * bytes actually are.
+ */
+export type DetectedType =
+  | "jpg" | "png" | "webp" | "gif" | "avif" | "pdf" | null;
+
+function startsWith(bytes: Uint8Array, signature: number[], offset = 0): boolean {
+  if (bytes.length < offset + signature.length) return false;
+  return signature.every((byte, i) => bytes[offset + i] === byte);
+}
+
+function ascii(bytes: Uint8Array, offset: number, text: string): boolean {
+  return startsWith(bytes, Array.from(text).map((c) => c.charCodeAt(0)), offset);
+}
+
+export function detectFileType(bytes: Uint8Array): DetectedType {
+  if (bytes.length < 4) return null;
+  if (startsWith(bytes, [0xff, 0xd8, 0xff])) return "jpg";
+  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "png";
+  if (ascii(bytes, 0, "GIF87a") || ascii(bytes, 0, "GIF89a")) return "gif";
+  if (ascii(bytes, 0, "RIFF") && ascii(bytes, 8, "WEBP")) return "webp";
+  if (ascii(bytes, 0, "%PDF-")) return "pdf";
+  // AVIF: an `ftyp` box whose brand is avif/avis.
+  if (
+    ascii(bytes, 4, "ftyp") &&
+    (ascii(bytes, 8, "avif") || ascii(bytes, 8, "avis"))
+  ) {
+    return "avif";
+  }
+  return null;
+}
+
+/**
+ * The extension to store `bytes` under, or null when the bytes are not one
+ * of the allowed kinds or disagree with what the browser claimed.
+ *
+ * `claimed` is the extension derived from the browser-declared MIME type;
+ * a mismatch (a script labelled as a photo) is rejected.
+ */
+export function verifiedExtension(
+  bytes: Uint8Array,
+  claimed: string,
+  allowPdf: boolean,
+): DetectedType {
+  const detected = detectFileType(bytes);
+  if (!detected || detected !== claimed) return null;
+  if (detected === "pdf" && !allowPdf) return null;
+  return detected;
+}

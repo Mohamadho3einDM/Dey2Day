@@ -3,6 +3,7 @@ import { actorOf, guard } from "@/lib/auth";
 import { createOrder, listOrders } from "@/lib/accounting/orders";
 import { validateOrderInput } from "@/lib/accounting/validation";
 import type { OrderStatus } from "@/lib/accounting/types";
+import { clampLimit } from "@/lib/sql-safety";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
         from: params.get("from") ?? undefined,
         to: params.get("to") ?? undefined,
         q: params.get("q") ?? undefined,
-        limit: Number(params.get("limit") ?? 0) || undefined,
+        limit: clampLimit(params.get("limit"), 0, 5000) || undefined,
       }),
     },
     { headers: { "cache-control": "no-store" } },

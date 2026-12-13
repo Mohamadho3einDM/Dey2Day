@@ -3,8 +3,10 @@ import { DeleteProductButton } from "@/components/admin/delete-product-button";
 import { StatusToggle } from "@/components/admin/status-toggle";
 import { faNumber, formatFaDate } from "@/lib/format";
 import { getArchiveStats, listProducts } from "@/lib/products";
+import { requirePage } from "@/lib/admin-access";
 
 export default async function AdminDashboardPage() {
+  await requirePage("products");
   const products = await listProducts({
     status: "all",
     includeInactiveCategories: true,

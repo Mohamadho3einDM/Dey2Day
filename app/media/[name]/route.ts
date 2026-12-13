@@ -36,6 +36,11 @@ export async function GET(_request: Request, { params }: Params) {
       headers: {
         "content-type": contentType,
         "cache-control": "public, max-age=31536000, immutable",
+        // Never let a browser second-guess the type and run an upload as a
+        // page; PDFs are shown inline only on this origin.
+        "x-content-type-options": "nosniff",
+        "content-disposition": contentType === "application/pdf" ? "inline" : "inline; filename*=UTF-8''" + encodeURIComponent(name),
+        "content-security-policy": "default-src 'none'; sandbox",
       },
     });
   } catch {
