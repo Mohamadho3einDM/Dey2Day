@@ -49,13 +49,17 @@ export function getPool(): Pool {
   });
 
   // Every new session keeps strict checks on, so a bad write fails inside its
-  // transaction instead of storing a rounded or orphaned row.
-  pool.on("connection", (connection) => {
-    connection.query(
-      "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION', foreign_key_checks = 1",
-    ).catch(() => {
-      // Best effort: defaults already enforce this on MySQL 8.
-    });
+  // transaction instead of storing a rounded or orphaned row. The pooled
+  // connection event is callback-style (its query() is not a promise), so run
+  // the SET through the promise pool instead of awaiting it there.
+  pool.on("connection", () => {
+    pool!
+      .query(
+        "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION', foreign_key_checks = 1",
+      )
+      .catch(() => {
+        // Best effort: defaults already enforce this on MySQL 8.
+      });
   });
 
   return pool;
