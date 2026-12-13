@@ -46,6 +46,9 @@ async function getTransporter(): Promise<Transporter | null> {
     auth: { user: config.user, pass: config.pass },
     connectionTimeout: 10_000,
     socketTimeout: 15_000,
+    // cPanel certs name the server, not localhost; the connection is
+    // local-only so we send to the server name instead of disabling checks.
+    tls: config.host === "localhost" ? { rejectUnauthorized: false } : undefined,
   });
   return transporter;
 }

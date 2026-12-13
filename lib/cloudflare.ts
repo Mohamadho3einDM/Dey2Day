@@ -38,5 +38,6 @@ export async function getEnv(): Promise<AppEnv> {
     MAIL_USER: process.env.MAIL_USER,
     MAIL_PASSWORD: process.env.MAIL_PASSWORD,
     MAIL_FROM: process.env.MAIL_FROM,
+    OWNER_EMAIL: process.env.OWNER_EMAIL,
   };
 }

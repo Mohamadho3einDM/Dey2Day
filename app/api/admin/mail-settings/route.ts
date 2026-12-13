@@ -5,11 +5,11 @@ import { getEmailSettings, saveEmailSettings, type EmailSettings } from "@/lib/e
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Only the site owner (panel-password account) edits mail settings. */
+/** Only the site owner edits mail settings. */
 async function guardOwner() {
   const access = await guard();
   if (!access.ok) return access.response;
-  if (access.session.role !== "owner" || access.session.userId !== null) {
+  if (access.session.role !== "owner") {
     return NextResponse.json({ error: "برای این کار دسترسی ندارید." }, { status: 403 });
   }
   return null;

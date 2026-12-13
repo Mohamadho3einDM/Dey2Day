@@ -4,6 +4,43 @@ import mysql, {
   type ResultSetHeader,
   type RowDataPacket,
 } from "mysql2/promise";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * On this host the Passenger panel injects stale env values that win over
+ * Next.js's own `.env.production` loading. So the app reads that file
+ * itself (once) and lets its values override the injected ones for the
+ * keys it contains. Values already correct in the panel stay untouched
+ * because they are simply not listed in the file.
+ */
+function loadAppEnvFile(): void {
+  const path = join(process.cwd(), ".env.production");
+  if (!existsSync(path)) return;
+  let text = "";
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return;
+  }
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    let value = line.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    process.env[key] = value;
+  }
+}
+
+loadAppEnvFile();
 
 /**
  * Small D1-shaped wrapper over a MySQL pool.
