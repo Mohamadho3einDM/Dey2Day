@@ -262,9 +262,33 @@ export class MySqlDatabase {
       for (const statement of statements) await statement.run();
       return;
     }
-    await this.withTransaction(async (tx) => {
-      for (const statement of statements) await tx.prepare(statement.sql).bind(...statement.params).run();
-    });
+    // Bootstrap batches (CREATE TABLE IF NOT EXISTS, seed inserts) must keep
+    // the old behaviour: one connection, one transaction, and "already
+    // there" errors ignored instead of failing the whole batch. Going
+    // through withTransaction would also run SET TRANSACTION, which MySQL
+    // rejects inside its own implicit commit of a DDL statement.
+    const connection = await getPool().getConnection();
+    try {
+      await connection.beginTransaction();
+      for (const statement of statements) {
+        try {
+          await connection.query(toMySql(statement.sql), statement.params);
+        } catch (error) {
+          const code = (error as { errno?: number }).errno;
+          if (!code || !ALREADY_THERE.has(code)) throw error;
+        }
+      }
+      await connection.commit();
+    } catch (error) {
+      try {
+        await connection.rollback();
+      } catch {
+        // Broken connection; releasing it returns a clean one later.
+      }
+      throw error;
+    } finally {
+      connection.release();
+    }
   }
 }
 

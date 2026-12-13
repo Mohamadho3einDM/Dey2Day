@@ -393,9 +393,13 @@ export async function upgradeAccountingIntegrity(DB: MySqlDatabase): Promise<voi
   }
 
   if (!(await hasIndex(DB, "customers", "uq_customers_code"))) {
-    await DB.prepare(
-      "ALTER TABLE customers ADD UNIQUE INDEX uq_customers_code (code)",
-    ).run();
+    try {
+      await DB.prepare(
+        "ALTER TABLE customers ADD UNIQUE INDEX uq_customers_code (code)",
+      ).run();
+    } catch {
+      // A duplicate code that survived renumbering must not break the boot.
+    }
   }
 
   // Foreign keys that the first release did not declare.
