@@ -92,7 +92,7 @@ export function paymentsTableSql(name = "payments"): string {
     INDEX idx_payments_invoice (invoice_id),
     INDEX idx_payments_direction (direction, paid_at DESC),
     CONSTRAINT fk_payments_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL,
-    CONSTRAINT fk_payments_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL${PAYMENT_CHECKS}
+    CONSTRAINT fk_payments_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,${PAYMENT_CHECKS}
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 }
 
@@ -140,7 +140,7 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     INDEX idx_invoices_issue_date (issue_date),
     INDEX idx_invoices_status (status),
     INDEX idx_invoices_customer (customer_id),
-    CONSTRAINT fk_invoices_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL${INVOICE_CHECKS}
+    CONSTRAINT fk_invoices_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,${INVOICE_CHECKS}
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
   `CREATE TABLE IF NOT EXISTS invoice_items (
@@ -155,7 +155,7 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     line_total BIGINT NOT NULL DEFAULT 0,
     sort_order INT NOT NULL DEFAULT 0,
     INDEX idx_invoice_items_invoice (invoice_id, sort_order),
-    CONSTRAINT fk_items_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE${ITEM_CHECKS}
+    CONSTRAINT fk_items_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE,${ITEM_CHECKS}
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
   paymentsTableSql(),
@@ -225,7 +225,7 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     INDEX idx_orders_status (status),
     INDEX idx_orders_invoice (invoice_id),
     CONSTRAINT fk_orders_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
-    CONSTRAINT fk_orders_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL${ORDER_CHECKS}
+    CONSTRAINT fk_orders_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL,${ORDER_CHECKS}
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
   /**
