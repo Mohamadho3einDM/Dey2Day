@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
@@ -8,29 +9,44 @@ import { NextResponse, type NextRequest } from "next/server";
  * reached the config headers. Middleware runs for documents and APIs alike,
  * so nothing the app serves goes out without them.
  *
- * Script sources stay `unsafe-inline`: the root layout inlines one small
- * theme script. Everything else is tight — same-origin default, fonts only
- * from Google, frames only the two video embeds the product pages use.
+ * Scripts are strict: only this origin, and inline scripts only with the
+ * per-request nonce minted below ('strict-dynamic' then trusts scripts
+ * those load). The nonce goes into the request headers too, so Next.js
+ * stamps it on its own runtime and flight scripts while rendering; the
+ * root layout reads it back to nonce the theme-init script. There is no
+ * 'unsafe-inline' anywhere in script-src.
  */
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob: https:",
-  "media-src 'self' https:",
-  "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  "upgrade-insecure-requests",
-].join("; ");
+function contentSecurityPolicy(nonce: string): string {
+  const isDev = process.env.NODE_ENV === "development";
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' https:",
+    "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "upgrade-insecure-requests",
+  ].join("; ");
+}
 
 export function proxy(request: NextRequest) {
-  const response = NextResponse.next();
-  response.headers.set("Content-Security-Policy", CSP);
+  const nonce = Buffer.from(randomUUID()).toString("base64");
+  const csp = contentSecurityPolicy(nonce);
+
+  // The request copy carries the CSP and nonce into rendering, which is
+  // how Next.js learns the nonce and stamps its own scripts with it.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy", csp);
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");

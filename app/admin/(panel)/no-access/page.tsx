@@ -1,6 +1,8 @@
+import { connection } from "next/server";
 import Link from "next/link";
 
-export default function NoAccessPage() {
+export default async function NoAccessPage() {
+  await connection();
   return (
     <div className="mx-auto max-w-lg py-16 text-center">
       <p className="font-display text-4xl italic text-plum/30">No access</p>

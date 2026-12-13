@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { getLocale } from "@/lib/locale";
 import { LOCALE_META, type Locale } from "@/lib/i18n";
 import "./globals.css";
@@ -62,11 +63,14 @@ export default async function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();
   const meta = LOCALE_META[locale];
+  // Minted per request by proxy.ts; without it the browser blocks the
+  // theme script under the strict CSP (no 'unsafe-inline').
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
     <html lang={meta.htmlLang} dir={meta.dir}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { ProductForm } from "@/components/admin/product-form";
 import { requirePage } from "@/lib/admin-access";
@@ -9,6 +10,7 @@ interface EditProductPageProps {
 }
 
 export default async function EditProductPage({ params }: EditProductPageProps) {
+  await connection();
   await requirePage("products");
   const { id } = await params;
   const product = await getProductById(id);

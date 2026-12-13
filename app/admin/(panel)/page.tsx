@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { DeleteProductButton } from "@/components/admin/delete-product-button";
 import { StatusToggle } from "@/components/admin/status-toggle";
@@ -6,6 +7,7 @@ import { getArchiveStats, listProducts } from "@/lib/products";
 import { requirePage } from "@/lib/admin-access";
 
 export default async function AdminDashboardPage() {
+  await connection();
   await requirePage("products");
   const products = await listProducts({
     status: "all",
