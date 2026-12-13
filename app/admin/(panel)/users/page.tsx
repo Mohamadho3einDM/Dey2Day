@@ -1,4 +1,5 @@
 import { UsersManager } from "@/components/admin/users-manager";
+import { BackupPasswordForm } from "@/components/admin/backup-password-form";
 import { requireOwnerPage } from "@/lib/admin-access";
 import { listUsers } from "@/lib/users";
 
@@ -20,6 +21,16 @@ export default async function UsersPage() {
       <div className="mt-6">
         <UsersManager users={users} currentUserId={session.userId ?? ""} />
       </div>
+
+      {session.userId === null && (
+        <section className="mt-6 rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
+          <h2 className="text-sm font-semibold text-plum-deep">رمز زاپاس مدیر کل</h2>
+          <p className="mt-1 text-[0.72rem] leading-6 text-ink-soft">
+            اگر ایمیل کد تأیید نرسید، هر کاربری می‌تواند با این رمز وارد شود.
+          </p>
+          <BackupPasswordForm />
+        </section>
+      )}
     </div>
   );
 }

@@ -13,6 +13,12 @@ export interface AppEnv {
   AUTH_SECRET?: string;
   /** Folder that receives uploaded images. */
   UPLOAD_DIR?: string;
+  /** Mailbox for sending login codes (see lib/mail.ts). */
+  SMTP_HOST?: string;
+  SMTP_PORT?: string;
+  MAIL_USER?: string;
+  MAIL_PASSWORD?: string;
+  MAIL_FROM?: string;
 }
 
 let database: MySqlDatabase | null = null;
@@ -25,5 +31,10 @@ export async function getEnv(): Promise<AppEnv> {
     ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
     AUTH_SECRET: process.env.AUTH_SECRET,
     UPLOAD_DIR: process.env.UPLOAD_DIR,
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    MAIL_USER: process.env.MAIL_USER,
+    MAIL_PASSWORD: process.env.MAIL_PASSWORD,
+    MAIL_FROM: process.env.MAIL_FROM,
   };
 }

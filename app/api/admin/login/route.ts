@@ -3,9 +3,13 @@ import {
   SESSION_COOKIE,
   checkPassword,
   createSessionToken,
+  createPendingToken,
   sessionCookieOptions,
+  PENDING_MAX_AGE,
   type Session,
 } from "@/lib/auth";
+import { issueLoginCode } from "@/lib/login-otp";
+import { PENDING_COOKIE } from "@/lib/login-otp";
 import { PERMISSIONS } from "@/lib/permissions";
 import { verifyUserPassword } from "@/lib/users";
 
@@ -21,6 +25,16 @@ function clientKey(request: Request): string {
     request.headers.get("x-real-ip") ||
     "local"
   );
+}
+
+function pendingCookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: PENDING_MAX_AGE,
+  };
 }
 
 export async function POST(request: Request) {
@@ -44,7 +58,6 @@ export async function POST(request: Request) {
   let session: Session | null = null;
 
   if (username) {
-    // A named panel user: the password is checked against their own hash.
     const user = await verifyUserPassword(username, password);
     if (user) {
       session = {
@@ -53,9 +66,10 @@ export async function POST(request: Request) {
         role: user.role,
         permissions: user.role === "owner" ? [...PERMISSIONS] : user.permissions,
       };
+      // The second step mails this user's own address.
+      (session as Session & { email?: string }).email = user.email;
     }
   } else if (await checkPassword(password)) {
-    // The single panel password still signs in as the owner.
     session = { userId: null, name: "مدیر", role: "owner", permissions: [...PERMISSIONS] };
   }
 
@@ -67,7 +81,31 @@ export async function POST(request: Request) {
   }
 
   attempts.delete(key);
-  const response = NextResponse.json({ ok: true });
-  response.cookies.set(SESSION_COOKIE, await createSessionToken(session), sessionCookieOptions);
+  const email = (session as Session & { email?: string }).email ?? "";
+  const issued = await issueLoginCode({ userId: session.userId, email });
+
+  if (!issued.ok) {
+    // No code reached the mailbox (no address, no mail setup, or the
+    // provider is down). Issue a ticket with an empty OTP so the backup
+    // password step can still finish; no session token is created here
+    // and OTP verification always fails for this empty row.
+    const response = NextResponse.json(
+      { step: "backup", needsCode: true, error: issued.error },
+      { status: 502 },
+    );
+    response.cookies.set(
+      PENDING_COOKIE,
+      await createPendingToken(session, "backup"),
+      pendingCookieOptions(),
+    );
+    return response;
+  }
+
+  const response = NextResponse.json({ step: "code", needsCode: true });
+  response.cookies.set(
+    PENDING_COOKIE,
+    await createPendingToken(session, issued.otpId),
+    pendingCookieOptions(),
+  );
   return response;
 }

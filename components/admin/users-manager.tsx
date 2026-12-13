@@ -8,6 +8,7 @@ import { PERMISSIONS, PERMISSION_LABELS, type Permission } from "@/lib/permissio
 interface Draft {
   username: string;
   name: string;
+  email: string;
   password: string;
   role: "owner" | "staff";
   permissions: Permission[];
@@ -17,6 +18,7 @@ interface Draft {
 const EMPTY: Draft = {
   username: "",
   name: "",
+  email: "",
   password: "",
   role: "staff",
   permissions: ["customers", "invoices"],
@@ -45,6 +47,7 @@ export function UsersManager({ users, currentUserId }: { users: AdminUser[]; cur
     setForm({
       username: user.username,
       name: user.name,
+      email: user.email ?? "",
       password: "",
       role: user.role,
       permissions: user.permissions,
@@ -88,6 +91,7 @@ export function UsersManager({ users, currentUserId }: { users: AdminUser[]; cur
       const payload: Record<string, unknown> = {
         username: form.username.trim().toLowerCase(),
         name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
         role: form.role,
         permissions: form.role === "owner" ? [...PERMISSIONS] : form.permissions,
         isActive: form.isActive,
@@ -194,6 +198,25 @@ export function UsersManager({ users, currentUserId }: { users: AdminUser[]; cur
               autoComplete="off"
               required
             />
+          </div>
+
+          <div className="field">
+            <label htmlFor="u-email" className="label">
+              ایمیل کاربر
+            </label>
+            <input
+              id="u-email"
+              type="email"
+              value={form.email}
+              onChange={(event) => setForm((c) => ({ ...c, email: event.target.value }))}
+              className="input"
+              dir="ltr"
+              placeholder="maryam@example.com"
+              autoComplete="off"
+            />
+            <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+              کد تأیید ورود به همین ایمیل فرستاده می‌شود.
+            </p>
           </div>
 
           <div className="field">

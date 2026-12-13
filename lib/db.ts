@@ -12,7 +12,7 @@ import {
 import { getEnv } from "./cloudflare";
 import { SCHEMA_STATEMENTS } from "./schema";
 import { SEED_PRODUCTS } from "./seed-data";
-import { USER_STATEMENTS } from "./users-table";
+import { USER_STATEMENTS, USER_COLUMN_UPGRADES } from "./users-table";
 import { slugify } from "./validation";
 
 let ready: Promise<MySqlDatabase> | null = null;
@@ -184,6 +184,13 @@ async function bootstrap(): Promise<MySqlDatabase> {
   await DB.batch(ACCOUNTING_STATEMENTS.map((sql) => DB.prepare(sql)));
   await upgradeAccountingColumns(DB);
   await DB.batch(USER_STATEMENTS.map((sql) => DB.prepare(sql)));
+  for (const sql of USER_COLUMN_UPGRADES) {
+    try {
+      await DB.prepare(sql).run();
+    } catch {
+      // The column already exists on this database.
+    }
+  }
   await rebuildPaymentsMethodCheck(DB);
   await DB.batch(PAYMENT_ALLOCATION_STATEMENTS.map((sql) => DB.prepare(sql)));
   // FKs, CHECKs, the unique customer code and the number sequences. Safe to

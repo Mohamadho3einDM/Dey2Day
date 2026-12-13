@@ -11,6 +11,16 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Second step: a short code mailed to the user, or the backup password
+  // when mail does not arrive.
+  const [needCode, setNeedCode] = useState(false);
+  const [mailFailed, setMailFailed] = useState(false);
+  const [code, setCode] = useState("");
+  const [backup, setBackup] = useState("");
+  const [showBackup, setShowBackup] = useState(false);
+  const [stepError, setStepError] = useState<string | null>(null);
+  const [stepBusy, setStepBusy] = useState(false);
+
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
@@ -22,10 +32,29 @@ export function LoginForm() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ username, password }),
       });
-      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      const data = (await response.json().catch(() => null)) as
+        | { error?: string; step?: string; needsCode?: boolean }
+        | null;
+
+      if (!response.ok && data?.step === "backup") {
+        // The password was right but no code could be mailed. The pending
+        // cookie is set, so the backup password can finish the login.
+        setNeedCode(true);
+        setMailFailed(true);
+        setShowBackup(true);
+        setStepError(data.error ?? "ایمیل ارسال نشد.");
+        setLoading(false);
+        return;
+      }
 
       if (!response.ok) {
         setError(data?.error ?? "ورود ناموفق بود.");
+        setLoading(false);
+        return;
+      }
+
+      if (data?.needsCode || data?.step === "code") {
+        setNeedCode(true);
         setLoading(false);
         return;
       }
@@ -37,6 +66,160 @@ export function LoginForm() {
       setLoading(false);
     }
   };
+
+  const finishWithCode = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setStepError(null);
+    setStepBusy(true);
+    try {
+      const response = await fetch("/api/admin/login/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code: code.replace(/\D/g, "") }),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setStepError(data?.error ?? "تأیید کد ناموفق بود.");
+        setStepBusy(false);
+        return;
+      }
+      router.replace("/admin");
+      router.refresh();
+    } catch {
+      setStepError("ارتباط با سرور برقرار نشد.");
+      setStepBusy(false);
+    }
+  };
+
+  const finishWithBackup = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setStepError(null);
+    setStepBusy(true);
+    try {
+      const response = await fetch("/api/admin/login/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ backupPassword: backup }),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setStepError(data?.error ?? "ورود با رمز زاپاس ناموفق بود.");
+        setStepBusy(false);
+        return;
+      }
+      router.replace("/admin");
+      router.refresh();
+    } catch {
+      setStepError("ارتباط با سرور برقرار نشد.");
+      setStepBusy(false);
+    }
+  };
+
+  const resendCode = async () => {
+    setStepError(null);
+    setStepBusy(true);
+    try {
+      const response = await fetch("/api/admin/login/resend", { method: "POST" });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setStepError(data?.error ?? "ارسال دوبارهٔ کد ناموفق بود.");
+        setMailFailed(true);
+        setShowBackup(true);
+        setStepBusy(false);
+        return;
+      }
+      setMailFailed(false);
+      setStepBusy(false);
+    } catch {
+      setStepError("ارتباط با سرور برقرار نشد.");
+      setStepBusy(false);
+    }
+  };
+
+  if (needCode) {
+    return (
+      <div className="mt-8 space-y-4">
+        {!mailFailed && (
+          <form onSubmit={finishWithCode} className="space-y-4">
+            <div className="field">
+              <label htmlFor="login-code" className="label">
+                کد تأیید ایمیل‌شده
+              </label>
+              <input
+                id="login-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                className="input text-center text-lg tracking-[0.4em]"
+                dir="ltr"
+                placeholder="------"
+                required
+              />
+              <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+                کد ۶ رقمی به ایمیل شما فرستاده شد. تا چند دقیقه اعتبار دارد.
+              </p>
+            </div>
+            {stepError && (
+              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[0.8rem] leading-6 text-red-700">
+                {stepError}
+              </p>
+            )}
+            <button type="submit" className="btn btn-primary w-full" disabled={stepBusy}>
+              {stepBusy ? "در حال بررسی…" : "تأیید و ورود"}
+            </button>
+            <div className="flex items-center justify-between text-xs text-ink-soft">
+              <button type="button" onClick={() => void resendCode()} disabled={stepBusy} className="transition hover:text-plum disabled:opacity-50">
+                کد تازه بفرست
+              </button>
+              <button type="button" onClick={() => setShowBackup((v) => !v)} className="transition hover:text-plum">
+                {showBackup ? "پنهان‌کردن رمز زاپاس" : "ایمیل نیامد؟ رمز زاپاس"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {mailFailed && (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[0.8rem] leading-6 text-red-700">
+            {stepError ?? "ایمیل کد تأیید نرسید."}
+          </p>
+        )}
+
+        {showBackup && (
+          <form onSubmit={finishWithBackup} className="space-y-3 rounded-xl border border-plum/15 bg-lilac-soft/40 p-4">
+            <div className="field">
+              <label htmlFor="backup-password-input" className="label">
+                رمز زاپاس مدیر کل
+              </label>
+              <input
+                id="backup-password-input"
+                type="password"
+                value={backup}
+                onChange={(e) => setBackup(e.target.value)}
+                className="input"
+                autoComplete="current-password"
+                required
+              />
+            </div>
+            {mailFailed && stepError && !showBackup ? null : stepError && !mailFailed ? (
+              <p role="alert" className="text-[0.78rem] leading-6 text-red-700">{stepError}</p>
+            ) : null}
+            <button type="submit" className="btn btn-primary w-full" disabled={stepBusy}>
+              {stepBusy ? "در حال بررسی…" : "ورود با رمز زاپاس"}
+            </button>
+          </form>
+        )}
+
+        <button
+          type="button"
+          onClick={() => { setNeedCode(false); setMailFailed(false); setShowBackup(false); setCode(""); setBackup(""); }}
+          className="text-xs text-ink-soft transition hover:text-plum"
+        >
+          بازگشت به ورود
+        </button>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={submit} className="mt-8 space-y-4">

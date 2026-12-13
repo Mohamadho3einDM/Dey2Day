@@ -10,7 +10,9 @@ const nextConfig: NextConfig = {
   // through a URL webpack builds for it. In the server bundle that URL
   // is not a file path and readFileSync fails. Keep fontkit external
   // so Node loads it from node_modules, where the data file is.
-  serverExternalPackages: ["fontkit"],
+  // nodemailer stays external for the same reason: its lazy-loaded
+  // transports resolve files relative to the package on disk.
+  serverExternalPackages: ["fontkit", "nodemailer"],
 
   /**
    * Security headers for every response.

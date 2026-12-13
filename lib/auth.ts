@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getEnv } from "./cloudflare";
-import { getPasswordHash, matchesPasswordHash } from "./admin-password";
+import { getDb } from "./db";
+import { getPasswordHash, hashPassword, matchesPasswordHash } from "./admin-password";
 import { getUserById, type UserRole } from "./users";
 import type { Actor, Permission } from "./permissions";
 
@@ -112,6 +113,10 @@ interface TokenPayload {
   name: string;
   role: UserRole;
   perms: Permission[];
+  /** "pending" marks a first-step ticket; it is never a session. */
+  purpose?: string;
+  /** The login-code row this ticket belongs to. */
+  otp?: string;
 }
 
 export async function createSessionToken(session: Session): Promise<string> {
@@ -136,6 +141,7 @@ export async function readSessionToken(token: string | undefined): Promise<Sessi
     const decoded = new TextDecoder().decode(fromBase64Url(payload));
     const data = JSON.parse(decoded) as Partial<TokenPayload>;
     if (typeof data.exp !== "number" || data.exp <= Date.now()) return null;
+    if (data.purpose === "pending") return null;
     return {
       userId: typeof data.uid === "string" && data.uid ? data.uid : null,
       name: typeof data.name === "string" && data.name ? data.name : "مدیر",
@@ -148,7 +154,96 @@ export async function readSessionToken(token: string | undefined): Promise<Sessi
   }
 }
 
-/** True when this session may use the given part of the panel. */
+
+/** Short-lived ticket between the password step and the code step. */
+export const PENDING_MAX_AGE = 600; // 10 minutes
+
+export async function createPendingToken(session: Session, otpId: string): Promise<string> {
+  const payload: TokenPayload = {
+    exp: Date.now() + PENDING_MAX_AGE * 1000,
+    uid: session.userId,
+    name: session.name,
+    role: session.role,
+    perms: session.permissions,
+    purpose: "pending",
+    otp: otpId,
+  };
+  const encoded = toBase64Url(encoder.encode(JSON.stringify(payload)));
+  return `${encoded}.${await sign(encoded, await secret())}`;
+}
+
+export async function readPendingToken(token: string | undefined): Promise<{ session: Session; otpId: string } | null> {
+  if (!token) return null;
+  const [payload, signature] = token.split(".");
+  if (!payload || !signature) return null;
+  if (!constantTimeEqual(signature, await sign(payload, await secret()))) return null;
+  try {
+    const decoded = new TextDecoder().decode(fromBase64Url(payload));
+    const data = JSON.parse(decoded) as Partial<TokenPayload>;
+    if (data.purpose !== "pending") return null;
+    if (typeof data.exp !== "number" || data.exp <= Date.now()) return null;
+    if (typeof data.otp !== "string" || !data.otp) return null;
+    return {
+      session: {
+        userId: typeof data.uid === "string" && data.uid ? data.uid : null,
+        name: typeof data.name === "string" && data.name ? data.name : "مدیر",
+        role: data.role === "staff" ? "staff" : "owner",
+        permissions: Array.isArray(data.perms) ? data.perms : [],
+      },
+      otpId: data.otp,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The owner-set panic password («رمز زاپاس»).
+ *
+ * When mail is down, an owner can still sign in with this instead of a
+ * code. It is stored only as a hash. Only a session that came from the
+ * panel password (the owner with no user row) may change it.
+ */
+const BACKUP_KEY = "backup_password_hash";
+
+export async function backupPasswordOptions() {
+  const secure = process.env.NODE_ENV === "production";
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure,
+    path: "/",
+    maxAge: PENDING_MAX_AGE,
+  };
+}
+
+export async function getBackupPasswordHash(): Promise<string | null> {
+  const db = await getDb();
+  const row = await db
+    .prepare("SELECT value FROM settings WHERE `key` = ?")
+    .bind(BACKUP_KEY)
+    .first<{ value: string }>();
+  return row?.value ? row.value : null;
+}
+
+export async function setBackupPassword(password: string): Promise<void> {
+  const db = await getDb();
+  await db
+    .prepare(
+      `INSERT INTO settings (\`key\`, value, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    )
+    .bind(BACKUP_KEY, await hashPassword(password), new Date().toISOString())
+    .run();
+}
+
+export async function checkBackupPassword(input: string): Promise<boolean> {
+  if (!input) return false;
+  const stored = await getBackupPasswordHash();
+  if (!stored) return false;
+  return matchesPasswordHash(input, stored);
+}
+
 export function hasPermission(session: Session, permission: Permission): boolean {
   if (session.role === "owner") return true;
   return session.permissions.includes(permission);

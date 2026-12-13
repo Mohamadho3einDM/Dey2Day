@@ -21,6 +21,8 @@ export interface AdminUser {
   id: string;
   username: string;
   name: string;
+  /** Where the login code goes. Empty until the owner fills it in. */
+  email: string;
   role: UserRole;
   permissions: Permission[];
   isActive: boolean;
@@ -32,6 +34,7 @@ interface UserRow {
   id: string;
   username: string;
   name: string;
+  email: string;
   password_hash: string;
   role: string;
   permissions: string;
@@ -53,6 +56,7 @@ function mapUser(row: UserRow): AdminUser {
     id: row.id,
     username: row.username,
     name: row.name,
+    email: typeof row.email === "string" ? row.email : "",
     role: row.role === "owner" ? "owner" : "staff",
     permissions: parsePermissions(row.permissions),
     isActive: Boolean(row.is_active),
@@ -118,6 +122,7 @@ export async function verifyUserPassword(
 export interface UserInput {
   username: string;
   name: string;
+  email?: string;
   password: string;
   role: UserRole;
   permissions: Permission[];
@@ -137,6 +142,8 @@ function usernameProblem(username: string): string | null {
   }
   return null;
 }
+
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Reads a user form; `partial` leaves out fields that are not sent. */
 export function parseUserInput(
@@ -160,6 +167,14 @@ export function parseUserInput(
     const name = typeof data.name === "string" ? data.name.trim().slice(0, 120) : "";
     if (name.length < 2) return { ok: false, error: "نام کاربر را وارد کنید." };
     value.name = name;
+  }
+
+  if (!options.partial || data.email !== undefined) {
+    const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
+    if (email && !EMAIL_PATTERN.test(email)) {
+      return { ok: false, error: "ایمیل معتبر نیست." };
+    }
+    value.email = email;
   }
 
   const password = typeof data.password === "string" ? data.password : "";
@@ -201,14 +216,15 @@ export async function createUser(input: UserInput): Promise<UserMutation> {
 
   await db
     .prepare(
-      `INSERT INTO admin_users
-         (id, username, name, password_hash, role, permissions, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO admin_users
+         (id, username, name, email, password_hash, role, permissions, is_active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       id,
       input.username,
       input.name,
+      (input.email ?? "").trim().toLowerCase(),
       await hashPassword(input.password),
       input.role,
       JSON.stringify(permissions),
@@ -279,6 +295,7 @@ export async function updateUser(
     const sets = [
       "username = ?",
       "name = ?",
+      "email = ?",
       "role = ?",
       "permissions = ?",
       "is_active = ?",
@@ -287,6 +304,7 @@ export async function updateUser(
     const values: unknown[] = [
       patch.username ?? existing.username,
       patch.name ?? existing.name,
+      (patch.email ?? existing.email).trim().toLowerCase(),
       role,
       JSON.stringify(permissions),
       isActive ? 1 : 0,
