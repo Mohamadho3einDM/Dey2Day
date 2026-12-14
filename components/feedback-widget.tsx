@@ -2,13 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { t, type Locale } from "@/lib/i18n";
+import type { FaqItem } from "@/lib/site-settings";
 
 /**
  * «انتقادات و پیشنهادات» box on the public site. The button sits at the
  * bottom of the screen on the opposite side from the WhatsApp button.
  * Only the message text is required; name and phone stay optional.
  */
-export function FeedbackWidget({ locale }: { locale: Locale }) {
+export function FeedbackWidget({
+  locale,
+  faqItems,
+}: {
+  locale: Locale;
+  faqItems: FaqItem[];
+}) {
   const [open, setOpen] = useState(false);
   const [faqOpen, setFaqOpen] = useState(false);
   const [firstName, setFirstName] = useState("");
@@ -99,14 +106,10 @@ export function FeedbackWidget({ locale }: { locale: Locale }) {
               </button>
             </div>
             <dl className="mt-3 space-y-4">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <div key={n}>
-                  <dt className="text-[0.82rem] font-semibold leading-6 text-plum-deep">
-                    {t(locale, `faq.q${n}` as never)}
-                  </dt>
-                  <dd className="mt-1 text-[0.78rem] leading-6 text-ink-soft">
-                    {t(locale, `faq.a${n}` as never)}
-                  </dd>
+              {faqItems.map((item, index) => (
+                <div key={`${item.q}-${index}`}>
+                  <dt className="text-[0.82rem] font-semibold leading-6 text-plum-deep">{item.q}</dt>
+                  <dd className="mt-1 text-[0.78rem] leading-6 text-ink-soft">{item.a}</dd>
                 </div>
               ))}
             </dl>

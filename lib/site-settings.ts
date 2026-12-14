@@ -69,6 +69,38 @@ export const DEFAULT_PARTY_PACKS: PartyPack[] = [
   },
 ];
 
+export interface FaqItem {
+  /** The question shown in bold at the top of the entry. */
+  q: string;
+  /** The answer shown under the question. */
+  a: string;
+}
+
+export const MAX_FAQ_ITEMS = 12;
+
+export const DEFAULT_FAQ_ITEMS: FaqItem[] = [
+  {
+    q: "از چه طریقی می‌تونم سفارش بدم؟",
+    a: "روی گزینهٔ سفارش در واتساپ بزنید و با واحد فروش ارتباط بگیرید؛ همکارای ما لیست کامل محصولات را برای شما ارسال می‌کنن و سفارش شما را ثبت می‌کنن.",
+  },
+  {
+    q: "هزینهٔ سفارشات از چه طریقی باید پرداخت شود؟",
+    a: "همکاران ما تمامی روش‌های موجود را در اختیار شما قرار می‌دهند. لطفاً در واتساپ با ما در ارتباط باشید.",
+  },
+  {
+    q: "تحویل حضوری هم دارید؟",
+    a: "خیر، تمامی سفارشات به آدرس شما با هزینهٔ خودتان ارسال می‌شود. سفارشات تعداد بالا هم به‌صورت رایگان با پیک مجموعه ارسال می‌شوند.",
+  },
+  {
+    q: "امکان سفارش خارج از منو هم وجود داره؟",
+    a: "بله، از طریق واتساپ با همکاران ما در ارتباط باشید و سفارش مورد نظرتون را ارسال کنید.",
+  },
+  {
+    q: "به شهرستان هم ارسال دارید؟",
+    a: "با توجه به اینکه آدرس فعلی ما تنکابن هست، در شهرستان تنکابن به‌صورت خرد و عمده ارسال فوری داریم و در استان مازندران ارسال به‌موقع انجام می‌پذیرد و در مناطق دیگر کشور عزیزمان با هماهنگی قبلی امکان سفارش عمده نیز وجود دارد.",
+  },
+];
+
 export interface SiteContact {
   name: string;
   phone: string;
@@ -120,6 +152,8 @@ export interface SiteSettings {
   bale: string;
   eitaa: string;
   pinterest: string;
+  /** JSON list of «سوالات متداول» entries; see FaqItem. */
+  faqItems: string;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -163,6 +197,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   bale: "",
   eitaa: "",
   pinterest: "",
+  faqItems: JSON.stringify(DEFAULT_FAQ_ITEMS),
 };
 
 export interface SettingsField {
@@ -170,7 +205,7 @@ export interface SettingsField {
   label: string;
   hint?: string;
   placeholder?: string;
-  kind?: "text" | "textarea" | "hero-slides" | "image" | "packs" | "season";
+  kind?: "text" | "textarea" | "hero-slides" | "image" | "packs" | "season" | "faq";
   ltr?: boolean;
   max: number;
 }
@@ -403,6 +438,20 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     ],
   },
   {
+    id: "faq",
+    title: "سوالات متداول",
+    description: "سؤال و جواب‌هایی که در پنل «سوالات متداول» بالای دکمهٔ «انتقادات و پیشنهادات» در صفحهٔ اصلی نمایش داده می‌شوند. هر سطر یک سؤال است و زیر آن جوابش؛ می‌توانید سؤال اضافه کنید یا چیزی را پاک کنید. خالی‌کردن یک سؤال آن را از سایت حذف می‌کند.",
+    fields: [
+      {
+        key: "faqItems",
+        label: "فهرست سوالات متداول",
+        hint: "متن‌ها همان‌طور که اینجا نوشته‌اید در سایت دیده می‌شوند. حداکثر ۱۲ سؤال نمایش داده می‌شود.",
+        kind: "faq",
+        max: 12000,
+      },
+    ],
+  },
+  {
     id: "contact",
     title: "اطلاعات تماس",
     description: "ایمیل، شمارهٔ تلفن، آدرس بیکری و ساعات کاری.",
@@ -533,6 +582,10 @@ export function validateSettings(raw: unknown): SettingsValidation {
   const packs = normalizePartyPacks(value.partyPacks);
   if (!packs.ok) return { ok: false, error: packs.error };
   value.partyPacks = serializePartyPacks(packs.packs);
+
+  const faq = normalizeFaqItems(value.faqItems);
+  if (!faq.ok) return { ok: false, error: faq.error };
+  value.faqItems = serializeFaqItems(faq.items);
 
   if (!value.partyImage) value.partyImage = DEFAULT_SETTINGS.partyImage;
   if (!HERO_IMAGE_URL.test(value.partyImage)) {
@@ -688,4 +741,55 @@ export function normalizePartyPacks(
 export function parsePartyPacks(raw: string): PartyPack[] {
   const result = normalizePartyPacks(raw);
   return result.ok ? result.packs : copyDefaultPacks();
+}
+
+function copyDefaultFaqItems(): FaqItem[] {
+  return DEFAULT_FAQ_ITEMS.map((item) => ({ ...item }));
+}
+
+export function serializeFaqItems(items: FaqItem[]): string {
+  return JSON.stringify(items);
+}
+
+/** Validates the stored FAQ list, dropping blank rows and filling defaults. */
+export function normalizeFaqItems(
+  raw: string,
+): { ok: true; items: FaqItem[] } | { ok: false; error: string } {
+  const text = raw.trim();
+  if (!text) return { ok: true, items: copyDefaultFaqItems() };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "فهرست سوالات متداول معتبر نیست." };
+  }
+
+  if (!Array.isArray(parsed)) {
+    return { ok: false, error: "فهرست سوالات متداول معتبر نیست." };
+  }
+
+  const items: FaqItem[] = [];
+  for (const entry of parsed) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    const q = (typeof item.q === "string" ? item.q.trim() : "").slice(0, 200);
+    const a = (typeof item.a === "string" ? item.a.trim() : "").slice(0, 600);
+    if (!q && !a) continue;
+    items.push({ q, a });
+    if (items.length > MAX_FAQ_ITEMS) {
+      return {
+        ok: false,
+        error: `حداکثر ${MAX_FAQ_ITEMS} سؤال در سوالات متداول مجاز است.`,
+      };
+    }
+  }
+
+  return { ok: true, items: items.length > 0 ? items : copyDefaultFaqItems() };
+}
+
+/** Reads a stored FAQ list for rendering; never throws and always returns items. */
+export function parseFaqItems(raw: string): FaqItem[] {
+  const result = normalizeFaqItems(raw);
+  return result.ok ? result.items : copyDefaultFaqItems();
 }
