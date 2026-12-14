@@ -283,6 +283,12 @@ export interface Expense extends ChequeDetails {
   amount: number;
   /** How many items were bought; 1 when the owner does not say. */
   quantity: number;
+  /** Optional weight note typed by the user, e.g. «۵ کیلو»; empty when not said. */
+  weightNote: string;
+  /** Optional brand typed by the user; empty when not said. */
+  brand: string;
+  /** Optional shop name the expense was bought from; empty when not said. */
+  shopName: string;
   spentAt: string;
   method: PaymentMethod;
   /** Card that paid; empty for old expenses. */
@@ -307,6 +313,12 @@ export interface ExpenseInput extends ChequeDetails {
   category: string;
   amount: number;
   quantity: number;
+  /** Optional weight note; empty when not said. */
+  weightNote: string;
+  /** Optional brand; empty when not said. */
+  brand: string;
+  /** Optional shop name; empty when not said. */
+  shopName: string;
   spentAt: string;
   method: PaymentMethod;
   /** Legacy fixed code that paid; kept readable for old rows. */

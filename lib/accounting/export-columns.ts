@@ -81,10 +81,13 @@ function joinPayments(r: Invoice, pick: (p: Payment) => string): string {
 }
 
 export const EXPENSE_EXPORT_COLUMNS: ExportColumn<Expense>[] = [
-  { key: "title", label: "عنوان هزینه", width: 2.2, text: (r) => r.title, raw: (r) => r.title },
+    { key: "title", label: "عنوان هزینه", width: 2.2, text: (r) => r.title, raw: (r) => r.title },
+  { key: "brand", label: "برند", width: 1.4, text: (r) => r.brand ?? "", raw: (r) => r.brand ?? "" },
+  { key: "shopName", label: "نام فروشگاه", width: 1.6, text: (r) => r.shopName ?? "", raw: (r) => r.shopName ?? "" },
   { key: "category", label: "دسته", width: 1.4, text: (r) => r.category, raw: (r) => r.category },
   { key: "amount", label: "مبلغ (تومان)", width: 1.5, text: (r) => moneyText(r.amount), raw: (r) => r.amount },
   { key: "quantity", label: "تعداد", width: 0.9, text: (r) => faNumber(r.quantity), raw: (r) => r.quantity },
+  { key: "weightNote", label: "وزن", width: 1.1, text: (r) => r.weightNote ?? "", raw: (r) => r.weightNote ?? "" },
   { key: "spentAt", label: "تاریخ هزینه", width: 1.3, text: (r) => dateText(r.spentAt), raw: (r) => dateText(r.spentAt) },
   {
     key: "method",

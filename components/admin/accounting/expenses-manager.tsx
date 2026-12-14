@@ -31,6 +31,9 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
   const [category, setCategory] = useState(categories[0] ?? "سایر");
   const [amount, setAmount] = useState("");
   const [quantity, setQuantity] = useState("1");
+  const [weightNote, setWeightNote] = useState("");
+  const [brand, setBrand] = useState("");
+  const [shopName, setShopName] = useState("");
   const [sourceCardId, setSourceCardId] = useState("");
   const [spentAt, setSpentAt] = useState(today);
   const [method, setMethod] = useState("cash");
@@ -54,6 +57,9 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
     setTitle("");
     setAmount("");
     setQuantity("1");
+    setWeightNote("");
+    setBrand("");
+    setShopName("");
     setNote("");
     setChequeNumber("");
     setChequeBank("");
@@ -110,6 +116,9 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
           category,
           amount,
           quantity,
+          weightNote,
+          brand,
+          shopName,
           sourceCardId,
           spentAt,
           method,
@@ -195,7 +204,7 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
         <h2 className="text-sm font-semibold text-plum-deep">ثبت هزینه</h2>
 
         <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div className="field sm:col-span-2">
+          <div className="field">
             <label htmlFor="e-title" className="label">
               عنوان هزینه
             </label>
@@ -206,6 +215,32 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
               className="input"
               placeholder="مثلاً خرید آرد و شکر"
               required
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="e-brand" className="label">
+              برند (اختیاری)
+            </label>
+            <input
+              id="e-brand"
+              value={brand}
+              onChange={(event) => setBrand(event.target.value)}
+              className="input"
+              placeholder="مثلاً پریزاد"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="e-shop-name" className="label">
+              نام فروشگاه (اختیاری)
+            </label>
+            <input
+              id="e-shop-name"
+              value={shopName}
+              onChange={(event) => setShopName(event.target.value)}
+              className="input"
+              placeholder="نام فروشگاهی که خریده‌اید"
             />
           </div>
 
@@ -270,6 +305,19 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
               className="input"
               dir="ltr"
               inputMode="numeric"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="e-weight-note" className="label">
+              وزن (اختیاری)
+            </label>
+            <input
+              id="e-weight-note"
+              value={weightNote}
+              onChange={(event) => setWeightNote(event.target.value)}
+              className="input"
+              placeholder="مثلاً ۵ کیلو"
             />
           </div>
 
@@ -522,8 +570,11 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
                 <tr className="text-[0.68rem] text-ink-soft/70">
                   <th className="px-5 py-3 text-start font-medium">تاریخ</th>
                   <th className="px-4 py-3 text-start font-medium">عنوان</th>
+                  <th className="px-4 py-3 text-start font-medium">برند</th>
+                  <th className="px-4 py-3 text-start font-medium">نام فروشگاه</th>
                   <th className="px-4 py-3 text-start font-medium">دسته</th>
                   <th className="px-4 py-3 text-start font-medium">تعداد</th>
+                  <th className="px-4 py-3 text-start font-medium">وزن</th>
                   <th className="px-4 py-3 text-start font-medium">مبلغ</th>
                   <th className="px-4 py-3 text-start font-medium">کارت مبدا</th>
                   <th className="px-4 py-3 text-start font-medium">ثبت‌کننده</th>
@@ -554,6 +605,8 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
                         </p>
                       )}
                     </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{expense.brand || "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{expense.shopName || "—"}</td>
                     <td className="px-4 py-3">
                       <span className="rounded-full bg-lilac-soft/70 px-2 py-0.5 text-[0.65rem] text-plum-deep">
                         {expense.category}
@@ -562,6 +615,7 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
                     <td className="whitespace-nowrap px-4 py-3 text-ink-soft">
                       {faNumber(expense.quantity)}
                     </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{expense.weightNote || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
                       {formatMoney(expense.amount)}
                     </td>

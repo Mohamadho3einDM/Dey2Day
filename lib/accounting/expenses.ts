@@ -16,6 +16,9 @@ interface ExpenseRow {
   category: string;
   amount: number;
   quantity: number;
+  weight_note: string;
+  brand: string;
+  shop_name: string;
   spent_at: string;
   method: "cash" | "card" | "transfer" | "cheque" | "other";
   source_account: string;
@@ -41,6 +44,9 @@ function mapExpense(row: ExpenseRow): Expense {
     category: row.category,
     amount: Number(row.amount),
     quantity: Number(row.quantity ?? 1) || 1,
+    weightNote: row.weight_note ?? "",
+    brand: row.brand ?? "",
+    shopName: row.shop_name ?? "",
     spentAt: row.spent_at,
     method: row.method,
     sourceAccount: (row.source_account ?? "") as Expense["sourceAccount"],
@@ -158,12 +164,12 @@ export async function createExpense(
     await tx
       .prepare(
         `INSERT INTO expenses
-           (id, title, category, amount, quantity, spent_at, method, source_account,
+           (id, title, category, amount, quantity, weight_note, brand, shop_name, spent_at, method, source_account,
             source_card_id, source_card_name,
             cheque_number, cheque_bank, cheque_owner, cheque_national_id, cheque_date,
             transfer_card_to, attachment_url, attachment_name, note,
             created_by, created_by_name, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -171,6 +177,9 @@ export async function createExpense(
         input.category,
         input.amount,
         input.quantity,
+        input.weightNote,
+        input.brand,
+        input.shopName,
         input.spentAt,
         input.method,
         input.sourceAccount,
