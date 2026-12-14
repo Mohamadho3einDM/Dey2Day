@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ExportColumn } from "@/lib/accounting/export-columns";
 
 interface ExportMenuProps<T> {
@@ -37,17 +38,50 @@ function download(blob: Blob, name: string) {
 export function ExportMenu<T>(props: ExportMenuProps<T>) {
   const { title, fileBase, kind, columns, rows, toTextRow, toRawRow, disabled } = props;
   const [open, setOpen] = useState(false);
-  // Open upward when there is not enough room below (near the page bottom).
-  const [dropUp, setDropUp] = useState(false);
+  // Drawn in a portal on <body> (top layer, never clipped by a table) and
+  // positioned fixed next to the button; flips upward when no room below.
+  const [panelPos, setPanelPos] = useState<{ top: number; left: number } | null>(null);
   const [picked, setPicked] = useState<string[]>(() => columns.map((c) => c.key));
   const [error, setError] = useState<string | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
+
+  useLayoutEffect(() => {
+    if (!open || !boxRef.current) return;
+    const place = () => {
+      const rect = boxRef.current!.getBoundingClientRect();
+      const panelH = panelRef.current?.offsetHeight ?? 520;
+      const panelW = panelRef.current?.offsetWidth ?? 304;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      let top = spaceBelow >= panelH + 16 ? rect.bottom + 8 : rect.top - panelH - 8;
+      top = Math.max(8, Math.min(top, window.innerHeight - panelH - 8));
+      const left = Math.max(
+        8,
+        Math.min(rect.right - panelW, window.innerWidth - panelW - 8),
+      );
+      setPanelPos({ top, left });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {
-      if (boxRef.current && !boxRef.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (
+        boxRef.current &&
+        panelRef.current &&
+        !boxRef.current.contains(target) &&
+        !panelRef.current.contains(target)
+      )
+        setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
@@ -124,23 +158,24 @@ export function ExportMenu<T>(props: ExportMenuProps<T>) {
         disabled={disabled || rows.length === 0}
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => {
-          if (!open && boxRef.current) {
-            const rect = boxRef.current.getBoundingClientRect();
-            setDropUp(window.innerHeight - rect.bottom < 520);
-          }
-          setOpen((value) => !value);
-        }}
+        onClick={() => setOpen((value) => !value)}
       >
         خروجی اکسل / PDF
       </button>
 
-      {open && (
+      {open &&
+        panelPos &&
+        createPortal(
         <div
+          ref={panelRef}
           id={panelId}
-          className={`absolute end-0 z-30 w-[19rem] rounded-2xl border border-plum/15 bg-white p-4 shadow-card ${
-            dropUp ? "bottom-full mb-2" : "mt-2"
-          }`}
+          style={{
+            position: "fixed",
+            top: panelPos.top,
+            left: panelPos.left,
+            zIndex: 9999,
+          }}
+          className="w-[19rem] rounded-2xl border border-plum/15 bg-white p-4 shadow-card"
         >
           <p className="text-[0.8rem] font-semibold text-plum-deep">انتخاب ستون‌های خروجی</p>
           <div className="mt-2 flex gap-2">
@@ -191,8 +226,9 @@ export function ExportMenu<T>(props: ExportMenuProps<T>) {
           <p className="mt-2 text-[0.66rem] leading-5 text-ink-soft/70">
             خروجی فقط از {rows.length} ردیفی که اکنون در فهرست می‌بینید ساخته می‌شود.
           </p>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </div>
   );
 }

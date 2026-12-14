@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { faNumber } from "@/lib/format";
 import {
   JALALI_MONTHS,
@@ -28,19 +29,48 @@ interface JalaliDatePickerProps {
  */
 export function JalaliDatePicker({ id, value, onChange, className }: JalaliDatePickerProps) {
   const [open, setOpen] = useState(false);
-  // Open upward when there is not enough room below (near the page bottom).
-  const [dropUp, setDropUp] = useState(false);
+  // The panel is drawn in a portal on <body> (top layer, never clipped by a
+  // table cell) and positioned fixed next to the button; it flips upward
+  // when there is no room below.
+  const [panelPos, setPanelPos] = useState<{ top: number; left: number } | null>(null);
   const selected = isoToJalali(value);
   const [view, setView] = useState(() => {
     const start = selected ?? isoToJalali(todayJalaliIso())!;
     return { year: start.year, month: start.month };
   });
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !rootRef.current) return;
+    const place = () => {
+      const rect = rootRef.current!.getBoundingClientRect();
+      const panelH = panelRef.current?.offsetHeight ?? 380;
+      const panelW = panelRef.current?.offsetWidth ?? 304;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      let top = spaceBelow >= panelH + 16 ? rect.bottom + 8 : rect.top - panelH - 8;
+      top = Math.max(8, Math.min(top, window.innerHeight - panelH - 8));
+      const left = Math.max(
+        8,
+        Math.min(rect.right - panelW, window.innerWidth - panelW - 8),
+      );
+      setPanelPos({ top, left });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !panelRef.current?.contains(target))
+        setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
@@ -86,13 +116,7 @@ export function JalaliDatePicker({ id, value, onChange, className }: JalaliDateP
       <button
         type="button"
         id={id}
-        onClick={() => {
-          if (!open && rootRef.current) {
-            const rect = rootRef.current.getBoundingClientRect();
-            setDropUp(window.innerHeight - rect.bottom < 380);
-          }
-          setOpen((current) => !current);
-        }}
+        onClick={() => setOpen((current) => !current)}
         aria-haspopup="dialog"
         aria-expanded={open}
         className={`input flex items-center justify-between gap-2 text-right text-[0.85rem] ${
@@ -115,15 +139,22 @@ export function JalaliDatePicker({ id, value, onChange, className }: JalaliDateP
         </svg>
       </button>
 
-      {open && (
-        <div
-          role="dialog"
-          aria-label="تقویم شمسی"
-          className={`absolute z-50 w-[19rem] rounded-2xl border border-plum/15 bg-white p-3 shadow-xl ${
-            dropUp ? "bottom-full mb-2" : "mt-2"
-          }`}
-          dir="rtl"
-        >
+      {open &&
+        panelPos &&
+        createPortal(
+          <div
+            ref={panelRef}
+            role="dialog"
+            aria-label="تقویم شمسی"
+            style={{
+              position: "fixed",
+              top: panelPos.top,
+              left: panelPos.left,
+              zIndex: 9999,
+            }}
+            className="w-[19rem] rounded-2xl border border-plum/15 bg-white p-3 shadow-xl"
+            dir="rtl"
+          >
           <div className="flex items-center justify-between gap-1">
             <button
               type="button"
@@ -215,8 +246,9 @@ export function JalaliDatePicker({ id, value, onChange, className }: JalaliDateP
               </button>
             )}
           </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
