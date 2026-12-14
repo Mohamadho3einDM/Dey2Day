@@ -113,6 +113,9 @@ export const SITE_CONTACTS: SiteContact[] = [
   { name: "خانم عمرانی", phone: "09020112497", whatsapp: "https://wa.me/989020112497" },
 ];
 
+/** The two site mailboxes shown in the footer and the contact settings. */
+export const SITE_EMAILS: string[] = ["info@deytoday.ir", "admin@deytoday.ir"];
+
 export interface SiteSettings {
   /** Seasonal look of the store front; see `SEASONAL_THEMES` in lib/seasonal-theme.ts. */
   seasonalTheme: string;
@@ -187,7 +190,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   atelierCaption: "آشپزخانهٔ دی — تهران",
   founderName: "دی",
   founderRole: "بنیان‌گذار و سرآشپز — «آرام بپز، دقیق ثبت کن.»",
-  email: "hello@dey2day.com",
+  email: "info@deytoday.ir",
   phone: "۰۲۱ ۸۸۷۷ ۶۶۵۵",
   address: "تهران، خیابان ولیعصر\nکوچهٔ بهار، پلاک ۱۲",
   hours: "شنبه تا پنجشنبه، ۹ صبح تا ۸ شب",
@@ -459,7 +462,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       {
         key: "email",
         label: "ایمیل",
-        placeholder: "hello@dey2day.com",
+        hint: "دو ایمیل سایت: info@deytoday.ir و admin@deytoday.ir. ایمیل اول در فوتر و ایمیل دوم هم کنار آن نشان داده می‌شود.",
+        placeholder: "info@deytoday.ir",
         ltr: true,
         max: 160,
       },
@@ -601,6 +605,9 @@ export function validateSettings(raw: unknown): SettingsValidation {
   if (value.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.email)) {
     return { ok: false, error: "ایمیل وارد‌شده معتبر نیست." };
   }
+
+  // The old hello@dey2day.com mailbox is gone; fall back to the first site email.
+  if (value.email === "hello@dey2day.com") value.email = SITE_EMAILS[0];
 
   for (const key of URL_KEYS) {
     const url = value[key];

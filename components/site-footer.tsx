@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BrandWordmark } from "./brand-wordmark";
 import { faDigits, telHref } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
-import { parsePartyPacks, SITE_CONTACTS, type SiteSettings } from "@/lib/site-settings";
+import { parsePartyPacks, SITE_CONTACTS, SITE_EMAILS, type SiteSettings } from "@/lib/site-settings";
 
 const SOCIAL_ICONS = {
   instagram: {
@@ -156,17 +156,17 @@ export function SiteFooter({
                   <span className="leading-7">{settings.hours}</span>
                 </li>
               )}
-              {settings.email && (
-                <li>
+              {SITE_EMAILS.map((email) => (
+                <li key={email}>
                   <a
-                    href={`mailto:${settings.email}`}
+                    href={`mailto:${email}`}
                     dir="ltr"
                     className="block text-start transition hover:text-lilac"
                   >
-                    {settings.email}
+                    {email}
                   </a>
                 </li>
-              )}
+              ))}
               <li>
                 <Link href="/admin" className="inline-flex items-center gap-2 transition hover:text-lilac">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
