@@ -28,6 +28,8 @@ interface JalaliDatePickerProps {
  */
 export function JalaliDatePicker({ id, value, onChange, className }: JalaliDatePickerProps) {
   const [open, setOpen] = useState(false);
+  // Open upward when there is not enough room below (near the page bottom).
+  const [dropUp, setDropUp] = useState(false);
   const selected = isoToJalali(value);
   const [view, setView] = useState(() => {
     const start = selected ?? isoToJalali(todayJalaliIso())!;
@@ -84,7 +86,13 @@ export function JalaliDatePicker({ id, value, onChange, className }: JalaliDateP
       <button
         type="button"
         id={id}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          if (!open && rootRef.current) {
+            const rect = rootRef.current.getBoundingClientRect();
+            setDropUp(window.innerHeight - rect.bottom < 380);
+          }
+          setOpen((current) => !current);
+        }}
         aria-haspopup="dialog"
         aria-expanded={open}
         className={`input flex items-center justify-between gap-2 text-right text-[0.85rem] ${
@@ -111,7 +119,9 @@ export function JalaliDatePicker({ id, value, onChange, className }: JalaliDateP
         <div
           role="dialog"
           aria-label="تقویم شمسی"
-          className="absolute z-50 mt-2 w-[19rem] rounded-2xl border border-plum/15 bg-white p-3 shadow-xl"
+          className={`absolute z-50 w-[19rem] rounded-2xl border border-plum/15 bg-white p-3 shadow-xl ${
+            dropUp ? "bottom-full mb-2" : "mt-2"
+          }`}
           dir="rtl"
         >
           <div className="flex items-center justify-between gap-1">

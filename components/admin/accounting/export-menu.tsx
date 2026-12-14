@@ -37,6 +37,8 @@ function download(blob: Blob, name: string) {
 export function ExportMenu<T>(props: ExportMenuProps<T>) {
   const { title, fileBase, kind, columns, rows, toTextRow, toRawRow, disabled } = props;
   const [open, setOpen] = useState(false);
+  // Open upward when there is not enough room below (near the page bottom).
+  const [dropUp, setDropUp] = useState(false);
   const [picked, setPicked] = useState<string[]>(() => columns.map((c) => c.key));
   const [error, setError] = useState<string | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -122,7 +124,13 @@ export function ExportMenu<T>(props: ExportMenuProps<T>) {
         disabled={disabled || rows.length === 0}
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          if (!open && boxRef.current) {
+            const rect = boxRef.current.getBoundingClientRect();
+            setDropUp(window.innerHeight - rect.bottom < 520);
+          }
+          setOpen((value) => !value);
+        }}
       >
         خروجی اکسل / PDF
       </button>
@@ -130,7 +138,9 @@ export function ExportMenu<T>(props: ExportMenuProps<T>) {
       {open && (
         <div
           id={panelId}
-          className="absolute end-0 z-30 mt-2 w-[19rem] rounded-2xl border border-plum/15 bg-white p-4 shadow-card"
+          className={`absolute end-0 z-30 w-[19rem] rounded-2xl border border-plum/15 bg-white p-4 shadow-card ${
+            dropUp ? "bottom-full mb-2" : "mt-2"
+          }`}
         >
           <p className="text-[0.8rem] font-semibold text-plum-deep">انتخاب ستون‌های خروجی</p>
           <div className="mt-2 flex gap-2">
