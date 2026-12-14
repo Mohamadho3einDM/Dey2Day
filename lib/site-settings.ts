@@ -271,7 +271,7 @@ export interface SiteSettings {
   hours: string;
   instagram: string;
   telegram: string;
-  whatsapp: string;
+  rubika: string;
   bale: string;
   eitaa: string;
   pinterest: string;
@@ -318,7 +318,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   hours: "شنبه تا پنجشنبه، ۹ صبح تا ۸ شب",
   instagram: "https://instagram.com/dey2day",
   telegram: "https://t.me/dey2day",
-  whatsapp: "https://wa.me/989121234567",
+  rubika: "",
   bale: "",
   eitaa: "",
   pinterest: "",
@@ -637,10 +637,10 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         max: 300,
       },
       {
-        key: "whatsapp",
-        label: "واتساپ",
-        hint: "مثلاً https://wa.me/989121234567",
-        placeholder: "https://wa.me/989121234567",
+        key: "rubika",
+        label: "روبیکا",
+        hint: "نشانی پروفایل یا کانال در روبیکا؛ مثلاً https://rubika.ir/dey2day",
+        placeholder: "https://rubika.ir/dey2day",
         ltr: true,
         max: 300,
       },
@@ -678,7 +678,7 @@ export const SETTINGS_FIELDS: SettingsField[] = SETTINGS_GROUPS.flatMap(
 const URL_KEYS: (keyof SiteSettings)[] = [
   "instagram",
   "telegram",
-  "whatsapp",
+  "rubika",
   "bale",
   "eitaa",
   "pinterest",

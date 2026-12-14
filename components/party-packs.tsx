@@ -1,5 +1,5 @@
 import { t, type Locale } from "@/lib/i18n";
-import { parsePartyPacks, type SiteSettings } from "@/lib/site-settings";
+import { parseContacts, parsePartyPacks, type SiteSettings } from "@/lib/site-settings";
 import { PartyPackSlider } from "./party-pack-slider";
 import { Reveal } from "./reveal";
 
@@ -9,8 +9,10 @@ import { Reveal } from "./reveal";
  */
 export function PartyPacks({ settings, locale = "fa" }: { settings: SiteSettings; locale?: Locale }) {
   const packs = parsePartyPacks(settings.partyPacks);
+  const firstContact = parseContacts(settings.contacts)[0];
   const orderHref =
-    settings.whatsapp || (settings.email ? `mailto:${settings.email}` : "/catalog");
+    firstContact?.whatsapp ||
+    (settings.email ? `mailto:${settings.email}` : "/catalog");
 
   return (
     <section id="packs" className="wrap scroll-mt-28 py-14 md:py-20">
@@ -59,7 +61,7 @@ export function PartyPacks({ settings, locale = "fa" }: { settings: SiteSettings
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <a
                 href={orderHref}
-                target={settings.whatsapp ? "_blank" : undefined}
+                target={firstContact?.whatsapp ? "_blank" : undefined}
                 rel="noreferrer"
                 className="btn btn-primary"
               >
