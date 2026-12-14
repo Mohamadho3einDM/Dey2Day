@@ -25,7 +25,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <SiteHeader brandName={settings.brandName} locale={locale} />
       <main className="flex-1">{children}</main>
       <SiteFooter settings={settings} categories={categories} locale={locale} />
-      <ContactCta settings={settings} locale={locale} />
+      <ContactCta locale={locale} />
       <FeedbackWidget locale={locale} />
     </div>
   );

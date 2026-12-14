@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { BrandWordmark } from "./brand-wordmark";
-import { faDigits, telHref, toLatinDigits } from "@/lib/format";
+import { faDigits, telHref } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
-import { parsePartyPacks, type SiteSettings } from "@/lib/site-settings";
+import { parsePartyPacks, SITE_CONTACTS, type SiteSettings } from "@/lib/site-settings";
 
 const SOCIAL_ICONS = {
   instagram: {
@@ -55,7 +55,6 @@ export function SiteFooter({
     ...SOCIAL_ICONS[key],
   })).filter((social) => social.href.length > 0);
 
-  const phone = locale === "fa" ? faDigits(settings.phone) : toLatinDigits(settings.phone);
 
   return (
     <footer className="relative mt-24 overflow-hidden bg-plum-night text-cream/80">
@@ -141,17 +140,14 @@ export function SiteFooter({
                   <span className="whitespace-pre-line leading-7">{settings.address}</span>
                 </li>
               )}
-              {settings.phone && (
-                <li>
-                  <a
-                    href={telHref(settings.phone)}
-                    dir="ltr"
-                    className="block text-start transition hover:text-lilac"
-                  >
-                    {phone}
+              {SITE_CONTACTS.map((contact) => (
+                <li key={contact.phone}>
+                  <span className="text-cream/80">{contact.name}</span>{" "}
+                  <a href={telHref(contact.phone)} dir="ltr" className="transition hover:text-lilac">
+                    {locale === "fa" ? faDigits(contact.phone) : contact.phone}
                   </a>
                 </li>
-              )}
+              ))}
               {settings.hours && (
                 <li className="flex items-start gap-3">
                   <span className="mt-1 text-lilac" aria-hidden="true">

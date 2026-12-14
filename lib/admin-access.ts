@@ -10,6 +10,11 @@ export async function requirePage(permission?: Permission): Promise<Session> {
   return session;
 }
 
+/** Managers (owner role) and staff with the feedback permission may read feedback. */
+export async function requireFeedbackPage(): Promise<Session> {
+  return requirePage("feedback");
+}
+
 /** Only the owner may manage panel users. */
 export async function requireOwnerPage(): Promise<Session> {
   const session = await getSession();

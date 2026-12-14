@@ -69,6 +69,18 @@ export const DEFAULT_PARTY_PACKS: PartyPack[] = [
   },
 ];
 
+export interface SiteContact {
+  name: string;
+  phone: string;
+  whatsapp: string;
+}
+
+/** The two people customers reach on WhatsApp and by phone. */
+export const SITE_CONTACTS: SiteContact[] = [
+  { name: "خانم حسینی", phone: "09192157331", whatsapp: "https://wa.me/989192157331" },
+  { name: "خانم عمرانی", phone: "09020112497", whatsapp: "https://wa.me/989020112497" },
+];
+
 export interface SiteSettings {
   /** Seasonal look of the store front; see `SEASONAL_THEMES` in lib/seasonal-theme.ts. */
   seasonalTheme: string;
