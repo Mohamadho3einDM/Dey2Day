@@ -113,8 +113,124 @@ export const SITE_CONTACTS: SiteContact[] = [
   { name: "خانم عمرانی", phone: "09020112497", whatsapp: "https://wa.me/989020112497" },
 ];
 
+export const MAX_SITE_CONTACTS = 8;
+
+function copyDefaultContacts(): SiteContact[] {
+  return SITE_CONTACTS.map((contact) => ({ ...contact }));
+}
+
+export function serializeContacts(contacts: SiteContact[]): string {
+  return JSON.stringify(contacts);
+}
+
+/** Validates the stored contact list, dropping blank rows and filling defaults. */
+export function normalizeContacts(
+  raw: string,
+): { ok: true; contacts: SiteContact[] } | { ok: false; error: string } {
+  const text = raw.trim();
+  if (!text) return { ok: true, contacts: copyDefaultContacts() };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "فهرست شماره‌های تماس معتبر نیست." };
+  }
+
+  if (!Array.isArray(parsed)) {
+    return { ok: false, error: "فهرست شماره‌های تماس معتبر نیست." };
+  }
+
+  const contacts: SiteContact[] = [];
+  for (const entry of parsed) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    const name = (typeof item.name === "string" ? item.name.trim() : "").slice(0, 60);
+    const phone = (typeof item.phone === "string" ? item.phone.trim() : "").slice(0, 40);
+    if (!name && !phone) continue;
+    if (phone && !/^[0-9۰-۹٠-٩+\s-]+$/.test(phone)) {
+      return { ok: false, error: "شمارهٔ تماس باید فقط عدد باشد." };
+    }
+    let whatsapp = (typeof item.whatsapp === "string" ? item.whatsapp.trim() : "").slice(0, 300);
+    if (!whatsapp && phone) {
+      const latin = phone
+        .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+        .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+      const digits = latin.replace(/[^0-9]/g, "");
+      if (digits) whatsapp = `https://wa.me/98${digits.replace(/^0+/, "")}`;
+    }
+    if (whatsapp && !/^https?:\/\/\S+$/i.test(whatsapp)) {
+      return { ok: false, error: "لینک واتساپ باید با https:// یا http:// شروع شود." };
+    }
+    contacts.push({ name, phone, whatsapp });
+    if (contacts.length > MAX_SITE_CONTACTS) {
+      return { ok: false, error: `حداکثر ${MAX_SITE_CONTACTS} شمارهٔ تماس مجاز است.` };
+    }
+  }
+
+  return { ok: true, contacts: contacts.length > 0 ? contacts : copyDefaultContacts() };
+}
+
+/** Reads a stored value for rendering; never throws and always returns contacts. */
+export function parseContacts(raw: string): SiteContact[] {
+  const result = normalizeContacts(raw);
+  return result.ok ? result.contacts : copyDefaultContacts();
+}
+
 /** The two site mailboxes shown in the footer and the contact settings. */
 export const SITE_EMAILS: string[] = ["info@deytoday.ir", "admin@deytoday.ir"];
+
+export const MAX_SITE_EMAILS = 6;
+
+function copyDefaultEmails(): string[] {
+  return [...SITE_EMAILS];
+}
+
+export function serializeEmails(emails: string[]): string {
+  return JSON.stringify(emails);
+}
+
+/** Validates the stored email list, dropping blanks and the old hello@ mailbox. */
+export function normalizeEmails(
+  raw: string,
+): { ok: true; emails: string[] } | { ok: false; error: string } {
+  const text = raw.trim();
+  if (!text) return { ok: true, emails: copyDefaultEmails() };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "فهرست ایمیل‌ها معتبر نیست." };
+  }
+
+  if (!Array.isArray(parsed)) {
+    return { ok: false, error: "فهرست ایمیل‌ها معتبر نیست." };
+  }
+
+  const emails: string[] = [];
+  for (const entry of parsed) {
+    const email = (typeof entry === "string" ? entry.trim() : "").slice(0, 160);
+    if (!email) continue;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      return { ok: false, error: "ایمیل واردشده معتبر نیست." };
+    }
+    // The old hello@dey2day.com mailbox is gone.
+    if (email.toLowerCase() === "hello@dey2day.com") continue;
+    if (!emails.includes(email)) emails.push(email);
+    if (emails.length > MAX_SITE_EMAILS) {
+      return { ok: false, error: `حداکثر ${MAX_SITE_EMAILS} ایمیل مجاز است.` };
+    }
+  }
+
+  return { ok: true, emails: emails.length > 0 ? emails : copyDefaultEmails() };
+}
+
+/** Reads a stored value for rendering; never throws and always returns emails. */
+export function parseEmails(raw: string): string[] {
+  const result = normalizeEmails(raw);
+  return result.ok ? result.emails : copyDefaultEmails();
+}
 
 export interface SiteSettings {
   /** Seasonal look of the store front; see `SEASONAL_THEMES` in lib/seasonal-theme.ts. */
@@ -147,6 +263,10 @@ export interface SiteSettings {
   founderRole: string;
   email: string;
   phone: string;
+  /** JSON list of contact people; see SiteContact. */
+  contacts: string;
+  /** JSON list of site mailboxes. */
+  emails: string;
   address: string;
   hours: string;
   instagram: string;
@@ -192,6 +312,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   founderRole: "بنیان‌گذار و سرآشپز — «آرام بپز، دقیق ثبت کن.»",
   email: "info@deytoday.ir",
   phone: "۰۲۱ ۸۸۷۷ ۶۶۵۵",
+  contacts: serializeContacts(SITE_CONTACTS),
+  emails: serializeEmails(SITE_EMAILS),
   address: "تهران، خیابان ولیعصر\nکوچهٔ بهار، پلاک ۱۲",
   hours: "شنبه تا پنجشنبه، ۹ صبح تا ۸ شب",
   instagram: "https://instagram.com/dey2day",
@@ -208,7 +330,7 @@ export interface SettingsField {
   label: string;
   hint?: string;
   placeholder?: string;
-  kind?: "text" | "textarea" | "hero-slides" | "image" | "packs" | "season" | "faq";
+  kind?: "text" | "textarea" | "hero-slides" | "image" | "packs" | "season" | "faq" | "contacts" | "emails";
   ltr?: boolean;
   max: number;
 }
@@ -457,19 +579,25 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   {
     id: "contact",
     title: "اطلاعات تماس",
-    description: "ایمیل، شمارهٔ تلفن، آدرس بیکری و ساعات کاری.",
+    description: "شماره‌های تماس و واتساپ، ایمیل‌ها، آدرس بیکری و ساعات کاری؛ همهٔ این‌ها در فوتر و دکمه‌های تماس و واتساپ سایت دیده می‌شوند و از همینجا قابل تغییرند.",
     fields: [
       {
-        key: "email",
-        label: "ایمیل",
-        hint: "دو ایمیل سایت: info@deytoday.ir و admin@deytoday.ir. ایمیل اول در فوتر و ایمیل دوم هم کنار آن نشان داده می‌شود.",
-        placeholder: "info@deytoday.ir",
-        ltr: true,
-        max: 160,
+        key: "contacts",
+        label: "فهرست شماره‌های تماس",
+        hint: "نام هر نفر، شماره تماس و لینک واتساپ او. لینک واتساپ را خالی بگذارید تا خودکار از شماره ساخته شود. ردیف خالی، نمایش داده نمی‌شود.",
+        kind: "contacts",
+        max: 12000,
+      },
+      {
+        key: "emails",
+        label: "فهرست ایمیل‌ها",
+        hint: "ایمیل‌های سایت که در فوتر نمایش داده می‌شوند. ایمیل اول در بخش «پک‌ها» هم برای تماس استفاده می‌شود.",
+        kind: "emails",
+        max: 2000,
       },
       {
         key: "phone",
-        label: "شمارهٔ تلفن",
+        label: "شمارهٔ تلفن ثابت",
         hint: "با همان شکل و فاصله‌گذاری‌ای که می‌خواهید نمایش داده شود.",
         placeholder: "۰۲۱ ۸۸۷۷ ۶۶۵۵",
         max: 40,
@@ -591,6 +719,15 @@ export function validateSettings(raw: unknown): SettingsValidation {
   if (!faq.ok) return { ok: false, error: faq.error };
   value.faqItems = serializeFaqItems(faq.items);
 
+  const contacts = normalizeContacts(value.contacts);
+  if (!contacts.ok) return { ok: false, error: contacts.error };
+  value.contacts = serializeContacts(contacts.contacts);
+
+  const emails = normalizeEmails(value.emails);
+  if (!emails.ok) return { ok: false, error: emails.error };
+  value.emails = serializeEmails(emails.emails);
+  value.email = emails.emails[0] ?? DEFAULT_SETTINGS.email;
+
   if (!value.partyImage) value.partyImage = DEFAULT_SETTINGS.partyImage;
   if (!HERO_IMAGE_URL.test(value.partyImage)) {
     return { ok: false, error: "نشانی تصویر پک‌ها باید با https:// یا / شروع شود." };
@@ -606,8 +743,8 @@ export function validateSettings(raw: unknown): SettingsValidation {
     return { ok: false, error: "ایمیل وارد‌شده معتبر نیست." };
   }
 
-  // The old hello@dey2day.com mailbox is gone; fall back to the first site email.
-  if (value.email === "hello@dey2day.com") value.email = SITE_EMAILS[0];
+  // The old hello@dey2day.com mailbox can never be the saved email.
+  if (value.email === "hello@dey2day.com") value.email = emails.emails[0] ?? SITE_EMAILS[0] ?? DEFAULT_SETTINGS.email;
 
   for (const key of URL_KEYS) {
     const url = value[key];

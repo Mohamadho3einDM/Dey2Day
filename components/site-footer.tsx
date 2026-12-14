@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BrandWordmark } from "./brand-wordmark";
 import { faDigits, telHref } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
-import { parsePartyPacks, SITE_CONTACTS, SITE_EMAILS, type SiteSettings } from "@/lib/site-settings";
+import { parseContacts, parseEmails, parsePartyPacks, type SiteSettings } from "@/lib/site-settings";
 
 const SOCIAL_ICONS = {
   instagram: {
@@ -54,6 +54,9 @@ export function SiteFooter({
     href: settings[key].trim(),
     ...SOCIAL_ICONS[key],
   })).filter((social) => social.href.length > 0);
+
+  const contacts = parseContacts(settings.contacts);
+  const emails = parseEmails(settings.emails);
 
 
   return (
@@ -140,8 +143,10 @@ export function SiteFooter({
                   <span className="whitespace-pre-line leading-7">{settings.address}</span>
                 </li>
               )}
-              {SITE_CONTACTS.map((contact) => (
-                <li key={contact.phone}>
+              {contacts
+                .filter((contact) => contact.phone)
+                .map((contact) => (
+                <li key={contact.phone + contact.name}>
                   <span className="text-cream/80">{contact.name}</span>{" "}
                   <a href={telHref(contact.phone)} dir="ltr" className="transition hover:text-lilac">
                     {locale === "fa" ? faDigits(contact.phone) : contact.phone}
@@ -156,7 +161,7 @@ export function SiteFooter({
                   <span className="leading-7">{settings.hours}</span>
                 </li>
               )}
-              {SITE_EMAILS.map((email) => (
+              {emails.map((email) => (
                 <li key={email}>
                   <a
                     href={`mailto:${email}`}

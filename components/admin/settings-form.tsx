@@ -8,6 +8,7 @@ import {
   type SiteSettings,
 } from "@/lib/site-settings";
 import { FaqItemsField } from "./faq-items-field";
+import { ContactsField, EmailsField } from "./contact-items-field";
 import { HeroSlidesField } from "./hero-slides-field";
 import { ImageField } from "./image-field";
 import { PackItemsField } from "./pack-items-field";
@@ -79,7 +80,9 @@ export function SettingsForm({ initial }: SettingsFormProps) {
                 field.kind === "hero-slides" ||
                 field.kind === "image" ||
                 field.kind === "packs" ||
-                field.kind === "faq"
+                field.kind === "faq" ||
+                field.kind === "contacts" ||
+                field.kind === "emails"
               ) {
                 return (
                   <div key={field.key} className="field sm:col-span-2">
@@ -102,6 +105,16 @@ export function SettingsForm({ initial }: SettingsFormProps) {
                       />
                     ) : field.kind === "faq" ? (
                       <FaqItemsField
+                        value={values[field.key]}
+                        onChange={(value) => update(field.key, value)}
+                      />
+                    ) : field.kind === "contacts" ? (
+                      <ContactsField
+                        value={values[field.key]}
+                        onChange={(value) => update(field.key, value)}
+                      />
+                    ) : field.kind === "emails" ? (
+                      <EmailsField
                         value={values[field.key]}
                         onChange={(value) => update(field.key, value)}
                       />

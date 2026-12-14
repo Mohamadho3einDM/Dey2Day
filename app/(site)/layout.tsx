@@ -9,7 +9,7 @@ import { localizeSettings } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { resolveSeasonalTheme } from "@/lib/seasonal-theme";
 import { getSettings } from "@/lib/settings";
-import { parseFaqItems } from "@/lib/site-settings";
+import { parseContacts, parseFaqItems } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <SiteHeader brandName={settings.brandName} locale={locale} />
       <main className="flex-1">{children}</main>
       <SiteFooter settings={settings} categories={categories} locale={locale} />
-      <ContactCta locale={locale} />
+      <ContactCta locale={locale} contacts={parseContacts(settings.contacts)} />
       <FeedbackWidget locale={locale} faqItems={parseFaqItems(settings.faqItems)} />
     </div>
   );

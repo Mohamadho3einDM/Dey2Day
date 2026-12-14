@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { faDigits, telHref } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
-import { SITE_CONTACTS } from "@/lib/site-settings";
+import { parseContacts, type SiteContact } from "@/lib/site-settings";
 
 const WHATSAPP_ICON = (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -22,7 +22,7 @@ const PHONE_ICON = (
  * Order/call buttons pinned to the bottom corner. Each button opens a small
  * menu with the two contact people, so the visitor picks the number.
  */
-export function ContactCta({ locale }: { locale: Locale }) {
+export function ContactCta({ locale, contacts }: { locale: Locale; contacts: SiteContact[] }) {
   const [openMenu, setOpenMenu] = useState<"whatsapp" | "phone" | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const whatsappButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -102,9 +102,11 @@ export function ContactCta({ locale }: { locale: Locale }) {
             dir={locale === "en" ? "ltr" : "rtl"}
           >
             <p className="px-3 pb-1 pt-2 text-[0.68rem] font-medium text-ink-soft">{t(locale, "contact.choose")}</p>
-            {SITE_CONTACTS.map((contact) => (
+            {contacts
+              .filter((contact) => (openMenu === "whatsapp" ? contact.whatsapp : contact.phone))
+              .map((contact) => (
               <a
-                key={contact.phone}
+                key={contact.phone + contact.name}
                 href={openMenu === "whatsapp" ? contact.whatsapp : telHref(contact.phone)}
                 target={openMenu === "whatsapp" ? "_blank" : undefined}
                 rel={openMenu === "whatsapp" ? "noreferrer noopener" : undefined}
