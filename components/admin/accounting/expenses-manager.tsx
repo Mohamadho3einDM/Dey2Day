@@ -10,6 +10,10 @@ import { ExportMenu } from "@/components/admin/accounting/export-menu";
 import {
   ClearColumnFilters,
   ColumnSearchInput,
+  ColumnSelectFilter,
+  DateRangeFilter,
+  distinctValues,
+  inDateRange,
   matchesColumnQueries,
 } from "@/components/admin/accounting/column-search";
 import {
@@ -59,7 +63,7 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
   const [notice, setNotice] = useState<string | null>(null);
 
   // One search box under each table header; a row must match every filled box.
-  const [qDate, setQDate] = useState("");
+  // Date, category, source card and creator are drop-downs / a Jalali range instead.
   const [qTitle, setQTitle] = useState("");
   const [qBrand, setQBrand] = useState("");
   const [qShop, setQShop] = useState("");
@@ -69,8 +73,9 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
   const [qAmount, setQAmount] = useState("");
   const [qCard, setQCard] = useState("");
   const [qCreator, setQCreator] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const clearFilters = () => {
-    setQDate("");
     setQTitle("");
     setQBrand("");
     setQShop("");
@@ -80,27 +85,65 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
     setQAmount("");
     setQCard("");
     setQCreator("");
+    setDateFrom("");
+    setDateTo("");
   };
   const hasColumnFilters = [
-    qDate, qTitle, qBrand, qShop, qCategory, qQuantity, qWeight, qAmount, qCard, qCreator,
+    qTitle, qBrand, qShop, qCategory, qQuantity, qWeight, qAmount, qCard, qCreator, dateFrom, dateTo,
   ].some(Boolean);
+  function expenseCardLabel(expense: Expense): string {
+    return expense.sourceCardName || EXPENSE_SOURCE_LABELS[expense.sourceAccount] || "";
+  }
+  const categoryFilterOptions = useMemo(
+    () =>
+      distinctValues([...categories, ...expenses.map((row) => row.category)]).map((name) => ({
+        value: name,
+        label: name,
+      })),
+    [categories, expenses],
+  );
+  const cardFilterOptions = useMemo(() => {
+    const options = distinctValues(expenses.map((row) => expenseCardLabel(row))).map((name) => ({
+      value: name,
+      label: name,
+    }));
+    if (expenses.some((row) => !expenseCardLabel(row))) {
+      options.push({ value: "__none", label: "بدون کارت مبدا" });
+    }
+    return options;
+  }, [expenses]);
+  const creatorFilterOptions = useMemo(() => {
+    const options = distinctValues(expenses.map((row) => row.createdByName)).map((name) => ({
+      value: name,
+      label: name,
+    }));
+    if (expenses.some((row) => !row.createdByName)) {
+      options.push({ value: "__none", label: "بدون ثبت‌کننده" });
+    }
+    return options;
+  }, [expenses]);
   const visibleExpenses = useMemo(
     () =>
-      expenses.filter((expense) =>
-        matchesColumnQueries(
-          [
-            formatFaDate(expense.spentAt),
-            expense.title + " " + expense.note + " " + (expense.method !== "cash" ? (PAYMENT_METHOD_LABELS[expense.method] ?? expense.method) : "") + " " + expense.chequeNumber + " " + expense.attachmentName,
-            expense.brand, expense.shopName, expense.category,
-            String(faNumber(expense.quantity)), expense.weightNote,
-            formatMoney(expense.amount),
-            expense.sourceCardName || EXPENSE_SOURCE_LABELS[expense.sourceAccount] || "",
-            expense.createdByName, expense.attachmentName ? "دیدن فایل " + expense.attachmentName : "",
-          ],
-          [qDate, qTitle, qBrand, qShop, qCategory, qQuantity, qWeight, qAmount, qCard, qCreator, ""],
-        ),
+      expenses.filter(
+        (expense) =>
+          matchesColumnQueries(
+            [
+              formatFaDate(expense.spentAt),
+              expense.title + " " + expense.note + " " + (expense.method !== "cash" ? (PAYMENT_METHOD_LABELS[expense.method] ?? expense.method) : "") + " " + expense.chequeNumber + " " + expense.attachmentName,
+              expense.brand, expense.shopName, expense.category,
+              String(faNumber(expense.quantity)), expense.weightNote,
+              formatMoney(expense.amount),
+              expenseCardLabel(expense),
+              expense.createdByName, expense.attachmentName ? "دیدن فایل " + expense.attachmentName : "",
+            ],
+            ["", qTitle, qBrand, qShop, "", qQuantity, qWeight, qAmount, "", "", ""],
+          ) &&
+          inDateRange(expense.spentAt, dateFrom, dateTo) &&
+          (!qCategory || expense.category === qCategory) &&
+          (!qCard || (qCard === "__none" ? !expenseCardLabel(expense) : expenseCardLabel(expense) === qCard)) &&
+          (!qCreator || (qCreator === "__none" ? !expense.createdByName : expense.createdByName === qCreator)),
       ),
-    [expenses, qDate, qTitle, qBrand, qShop, qCategory, qQuantity, qWeight, qAmount, qCard, qCreator],
+    [expenses, qTitle, qBrand, qShop, qCategory, qQuantity, qWeight, qAmount, qCard, qCreator, dateFrom, dateTo],
   );
 
   const resetForm = () => {
@@ -611,6 +654,15 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
             <ClearColumnFilters active={hasColumnFilters} onClear={clearFilters} />
           </div>
         </div>
+        <div className="border-b border-plum/8 px-5 py-3">
+          <DateRangeFilter
+            idPrefix="expenses-date"
+            from={dateFrom}
+            to={dateTo}
+            onFromChange={setDateFrom}
+            onToChange={setDateTo}
+          />
+        </div>
 
         {expenses.length === 0 ? (
           <p className="px-6 py-12 text-center text-sm text-ink-soft">هزینه‌ای ثبت نشده است.</p>
@@ -619,16 +671,16 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
             <table className="w-full min-w-[900px] border-collapse">
               <thead>
                 <tr className="text-[0.68rem] text-ink-soft/70">
-                  <th className="px-5 py-3 text-start font-medium align-top"><span>تاریخ</span><span className="mt-1.5 block" style={{minWidth:"110px"}}><ColumnSearchInput label="تاریخ" value={qDate} onChange={setQDate} /></span></th>
+                  <th className="px-5 py-3 text-start font-medium align-top"><span>تاریخ</span></th>
                   <th className="px-4 py-3 text-start font-medium align-top"><span>عنوان</span><span className="mt-1.5 block" style={{minWidth:"140px"}}><ColumnSearchInput label="عنوان" value={qTitle} onChange={setQTitle} /></span></th>
                   <th className="px-4 py-3 text-start font-medium align-top"><span>برند</span><span className="mt-1.5 block" style={{minWidth:"100px"}}><ColumnSearchInput label="برند" value={qBrand} onChange={setQBrand} /></span></th>
                   <th className="px-4 py-3 text-start font-medium align-top"><span>نام فروشگاه</span><span className="mt-1.5 block" style={{minWidth:"110px"}}><ColumnSearchInput label="نام فروشگاه" value={qShop} onChange={setQShop} /></span></th>
-                  <th className="px-4 py-3 text-start font-medium align-top"><span>دسته</span><span className="mt-1.5 block" style={{minWidth:"90px"}}><ColumnSearchInput label="دسته" value={qCategory} onChange={setQCategory} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>دسته</span><span className="mt-1.5 block" style={{minWidth:"100px"}}><ColumnSelectFilter label="دسته" value={qCategory} onChange={setQCategory} options={categoryFilterOptions} /></span></th>
                   <th className="px-4 py-3 text-start font-medium align-top"><span>تعداد</span><span className="mt-1.5 block" style={{minWidth:"64px"}}><ColumnSearchInput label="تعداد" value={qQuantity} onChange={setQQuantity} /></span></th>
                   <th className="px-4 py-3 text-start font-medium align-top"><span>وزن</span><span className="mt-1.5 block" style={{minWidth:"80px"}}><ColumnSearchInput label="وزن" value={qWeight} onChange={setQWeight} /></span></th>
                   <th className="px-4 py-3 text-start font-medium align-top"><span>مبلغ</span><span className="mt-1.5 block" style={{minWidth:"100px"}}><ColumnSearchInput label="مبلغ" value={qAmount} onChange={setQAmount} /></span></th>
-                  <th className="px-4 py-3 text-start font-medium align-top"><span>کارت مبدا</span><span className="mt-1.5 block" style={{minWidth:"110px"}}><ColumnSearchInput label="کارت مبدا" value={qCard} onChange={setQCard} /></span></th>
-                  <th className="px-4 py-3 text-start font-medium align-top"><span>ثبت‌کننده</span><span className="mt-1.5 block" style={{minWidth:"90px"}}><ColumnSearchInput label="ثبت‌کننده" value={qCreator} onChange={setQCreator} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>کارت مبدا</span><span className="mt-1.5 block" style={{minWidth:"110px"}}><ColumnSelectFilter label="کارت مبدا" value={qCard} onChange={setQCard} options={cardFilterOptions} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>ثبت‌کننده</span><span className="mt-1.5 block" style={{minWidth:"110px"}}><ColumnSelectFilter label="ثبت‌کننده" value={qCreator} onChange={setQCreator} options={creatorFilterOptions} /></span></th>
                   <th className="px-4 py-3 text-start font-medium">پیوست</th>
                   <th className="px-5 py-3 text-end font-medium" />
                 </tr>

@@ -1,5 +1,7 @@
 "use client";
 
+import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
+
 /**
  * Per-column search for the accounting tables.
  * One small input sits under every table header; typing in it keeps only
@@ -53,6 +55,93 @@ export function ColumnSearchInput({ label, value, onChange }: ColumnSearchInputP
       aria-label={`جست‌وجو بر اساس ${label}`}
       className="w-full min-w-[64px] rounded-lg border border-plum/15 bg-white px-1.5 py-1 text-[0.66rem] font-normal text-ink outline-none placeholder:text-ink-soft/40 focus:border-plum/50"
     />
+  );
+}
+
+
+export interface ColumnSelectOption {
+  value: string;
+  label: string;
+}
+
+/** Distinct non-empty values, sorted in Persian order. */
+export function distinctValues(values: (string | null | undefined)[]): string[] {
+  const seen = Array.from(new Set(values.map((value) => (value ?? "").trim()).filter(Boolean)));
+  return seen.sort((a, b) => a.localeCompare(b, "fa"));
+}
+
+/** True when the ISO day (YYYY-MM-DD) sits between the two picked days, inclusive. */
+export function inDateRange(isoDate: string | null | undefined, from: string, to: string): boolean {
+  if (!from && !to) return true;
+  const day = (isoDate ?? "").slice(0, 10);
+  if (!day) return false;
+  const start = from && to && from > to ? to : from;
+  const end = from && to && from > to ? from : to;
+  if (start && day < start) return false;
+  if (end && day > end) return false;
+  return true;
+}
+
+interface ColumnSelectFilterProps {
+  /** Column name, used for the accessible label. */
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: ColumnSelectOption[];
+}
+
+/** A drop-down under one table header; the first choice (همه) clears the filter. */
+export function ColumnSelectFilter({ label, value, onChange, options }: ColumnSelectFilterProps) {
+  return (
+    <select
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      aria-label={"فیلتر " + label}
+      className="w-full min-w-[80px] rounded-lg border border-plum/15 bg-white px-1.5 py-1 text-[0.66rem] font-normal text-ink outline-none focus:border-plum/50"
+    >
+      <option value="">همه</option>
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+interface DateRangeFilterProps {
+  from: string;
+  to: string;
+  onFromChange: (iso: string) => void;
+  onToChange: (iso: string) => void;
+  idPrefix: string;
+}
+
+/** From/to Jalali calendar pickers shown above a table, filtering rows by their date. */
+export function DateRangeFilter({ from, to, onFromChange, onToChange, idPrefix }: DateRangeFilterProps) {
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <div className="w-44">
+        <span className="mb-1 block text-[0.66rem] text-ink-soft">از تاریخ</span>
+        <JalaliDatePicker id={idPrefix + "-from"} value={from} onChange={onFromChange} />
+      </div>
+      <div className="w-44">
+        <span className="mb-1 block text-[0.66rem] text-ink-soft">تا تاریخ</span>
+        <JalaliDatePicker id={idPrefix + "-to"} value={to} onChange={onToChange} />
+      </div>
+      {(from || to) && (
+        <button
+          type="button"
+          onClick={() => {
+            onFromChange("");
+            onToChange("");
+          }}
+          className="rounded-full border border-plum/20 px-2.5 py-1 text-[0.66rem] text-plum transition hover:bg-lilac-soft"
+        >
+          پاک‌کردن بازه ✕
+        </button>
+      )}
+    </div>
   );
 }
 

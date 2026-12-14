@@ -9,6 +9,10 @@ import { PAYMENT_METHOD_LABELS, formatMoney } from "@/lib/accounting/utils";
 import {
   ClearColumnFilters,
   ColumnSearchInput,
+  ColumnSelectFilter,
+  DateRangeFilter,
+  distinctValues,
+  inDateRange,
   matchesColumnQueries,
 } from "@/components/admin/accounting/column-search";
 
@@ -55,36 +59,50 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
 
   const selected = invoices.find((invoice) => invoice.id === invoiceId);
   // One search box under each table header; a row must match every filled box.
-  const [qDate, setQDate] = useState("");
+  // Date is a Jalali range and type/method are drop-downs instead of text boxes.
   const [qType, setQType] = useState("");
   const [qInvoice, setQInvoice] = useState("");
   const [qCustomer, setQCustomer] = useState("");
   const [qMethod, setQMethod] = useState("");
   const [qAmount, setQAmount] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const clearFilters = () => {
-    setQDate(""); setQType(""); setQInvoice(""); setQCustomer(""); setQMethod(""); setQAmount("");
+    setQType(""); setQInvoice(""); setQCustomer(""); setQMethod(""); setQAmount(""); setDateFrom(""); setDateTo("");
   };
-  const hasColumnFilters = [qDate, qType, qInvoice, qCustomer, qMethod, qAmount].some(Boolean);
+  const hasColumnFilters = [qType, qInvoice, qCustomer, qMethod, qAmount, dateFrom, dateTo].some(Boolean);
+  const methodFilterOptions = useMemo(
+    () =>
+      distinctValues(payments.map((payment) => payment.method)).map((code) => ({
+        value: code,
+        label: PAYMENT_METHOD_LABELS[code] ?? code,
+      })),
+    [payments],
+  );
   const visiblePayments = useMemo(
     () =>
-      payments.filter((payment) =>
-        matchesColumnQueries(
-          [
-            formatFaDate(payment.paidAt) + " " + (payment.createdByName ?? ""),
-            payment.direction === "in" ? "دریافت" : "پرداخت",
-            payment.allocations.length > 0
-              ? "تسویه فاکتورهای " + payment.allocations.map((row) => (row.invoiceNumber ? "#" + faNumber(row.invoiceNumber) : "—")).join("، ") + " " + payment.allocations.map((row) => "#" + faNumber(row.invoiceNumber ?? 0) + ": " + formatMoney(row.amount)).join(" — ")
-              : payment.invoiceNumber
-                ? "فاکتور " + faNumber(payment.invoiceNumber)
-                : payment.title,
-            payment.customerName ?? "",
-            (PAYMENT_METHOD_LABELS[payment.method] ?? payment.method) + " " + payment.chequeNumber + " " + payment.chequeBank + " " + (payment.chequeDate ? formatFaDate(payment.chequeDate) : "") + " " + (payment.sourceCardName ? "کارت مقصد: " + payment.sourceCardName : ""),
-            formatMoney(payment.amount),
-          ],
-          [qDate, qType, qInvoice, qCustomer, qMethod, qAmount],
-        ),
+      payments.filter(
+        (payment) =>
+          matchesColumnQueries(
+            [
+              formatFaDate(payment.paidAt) + " " + (payment.createdByName ?? ""),
+              payment.direction === "in" ? "دریافت" : "پرداخت",
+              payment.allocations.length > 0
+                ? "تسویه فاکتورهای " + payment.allocations.map((row) => (row.invoiceNumber ? "#" + faNumber(row.invoiceNumber) : "—")).join("، ") + " " + payment.allocations.map((row) => "#" + faNumber(row.invoiceNumber ?? 0) + ": " + formatMoney(row.amount)).join(" — ")
+                : payment.invoiceNumber
+                  ? "فاکتور " + faNumber(payment.invoiceNumber)
+                  : payment.title,
+              payment.customerName ?? "",
+              (PAYMENT_METHOD_LABELS[payment.method] ?? payment.method) + " " + payment.chequeNumber + " " + payment.chequeBank + " " + (payment.chequeDate ? formatFaDate(payment.chequeDate) : "") + " " + (payment.sourceCardName ? "کارت مقصد: " + payment.sourceCardName : ""),
+              formatMoney(payment.amount),
+            ],
+            ["", "", qInvoice, qCustomer, "", qAmount],
+          ) &&
+          inDateRange(payment.paidAt, dateFrom, dateTo) &&
+          (!qType || payment.direction === qType) &&
+          (!qMethod || payment.method === qMethod),
       ),
-    [payments, qDate, qType, qInvoice, qCustomer, qMethod, qAmount],
+    [payments, qInvoice, qCustomer, qAmount, qType, qMethod, dateFrom, dateTo],
   );
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -444,6 +462,15 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
           <h2 className="text-sm font-semibold text-plum-deep">آخرین دریافت و پرداخت‌ها</h2>
           <span className="flex items-center gap-2 text-[0.7rem] text-ink-soft">{faNumber(visiblePayments.length)} ردیف<ClearColumnFilters active={hasColumnFilters} onClear={clearFilters} /></span>
         </div>
+        <div className="border-b border-plum/8 px-5 py-3">
+          <DateRangeFilter
+            idPrefix="payments-date"
+            from={dateFrom}
+            to={dateTo}
+            onFromChange={setDateFrom}
+            onToChange={setDateTo}
+          />
+        </div>
 
         {payments.length === 0 ? (
           <p className="px-6 py-12 text-center text-sm text-ink-soft">پرداختی ثبت نشده است.</p>
@@ -452,11 +479,11 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
             <table className="w-full min-w-[720px] border-collapse">
               <thead>
                 <tr className="text-[0.68rem] text-ink-soft/70">
-                  <th className="px-5 py-3 text-start font-medium align-top"><span>تاریخ</span><span className="mt-1.5 block" style={{minWidth:"120px"}}><ColumnSearchInput label="تاریخ" value={qDate} onChange={setQDate} /></span></th>
-                  <th className="px-4 py-3 text-start font-medium align-top"><span>نوع</span><span className="mt-1.5 block" style={{minWidth:"80px"}}><ColumnSearchInput label="نوع" value={qType} onChange={setQType} /></span></th>
+                  <th className="px-5 py-3 text-start font-medium align-top"><span>تاریخ</span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>نوع</span><span className="mt-1.5 block" style={{minWidth:"90px"}}><ColumnSelectFilter label="نوع" value={qType} onChange={setQType} options={[{ value: "in", label: "دریافت" }, { value: "out", label: "پرداخت" }]} /></span></th>
                   <th className="px-4 py-3 text-start font-medium align-top"><span>فاکتور / بابت</span><span className="mt-1.5 block" style={{minWidth:"150px"}}><ColumnSearchInput label="فاکتور / بابت" value={qInvoice} onChange={setQInvoice} /></span></th>
                   <th className="px-4 py-3 text-start font-medium align-top"><span>مشتری</span><span className="mt-1.5 block" style={{minWidth:"120px"}}><ColumnSearchInput label="مشتری" value={qCustomer} onChange={setQCustomer} /></span></th>
-                  <th className="px-4 py-3 text-start font-medium align-top"><span>روش</span><span className="mt-1.5 block" style={{minWidth:"140px"}}><ColumnSearchInput label="روش" value={qMethod} onChange={setQMethod} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>روش</span><span className="mt-1.5 block" style={{minWidth:"120px"}}><ColumnSelectFilter label="روش" value={qMethod} onChange={setQMethod} options={methodFilterOptions} /></span></th>
                   <th className="px-4 py-3 text-start font-medium align-top"><span>مبلغ</span><span className="mt-1.5 block" style={{minWidth:"100px"}}><ColumnSearchInput label="مبلغ" value={qAmount} onChange={setQAmount} /></span></th>
                   <th className="px-5 py-3 text-end font-medium" />
                 </tr>
