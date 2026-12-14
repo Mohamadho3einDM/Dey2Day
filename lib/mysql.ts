@@ -167,6 +167,18 @@ export function toMySql(sql: string): string {
     (_match, unique: string | undefined) => `CREATE ${unique || ""}INDEX`,
   );
 
+  // UNIQUE KEY ..., INDEX ... — MariaDB rejects an INDEX after a UNIQUE KEY
+  // in the same CREATE TABLE without a comma (same rule as CHECK after it).
+  out = out.replace(
+    /(UNIQUE\s+KEY\s+\w+\s*\([^)]+\))\s+(?=(?:INDEX|KEY)\s)/gi,
+    "$1,",
+  );
+  // ... and an INDEX behind a CHECK in the same table needs one too.
+  out = out.replace(
+    /(CHECK\s*\([^()]*\))\s+(?=(?:INDEX|KEY|CONSTRAINT)\s)/gi,
+    "$1,",
+  );
+
   return out;
 }
 

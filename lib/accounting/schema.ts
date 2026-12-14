@@ -17,7 +17,70 @@
  */
 import type { MySqlDatabase } from "../mysql";
 
-/** Columns of the payments table, in insert order. */
+/** Columns of the card_transactions table, in insert order. */
+export const CARD_TRANSACTION_COLUMNS: string[] = [
+  "id",
+  "card_id",
+  "card_name",
+  "direction",
+  "amount",
+  "kind",
+  "title",
+  "tx_date",
+  "ref_id",
+  "ref_label",
+  "method",
+  "note",
+  "created_by",
+  "created_by_name",
+  "created_at",
+];
+
+/** Source cards («كارت‌های مبدأ») and their ledger («گردش کارت»). */
+export const SOURCE_CARD_STATEMENTS: string[] = [
+  `CREATE TABLE IF NOT EXISTS source_cards (
+    id               VARCHAR(64) NOT NULL PRIMARY KEY,
+    name             VARCHAR(191) NOT NULL,
+    bank             VARCHAR(191) NOT NULL DEFAULT '',
+    card_number      VARCHAR(32) NOT NULL DEFAULT '',
+    owner_user_id    VARCHAR(64) NULL,
+    owner_name       VARCHAR(191) NOT NULL DEFAULT '',
+    opening_balance  BIGINT NOT NULL DEFAULT 0,
+    is_active        TINYINT(1) NOT NULL DEFAULT 1,
+    note             TEXT NOT NULL,
+    created_by       VARCHAR(64) NOT NULL DEFAULT '',
+    created_by_name  VARCHAR(191) NOT NULL DEFAULT '',
+    created_at       VARCHAR(32) NOT NULL,
+    updated_at       VARCHAR(32) NOT NULL,
+    INDEX idx_source_cards_owner (owner_user_id),
+    CONSTRAINT fk_source_cards_owner FOREIGN KEY (owner_user_id) REFERENCES admin_users(id) ON DELETE SET NULL,
+    CONSTRAINT chk_source_cards_active CHECK (is_active IN (0, 1))
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS card_transactions (
+    id              VARCHAR(64) NOT NULL PRIMARY KEY,
+    card_id         VARCHAR(64) NOT NULL,
+    card_name       VARCHAR(191) NOT NULL DEFAULT '',
+    direction       VARCHAR(8) NOT NULL,
+    amount          BIGINT NOT NULL,
+    kind            VARCHAR(16) NOT NULL DEFAULT 'manual',
+    title           VARCHAR(255) NOT NULL DEFAULT '',
+    tx_date         VARCHAR(32) NOT NULL,
+    ref_id          VARCHAR(64) NOT NULL DEFAULT '',
+    ref_label       VARCHAR(255) NOT NULL DEFAULT '',
+    method          VARCHAR(16) NOT NULL DEFAULT '',
+    note            TEXT NOT NULL,
+    created_by      VARCHAR(64) NOT NULL DEFAULT '',
+    created_by_name VARCHAR(191) NOT NULL DEFAULT '',
+    created_at      VARCHAR(32) NOT NULL,
+    UNIQUE KEY uq_card_tx_ref (card_id, ref_id, kind),
+    INDEX idx_card_tx_card (card_id, tx_date DESC, created_at DESC),
+    CONSTRAINT fk_card_tx_card FOREIGN KEY (card_id) REFERENCES source_cards(id) ON DELETE CASCADE,
+    CONSTRAINT chk_card_tx_amount CHECK (amount >= 0),
+    CONSTRAINT chk_card_tx_direction CHECK (direction IN ('in', 'out')),
+    CONSTRAINT chk_card_tx_kind CHECK (kind IN ('expense', 'payment', 'manual', 'opening'))
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+];
+
 export const PAYMENT_COLUMNS: string[] = [
   "id",
   "direction",
@@ -31,10 +94,14 @@ export const PAYMENT_COLUMNS: string[] = [
   "transfer_card",
   "transfer_tracking",
   "paid_at",
+  "source_card_id",
+  "source_card_name",
   "invoice_id",
   "customer_id",
   "title",
   "note",
+  "created_by",
+  "created_by_name",
   "created_at",
 ];
 
@@ -80,6 +147,8 @@ export function paymentsTableSql(name = "payments"): string {
     cheque_date        VARCHAR(32) NOT NULL DEFAULT '',
     transfer_card      VARCHAR(64) NOT NULL DEFAULT '',
     transfer_tracking  VARCHAR(64) NOT NULL DEFAULT '',
+    source_card_id     VARCHAR(64) NULL,
+    source_card_name   VARCHAR(191) NOT NULL DEFAULT '',
     paid_at            VARCHAR(32) NOT NULL,
     invoice_id         VARCHAR(64) NULL,
     customer_id        VARCHAR(64) NULL,
@@ -169,6 +238,8 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     spent_at   VARCHAR(32) NOT NULL,
     method     VARCHAR(16) NOT NULL DEFAULT 'cash',
     source_account   VARCHAR(32) NOT NULL DEFAULT '',
+    source_card_id   VARCHAR(64) NULL,
+    source_card_name VARCHAR(191) NOT NULL DEFAULT '',
     cheque_number    VARCHAR(64) NOT NULL DEFAULT '',
     cheque_bank      VARCHAR(191) NOT NULL DEFAULT '',
     cheque_owner     VARCHAR(191) NOT NULL DEFAULT '',
@@ -181,7 +252,8 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     created_by      VARCHAR(64) NOT NULL DEFAULT '',
     created_by_name VARCHAR(191) NOT NULL DEFAULT '',
     created_at VARCHAR(32) NOT NULL,
-    INDEX idx_expenses_spent_at (spent_at),${EXPENSE_CHECKS}
+    INDEX idx_expenses_spent_at (spent_at),
+    INDEX idx_expenses_source_card (source_card_id),${EXPENSE_CHECKS}
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
   `CREATE TABLE IF NOT EXISTS expense_categories (
@@ -317,6 +389,11 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE expenses ADD COLUMN transfer_card_to VARCHAR(64) NOT NULL DEFAULT ''",
   "ALTER TABLE expenses ADD COLUMN attachment_url VARCHAR(255) NOT NULL DEFAULT ''",
   "ALTER TABLE expenses ADD COLUMN attachment_name VARCHAR(191) NOT NULL DEFAULT ''",
+  // Defined source cards («کارت‌های مبدأ»); the old fixed list stays readable.
+  "ALTER TABLE expenses ADD COLUMN source_card_id VARCHAR(64) NULL",
+  "ALTER TABLE expenses ADD COLUMN source_card_name VARCHAR(191) NOT NULL DEFAULT ''",
+  "ALTER TABLE payments ADD COLUMN source_card_id VARCHAR(64) NULL",
+  "ALTER TABLE payments ADD COLUMN source_card_name VARCHAR(191) NOT NULL DEFAULT ''",
 ];
 
 export const PRODUCT_COLUMN_UPGRADES: string[] = [
@@ -351,6 +428,30 @@ export const DEFAULT_EXPENSE_CATEGORIES = [
  *   numbering continues where it left off and never reuses a number.
  */
 export async function upgradeAccountingIntegrity(DB: MySqlDatabase): Promise<void> {
+  // Seed the three source cards that used to be a fixed list, so old expense
+  // rows keep their meaning. Only when no card exists yet.
+  try {
+    const existing = await DB.prepare("SELECT COUNT(*) AS n FROM source_cards").first<{ n: number }>();
+    if (!existing || Number(existing.n) === 0) {
+      const now = new Date().toISOString();
+      const seeds: [string, string][] = [
+        ["حساب پریناز", "perinaz"],
+        ["حساب پریسا", "parisa"],
+        ["تنخواه", "tanakha"],
+      ];
+      for (const [name, legacy] of seeds) {
+        await DB.prepare(
+          `INSERT IGNORE INTO source_cards
+             (id, name, bank, card_number, owner_user_id, owner_name, opening_balance, is_active, note, created_by, created_by_name, created_at, updated_at)
+           VALUES (?, ?, '', '', NULL, '', 0, 1, ?, '', '', ?, ?)`,
+        )
+          .bind(crypto.randomUUID(), name, legacy, now, now)
+          .run();
+      }
+    }
+  } catch {
+    // source_cards not created yet on this boot path; skip seeding.
+  }
   // Rows filed before customer codes existed still carry ''. A UNIQUE index
   // allows only one '', so give those rows a code first.
   const blankCodes = await DB.prepare(
@@ -407,6 +508,10 @@ export async function upgradeAccountingIntegrity(DB: MySqlDatabase): Promise<voi
     "invoice_id", "invoices", "id", "SET NULL");
   await addForeignKeyIfMissing(DB, "payments", "fk_payments_customer",
     "customer_id", "customers", "id", "SET NULL");
+  await addForeignKeyIfMissing(DB, "payments", "fk_payments_source_card",
+    "source_card_id", "source_cards", "id", "SET NULL");
+  await addForeignKeyIfMissing(DB, "expenses", "fk_expenses_source_card",
+    "source_card_id", "source_cards", "id", "SET NULL");
   await addForeignKeyIfMissing(DB, "orders", "fk_orders_customer",
     "customer_id", "customers", "id", "SET NULL");
   await addForeignKeyIfMissing(DB, "orders", "fk_orders_invoice",
@@ -425,6 +530,11 @@ export async function upgradeAccountingIntegrity(DB: MySqlDatabase): Promise<voi
   await addCheckIfMissing(DB, "payments", "chk_payments_method",
     "method IN ('cash', 'card', 'transfer', 'cheque', 'other')");
   await addCheckIfMissing(DB, "payment_allocations", "chk_alloc_amount", "amount >= 0");
+  await addCheckIfMissing(DB, "card_transactions", "chk_card_tx_amount", "amount >= 0");
+  await addCheckIfMissing(DB, "card_transactions", "chk_card_tx_direction",
+    "direction IN ('in', 'out')");
+  await addCheckIfMissing(DB, "card_transactions", "chk_card_tx_kind",
+    "kind IN ('expense', 'payment', 'manual', 'opening')");
   await addCheckIfMissing(DB, "expenses", "chk_expenses_amount",
     "amount >= 0 AND quantity >= 1");
   await addCheckIfMissing(DB, "expenses", "chk_expenses_method",

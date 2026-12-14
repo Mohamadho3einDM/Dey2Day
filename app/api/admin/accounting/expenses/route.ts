@@ -24,6 +24,7 @@ export async function GET(request: Request) {
       from: params.get("from") ?? undefined,
       to: params.get("to") ?? undefined,
       q: params.get("q") ?? undefined,
+      sourceCardId: params.get("sourceCardId") ?? undefined,
       limit: clampLimit(params.get("limit"), 0, 5000) || undefined,
     }),
     listExpenseCategories(),

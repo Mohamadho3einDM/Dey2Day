@@ -1,6 +1,13 @@
 import { getDb } from "@/lib/db";
+import { TxAbort, type MySqlDatabase } from "@/lib/mysql";
 import type { Actor } from "../permissions";
 import { escapeLike } from "../sql-safety";
+import {
+  LEGACY_CARD_CODES,
+  lockSourceCardOn,
+  postCardTransactionOn,
+  removeCardTransactionOn,
+} from "./source-cards";
 import type { Expense, ExpenseInput } from "./types";
 
 interface ExpenseRow {
@@ -12,6 +19,8 @@ interface ExpenseRow {
   spent_at: string;
   method: "cash" | "card" | "transfer" | "cheque" | "other";
   source_account: string;
+  source_card_id: string | null;
+  source_card_name: string;
   cheque_number: string;
   cheque_bank: string;
   cheque_owner: string;
@@ -35,6 +44,8 @@ function mapExpense(row: ExpenseRow): Expense {
     spentAt: row.spent_at,
     method: row.method,
     sourceAccount: (row.source_account ?? "") as Expense["sourceAccount"],
+    sourceCardId: row.source_card_id ?? "",
+    sourceCardName: row.source_card_name ?? "",
     chequeNumber: row.cheque_number ?? "",
     chequeBank: row.cheque_bank ?? "",
     chequeOwner: row.cheque_owner ?? "",
@@ -54,6 +65,8 @@ export interface ExpenseFilters {
   from?: string;
   to?: string;
   q?: string;
+  /** Defined source card id, or a legacy fixed code ('perinaz'...). */
+  sourceCardId?: string;
   limit?: number;
 }
 
@@ -65,6 +78,15 @@ export async function listExpenses(filters: ExpenseFilters = {}): Promise<Expens
   if (filters.category && filters.category !== "all") {
     where.push("category = ?");
     params.push(filters.category);
+  }
+  if (filters.sourceCardId) {
+    if (LEGACY_CARD_CODES[filters.sourceCardId]) {
+      where.push("(source_card_id = ? OR (source_card_id IS NULL AND source_account = ?))");
+      params.push(filters.sourceCardId, filters.sourceCardId);
+    } else {
+      where.push("source_card_id = ?");
+      params.push(filters.sourceCardId);
+    }
   }
   if (filters.from) {
     where.push("spent_at >= ?");
@@ -96,6 +118,22 @@ export async function listExpenses(filters: ExpenseFilters = {}): Promise<Expens
   return results.map(mapExpense);
 }
 
+/** Resolves a legacy fixed code to its seeded card id, on this handle. */
+async function resolveCardId(
+  db: MySqlDatabase,
+  input: ExpenseInput,
+): Promise<string> {
+  if (input.sourceCardId) return input.sourceCardId;
+  if (!input.sourceAccount) return "";
+  const name = LEGACY_CARD_CODES[input.sourceAccount];
+  if (!name) return "";
+  const row = await db
+    .prepare("SELECT id FROM source_cards WHERE name = ? ORDER BY created_at ASC LIMIT 1")
+    .bind(name)
+    .first<{ id: string }>();
+  return row?.id ?? "";
+}
+
 export async function createExpense(
   input: ExpenseInput,
   actor?: Actor,
@@ -103,38 +141,72 @@ export async function createExpense(
   const db = await getDb();
   const id = crypto.randomUUID();
 
-  await db
-    .prepare(
-      `INSERT INTO expenses
-         (id, title, category, amount, quantity, spent_at, method, source_account,
-          cheque_number, cheque_bank, cheque_owner, cheque_national_id, cheque_date,
-          transfer_card_to, attachment_url, attachment_name, note,
-          created_by, created_by_name, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      id,
-      input.title,
-      input.category,
-      input.amount,
-      input.quantity,
-      input.spentAt,
-      input.method,
-      input.sourceAccount,
-      input.chequeNumber,
-      input.chequeBank,
-      input.chequeOwner,
-      input.chequeNationalId,
-      input.chequeDate,
-      input.transferCardTo,
-      input.attachmentUrl,
-      input.attachmentName,
-      input.note,
-      actor?.id ?? "",
-      actor?.name ?? "",
-      new Date().toISOString(),
-    )
-    .run();
+  await db.withTransaction(async (tx) => {
+    const cardId = await resolveCardId(tx, input);
+    let cardName = "";
+    if (cardId) {
+      const card = await lockSourceCardOn(tx, cardId);
+      if (!card) {
+        throw new TxAbort<never>({ ok: false, error: "کارت مبدا پیدا نشد.", status: 404 } as never);
+      }
+      if (!card.is_active) {
+        throw new TxAbort<never>({ ok: false, error: "این کارت غیرفعال است.", status: 409 } as never);
+      }
+      cardName = card.name;
+    }
+
+    await tx
+      .prepare(
+        `INSERT INTO expenses
+           (id, title, category, amount, quantity, spent_at, method, source_account,
+            source_card_id, source_card_name,
+            cheque_number, cheque_bank, cheque_owner, cheque_national_id, cheque_date,
+            transfer_card_to, attachment_url, attachment_name, note,
+            created_by, created_by_name, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        input.title,
+        input.category,
+        input.amount,
+        input.quantity,
+        input.spentAt,
+        input.method,
+        input.sourceAccount,
+        cardId || null,
+        cardName,
+        input.chequeNumber,
+        input.chequeBank,
+        input.chequeOwner,
+        input.chequeNationalId,
+        input.chequeDate,
+        input.transferCardTo,
+        input.attachmentUrl,
+        input.attachmentName,
+        input.note,
+        actor?.id ?? "",
+        actor?.name ?? "",
+        new Date().toISOString(),
+      )
+      .run();
+
+    // One withdrawal in that card's ledger, together with the expense.
+    if (cardId) {
+      await postCardTransactionOn(tx, {
+        cardId,
+        direction: "out",
+        amount: input.amount,
+        kind: "expense",
+        title: input.title,
+        date: input.spentAt,
+        refId: id,
+        refLabel: "هزینه: " + input.title,
+        method: input.method,
+        note: input.note,
+      }, actor);
+    }
+  });
 
   const row = await db
     .prepare("SELECT * FROM expenses WHERE id = ?")
@@ -146,8 +218,20 @@ export async function createExpense(
 
 export async function deleteExpense(id: string): Promise<boolean> {
   const db = await getDb();
-  const result = await db.prepare("DELETE FROM expenses WHERE id = ?").bind(id).run();
-  return Number(result.meta.changes ?? 0) > 0;
+  return db.withTransaction(async (tx) => {
+    const row = await tx
+      .prepare(
+        "SELECT source_card_id FROM expenses WHERE id = ? FOR UPDATE",
+      )
+      .bind(id)
+      .first<{ source_card_id: string | null }>();
+    if (!row) return false;
+    if (row.source_card_id) {
+      await removeCardTransactionOn(tx, row.source_card_id, id, "expense");
+    }
+    const result = await tx.prepare("DELETE FROM expenses WHERE id = ?").bind(id).run();
+    return Number(result.meta.changes ?? 0) > 0;
+  });
 }
 
 export async function listExpenseCategories(): Promise<string[]> {

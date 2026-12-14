@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { faNumber, formatFaDate } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
-import type { Payment } from "@/lib/accounting/types";
+import type { Payment, SourceCard } from "@/lib/accounting/types";
 import { PAYMENT_METHOD_LABELS, formatMoney } from "@/lib/accounting/utils";
 
 /** Thousands separators for a money input, e.g. 1500000 becomes 1,500,000. */
@@ -23,10 +23,11 @@ interface InvoiceOption {
 interface PaymentsPanelProps {
   payments: Payment[];
   invoices: InvoiceOption[];
+  cards?: SourceCard[];
   today: string;
 }
 
-export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps) {
+export function PaymentsPanel({ payments, invoices, cards = [], today }: PaymentsPanelProps) {
   const router = useRouter();
   const [direction, setDirection] = useState<"in" | "out">("in");
   const [invoiceId, setInvoiceId] = useState("");
@@ -42,6 +43,7 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
   const [paidAt, setPaidAt] = useState(today);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
+  const [sourceCardId, setSourceCardId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -78,6 +80,7 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
           paidAt,
           title,
           note,
+          sourceCardId: direction === "in" ? sourceCardId : "",
         }),
       });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -336,6 +339,30 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
             </div>
           )}
 
+
+          <div className="field">
+            <label htmlFor="p-card" className="label">
+              کارت مقصد دریافت
+            </label>
+            <select
+              id="p-card"
+              value={sourceCardId}
+              onChange={(event) => setSourceCardId(event.target.value)}
+              className="select"
+            >
+              <option value="">— انتخاب نشده —</option>
+              {cards.map((card) => (
+                <option key={card.id} value={card.id}>
+                  {card.name}
+                  {card.cardMasked ? ` (${card.cardMasked})` : ""} — موجودی: {formatMoney(card.balance)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[0.66rem] leading-5 text-ink-soft/70">
+              اگر کارت را انتخاب کنید، این دریافت به‌صورت واریز در گردش همان کارت ثبت می‌شود.
+            </p>
+          </div>
+          {direction === "in" && (
           <div className="field">
             <label htmlFor="p-note" className="label">
               توضیح (اختیاری)
@@ -347,6 +374,7 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
               className="input"
             />
           </div>
+          )}
 
           <div className="sm:col-span-2">
             <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
@@ -446,6 +474,11 @@ export function PaymentsPanel({ payments, invoices, today }: PaymentsPanelProps)
                           {payment.chequeDate
                             ? ` — تاریخ چک ${formatFaDate(payment.chequeDate)}`
                             : ""}
+                        </span>
+                      )}
+                      {payment.sourceCardName && (
+                        <span className="block text-[0.65rem] text-plum">
+                          کارت مقصد: {payment.sourceCardName}
                         </span>
                       )}
                       {payment.method === "transfer" && payment.transferCard && (

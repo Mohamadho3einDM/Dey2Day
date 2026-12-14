@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
+import type { SourceCard } from "@/lib/accounting/types";
 import { PAYMENT_METHOD_LABELS, formatMoney } from "@/lib/accounting/utils";
 
 /** Thousands separators for a money input, e.g. 1500000 becomes 1,500,000. */
@@ -12,6 +13,7 @@ function moneyText(value: string): string {
 }
 
 interface InvoiceActionsProps {
+  cards?: SourceCard[];
   invoiceId: string;
   remaining: number;
   today: string;
@@ -20,6 +22,7 @@ interface InvoiceActionsProps {
 }
 
 export function InvoiceActions({
+  cards = [],
   invoiceId,
   remaining,
   today,
@@ -37,6 +40,7 @@ export function InvoiceActions({
   const [transferCard, setTransferCard] = useState("");
   const [transferTracking, setTransferTracking] = useState("");
   const [paidAt, setPaidAt] = useState(today);
+  const [sourceCardId, setSourceCardId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -63,6 +67,7 @@ export function InvoiceActions({
           transferCard,
           transferTracking,
           paidAt,
+          sourceCardId,
         }),
       });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -287,6 +292,30 @@ export function InvoiceActions({
               </div>
             </div>
           )}
+
+
+          <div className="field">
+            <label htmlFor="pay-card" className="label">
+              کارت مقصد دریافت
+            </label>
+            <select
+              id="pay-card"
+              value={sourceCardId}
+              onChange={(event) => setSourceCardId(event.target.value)}
+              className="select"
+            >
+              <option value="">— انتخاب نشده —</option>
+              {cards.map((card) => (
+                <option key={card.id} value={card.id}>
+                  {card.name}
+                  {card.cardMasked ? ` (${card.cardMasked})` : ""} — موجودی: {formatMoney(card.balance)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[0.66rem] leading-5 text-ink-soft/70">
+              اگر کارت را انتخاب کنید، این دریافت به‌صورت واریز در گردش همان کارت ثبت می‌شود.
+            </p>
+          </div>
 
           <button type="submit" className="btn btn-primary btn-sm w-full" disabled={busy}>
             {busy ? "در حال ثبت…" : "ثبت دریافت"}

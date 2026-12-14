@@ -9,7 +9,7 @@ interface ExportMenuProps<T> {
   /** File name without extension, e.g. «expenses». */
   fileBase: string;
   /** Which permission the server must check for the PDF, e.g. «expenses». */
-  kind: "expenses" | "invoices";
+  kind: "expenses" | "invoices" | "cards";
   columns: ExportColumn<T>[];
   rows: T[];
   /** Builds the display-text rows for the PDF from each data row. */

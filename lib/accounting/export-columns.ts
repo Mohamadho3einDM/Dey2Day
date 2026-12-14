@@ -1,4 +1,4 @@
-import type { Expense, Invoice, Payment } from "./types";
+import type { CardTransaction, Expense, Invoice, Payment } from "./types";
 import {
   CUSTOMER_KIND_LABELS,
   EXPENSE_SOURCE_LABELS,
@@ -97,8 +97,8 @@ export const EXPENSE_EXPORT_COLUMNS: ExportColumn<Expense>[] = [
     key: "sourceAccount",
     label: "کارت مبدا",
     width: 1.3,
-    text: (r) => EXPENSE_SOURCE_LABELS[r.sourceAccount] ?? "",
-    raw: (r) => EXPENSE_SOURCE_LABELS[r.sourceAccount] ?? "",
+    text: (r) => r.sourceCardName || EXPENSE_SOURCE_LABELS[r.sourceAccount] || "",
+    raw: (r) => r.sourceCardName || EXPENSE_SOURCE_LABELS[r.sourceAccount] || "",
   },
   { key: "chequeNumber", label: "شماره چک", width: 1.5, text: (r) => r.chequeNumber, raw: (r) => r.chequeNumber },
   { key: "chequeBank", label: "بانک صادرکننده چک", width: 1.5, text: (r) => r.chequeBank, raw: (r) => r.chequeBank },
@@ -230,6 +230,52 @@ export const INVOICE_EXPORT_COLUMNS: ExportColumn<Invoice>[] = [
   { key: "createdByName", label: "ثبت‌کننده", width: 1.2, text: (r) => r.createdByName, raw: (r) => r.createdByName },
   { key: "createdAt", label: "تاریخ ثبت", width: 1.6, text: (r) => dateTimeText(r.createdAt), raw: (r) => dateTimeText(r.createdAt) },
   { key: "updatedAt", label: "آخرین ویرایش", width: 1.6, text: (r) => dateTimeText(r.updatedAt), raw: (r) => dateTimeText(r.updatedAt) },
+];
+
+export const CARD_TRANSACTION_EXPORT_COLUMNS: ExportColumn<CardTransaction>[] = [
+  { key: "date", label: "تاریخ", width: 1.3, text: (r) => dateText(r.date), raw: (r) => dateText(r.date) },
+  {
+    key: "direction",
+    label: "نوع تراکنش",
+    width: 1.2,
+    text: (r) => (r.direction === "in" ? "واریز" : "برداشت"),
+    raw: (r) => (r.direction === "in" ? "واریز" : "برداشت"),
+  },
+  {
+    key: "kind",
+    label: "منشأ تراکنش",
+    width: 1.6,
+    text: (r) =>
+      r.kind === "expense"
+        ? "هزینه"
+        : r.kind === "payment"
+          ? "دریافت فاکتور"
+          : r.kind === "manual"
+            ? "واریز دستی"
+            : "موجودی افتتاحیه",
+    raw: (r) =>
+      r.kind === "expense"
+        ? "هزینه"
+        : r.kind === "payment"
+          ? "دریافت فاکتور"
+          : r.kind === "manual"
+            ? "واریز دستی"
+            : "موجودی افتتاحیه",
+  },
+  { key: "title", label: "عنوان", width: 2.2, text: (r) => r.title, raw: (r) => r.title },
+  { key: "refLabel", label: "مربوط به", width: 1.8, text: (r) => r.refLabel, raw: (r) => r.refLabel },
+  { key: "amount", label: "مبلغ (تومان)", width: 1.5, text: (r) => moneyText(r.amount), raw: (r) => r.amount },
+  { key: "signedAmount", label: "گردش خالص (تومان)", width: 1.6, text: (r) => moneyText(r.signedAmount), raw: (r) => r.signedAmount },
+  {
+    key: "method",
+    label: "روش",
+    width: 1.2,
+    text: (r) => PAYMENT_METHOD_LABELS[r.method] ?? r.method ?? "",
+    raw: (r) => PAYMENT_METHOD_LABELS[r.method] ?? r.method ?? "",
+  },
+  { key: "note", label: "توضیحات", width: 2, text: (r) => r.note, raw: (r) => r.note },
+  { key: "createdByName", label: "ثبت‌کننده", width: 1.2, text: (r) => r.createdByName, raw: (r) => r.createdByName },
+  { key: "cardName", label: "کارت", width: 1.4, text: (r) => r.cardName, raw: (r) => r.cardName },
 ];
 
 /** Picks columns the client asked for; an empty request means all columns. */

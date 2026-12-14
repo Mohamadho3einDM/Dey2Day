@@ -14,6 +14,7 @@ import { formatMoney, monthStartIso, todayIso } from "@/lib/accounting/utils";
 import { BalancePanel } from "@/components/admin/accounting/balance-panel";
 import { requirePage } from "@/lib/admin-access";
 import { listInvoices } from "@/lib/accounting/invoices";
+import { listActiveSourceCards, visibleCardIds } from "@/lib/accounting/source-cards";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ interface PageProps {
 }
 
 export default async function ReportsPage({ searchParams }: PageProps) {
-  await requirePage("reports");
+  const session = await requirePage("reports");
   const { range = "month" } = await searchParams;
   const today = todayIso();
   const from =
@@ -38,7 +39,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
         ? shiftDays(today, -89)
         : monthStartIso(today);
 
-  const [overview, daily, monthly, products, debtors, breakdown, cashflow, openInvoices] =
+  const [overview, daily, monthly, products, debtors, breakdown, cashflow, openInvoices, sourceCards] =
     await Promise.all([
       getOverview(),
       getDailySales(14),
@@ -48,6 +49,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
       getExpenseBreakdown(from, today),
       getCashflow(6),
       listInvoices({ status: "open" }),
+      listActiveSourceCards().then((all) => visibleCardIds(all, session)),
     ]);
 
   const settleableInvoices = openInvoices
@@ -103,7 +105,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((card) => (
+          {cards.map((card) => (
           <div key={card.label} className="rounded-3xl border border-plum/10 bg-white/80 p-5">
             <p className="text-[0.72rem] text-ink-soft">{card.label}</p>
             <p className="mt-2 text-[1.2rem] font-semibold text-plum-deep">{card.value}</p>
@@ -134,7 +136,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
       </section>
 
       <div className="mt-6">
-        <BalancePanel customers={debtors} openInvoices={settleableInvoices} today={today} />
+        <BalancePanel customers={debtors} openInvoices={settleableInvoices} cards={sourceCards} today={today} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">

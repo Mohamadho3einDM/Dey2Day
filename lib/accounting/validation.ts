@@ -1,11 +1,13 @@
 import type {
   CakeOrderInput,
   CakeOrderItem,
+  CardDepositInput,
   CustomerInput,
   ExpenseInput,
   InvoiceInput,
   InvoiceItemInput,
   PaymentInput,
+  SourceCardInput,
 } from "./types";
 import type { CardTransferDetails, ChequeDetails } from "./types";
 import {
@@ -22,6 +24,13 @@ const METHODS = new Set(["cash", "card", "transfer", "cheque", "other"]);
 const CUSTOMER_KINDS = new Set(["person", "store", "company"]);
 const DEPOSIT_METHODS = new Set(["cash", "card", "transfer"]);
 const EXPENSE_SOURCES = new Set(["perinaz", "parisa", "tanakha"]);
+
+/** A defined source-card id coming from a form; empty means none chosen. */
+function sourceCardId(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const clean = value.trim().slice(0, 64);
+  return /^[A-Za-z0-9][A-Za-z0-9-]*$/.test(clean) ? clean : "";
+}
 const INVOICE_STATUSES = new Set(["draft", "issued"]);
 const ORDER_STATUSES = new Set([
   "registered",
@@ -196,6 +205,7 @@ export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
 
   const paid = status === "draft" ? 0 : parseMoney(data.paid);
   const invoiceMethod = method(data.method);
+  const invoiceCardId = paid > 0 ? sourceCardId(data.sourceCardId) : "";
   const cheque = chequeFields(data);
   const transfer = transferFields(data);
   if (paid > 0) {
@@ -218,6 +228,7 @@ export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
       paid,
       carryPrevious: data.carryPrevious === true,
       method: invoiceMethod,
+      sourceCardId: invoiceCardId,
       cheque,
       transfer,
       status,
@@ -237,6 +248,7 @@ export function validatePaymentInput(raw: unknown): Parsed<PaymentInput> {
   if (!date.ok) return date;
 
   const direction = data.direction === "out" ? "out" : "in";
+  const cardId = sourceCardId(data.sourceCardId);
   const invoiceId =
     typeof data.invoiceId === "string" && data.invoiceId ? data.invoiceId : null;
   const invoiceIds = Array.isArray(data.invoiceIds)
@@ -274,6 +286,7 @@ export function validatePaymentInput(raw: unknown): Parsed<PaymentInput> {
       invoiceId: invoiceIds.length > 0 ? null : invoiceId,
       invoiceIds,
       customerId,
+      sourceCardId: cardId,
       title: clampText(data.title, 160),
       note: clampText(data.note, 500),
     },
@@ -304,6 +317,9 @@ export function validateExpenseInput(raw: unknown): Parsed<ExpenseInput> {
     typeof data.sourceAccount === "string" && EXPENSE_SOURCES.has(data.sourceAccount)
       ? (data.sourceAccount as ExpenseInput["sourceAccount"])
       : "";
+  const cardId = sourceCardId(data.sourceCardId);
+  // Back-compat: a form may still send the old fixed code; expenses.ts
+  // resolves it to the seeded card id. New forms send sourceCardId.
 
   // An attachment must be a file the panel uploaded itself.
   const rawAttachment = clampText(data.attachmentUrl, 255);
@@ -321,6 +337,7 @@ export function validateExpenseInput(raw: unknown): Parsed<ExpenseInput> {
       spentAt: date.value,
       method: expenseMethod,
       sourceAccount,
+      sourceCardId: cardId,
       ...cheque,
       transferCardTo: clampText(data.transferCardTo, 40),
       attachmentUrl,
@@ -453,6 +470,58 @@ export function validateOrderInput(raw: unknown): Parsed<CakeOrderInput> {
       depositMethod,
       carryPrevious: data.carryPrevious === true,
       note: clampText(data.note, 1000),
+    },
+  };
+}
+
+export function validateSourceCardInput(raw: unknown): Parsed<SourceCardInput> {
+  const data = body(raw);
+  if (!data) return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
+
+  const name = clampText(data.name, 120);
+  if (name.length < 2) return { ok: false, error: "نام کارت را وارد کنید." };
+
+  const cardNumber = clampText(data.cardNumber, 32).replace(/[^0-9]/g, "");
+  if (cardNumber && cardNumber.length < 8) {
+    return { ok: false, error: "شماره کارت ناقص است؛ دست‌کم ۸ رقم وارد کنید." };
+  }
+
+  return {
+    ok: true,
+    value: {
+      name,
+      bank: clampText(data.bank, 120),
+      cardNumber,
+      ownerUserId: typeof data.ownerUserId === "string" ? data.ownerUserId.trim().slice(0, 64) : "",
+      openingBalance: parseMoney(data.openingBalance),
+      isActive: data.isActive !== false,
+      note: clampText(data.note, 500),
+    },
+  };
+}
+
+export function validateCardDepositInput(raw: unknown): Parsed<CardDepositInput> {
+  const data = body(raw);
+  if (!data) return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
+
+  const cardId = sourceCardId(data.cardId);
+  if (!cardId) return { ok: false, error: "کارت را انتخاب کنید." };
+
+  const amount = parseMoney(data.amount);
+  if (amount <= 0) return { ok: false, error: "مبلغ واریز را وارد کنید." };
+
+  const date = isoDate(data.date, "تاریخ واریز");
+  if (!date.ok) return date;
+
+  return {
+    ok: true,
+    value: {
+      cardId,
+      amount,
+      date: date.value,
+      title: clampText(data.title, 160) || "واریز دستی به کارت",
+      method: method(data.method),
+      note: clampText(data.note, 500),
     },
   };
 }

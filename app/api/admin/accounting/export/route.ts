@@ -27,7 +27,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "داده‌های ارسالی معتبر نیست." }, { status: 400 });
   }
 
-  const permission: Permission = body.kind === "invoices" ? "invoices" : "expenses";
+  const permission: Permission =
+    body.kind === "invoices" ? "invoices" : body.kind === "cards" ? "cards" : "expenses";
   const access = await guard(permission);
   if (!access.ok) return access.response;
 

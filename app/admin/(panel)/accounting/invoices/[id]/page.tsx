@@ -7,6 +7,7 @@ import { faNumber, formatFaDate } from "@/lib/format";
 import { requirePage } from "@/lib/admin-access";
 import { getInvoice } from "@/lib/accounting/invoices";
 import { listPayments } from "@/lib/accounting/payments";
+import { listActiveSourceCards, visibleCardIds } from "@/lib/accounting/source-cards";
 import {
   INVOICE_STATUS_LABELS,
   INVOICE_STATUS_TONES,
@@ -22,12 +23,15 @@ interface PageProps {
 }
 
 export default async function InvoiceDetailPage({ params }: PageProps) {
-  await requirePage("invoices");
+  const session = await requirePage("invoices");
   const { id } = await params;
   const invoice = await getInvoice(id);
   if (!invoice) notFound();
 
-  const payments = await listPayments({ invoiceId: id, limit: 50 });
+  const [payments, cards] = await Promise.all([
+    listPayments({ invoiceId: id, limit: 50 }),
+    listActiveSourceCards().then((all) => visibleCardIds(all, session)),
+  ]);
 
   return (
     <div className="mx-auto min-w-0 max-w-5xl">
@@ -125,6 +129,7 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
                   (invoice.carryPrevious ? Math.max(0, invoice.previousBalance) : 0)
                 }
                 today={todayIso()}
+                cards={cards}
                 canCancel={invoice.status !== "canceled"}
                 canDelete={invoice.status === "draft"}
               />

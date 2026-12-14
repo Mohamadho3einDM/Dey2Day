@@ -3,16 +3,18 @@ import { InvoiceForm } from "@/components/admin/accounting/invoice-form";
 import { requirePage } from "@/lib/admin-access";
 import { listCustomers } from "@/lib/accounting/customers";
 import { listSellableProducts } from "@/lib/accounting/products";
+import { listActiveSourceCards, visibleCardIds } from "@/lib/accounting/source-cards";
 import { todayIso } from "@/lib/accounting/utils";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewInvoicePage() {
-  await requirePage("invoices");
+  const session = await requirePage("invoices");
   // Deleted customers are hidden here; restore them from the customers page.
-  const [customers, products] = await Promise.all([
+  const [customers, products, cards] = await Promise.all([
     listCustomers(),
     listSellableProducts(),
+    listActiveSourceCards().then((all) => visibleCardIds(all, session)),
   ]);
 
   return (
@@ -36,7 +38,7 @@ export default async function NewInvoicePage() {
       </div>
 
       <div className="mt-6">
-        <InvoiceForm customers={customers} products={products} today={todayIso()} />
+        <InvoiceForm customers={customers} products={products} cards={cards} today={todayIso()} />
       </div>
     </div>
   );

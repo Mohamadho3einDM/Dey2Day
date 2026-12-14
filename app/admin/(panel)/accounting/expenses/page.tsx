@@ -1,13 +1,18 @@
 import { ExpensesManager } from "@/components/admin/accounting/expenses-manager";
 import { requirePage } from "@/lib/admin-access";
 import { listExpenseCategories, listExpenses } from "@/lib/accounting/expenses";
+import { listActiveSourceCards, visibleCardIds } from "@/lib/accounting/source-cards";
 import { todayIso } from "@/lib/accounting/utils";
 
 export const dynamic = "force-dynamic";
 
 export default async function ExpensesPage() {
-  await requirePage("expenses");
-  const [expenses, categories] = await Promise.all([listExpenses({ limit: 100 }), listExpenseCategories()]);
+  const session = await requirePage("expenses");
+  const [expenses, categories, cards] = await Promise.all([
+    listExpenses({ limit: 100 }),
+    listExpenseCategories(),
+    listActiveSourceCards().then((all) => visibleCardIds(all, session)),
+  ]);
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -18,7 +23,7 @@ export default async function ExpensesPage() {
       </p>
 
       <div className="mt-6">
-        <ExpensesManager expenses={expenses} categories={categories} today={todayIso()} />
+        <ExpensesManager expenses={expenses} categories={categories} cards={cards} today={todayIso()} />
       </div>
     </div>
   );

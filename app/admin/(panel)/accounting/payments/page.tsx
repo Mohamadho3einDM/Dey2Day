@@ -2,15 +2,17 @@ import { PaymentsPanel } from "@/components/admin/accounting/payments-panel";
 import { requirePage } from "@/lib/admin-access";
 import { listInvoices } from "@/lib/accounting/invoices";
 import { listPayments } from "@/lib/accounting/payments";
+import { listActiveSourceCards, visibleCardIds } from "@/lib/accounting/source-cards";
 import { todayIso } from "@/lib/accounting/utils";
 
 export const dynamic = "force-dynamic";
 
 export default async function PaymentsPage() {
-  await requirePage("payments");
-  const [payments, openInvoices] = await Promise.all([
+  const session = await requirePage("payments");
+  const [payments, openInvoices, cards] = await Promise.all([
     listPayments({ limit: 100 }),
     listInvoices({ status: "open", limit: 200 }),
+    listActiveSourceCards().then((all) => visibleCardIds(all, session)),
   ]);
 
   return (
@@ -25,6 +27,7 @@ export default async function PaymentsPage() {
       <div className="mt-6">
         <PaymentsPanel
           payments={payments}
+          cards={cards}
           today={todayIso()}
           invoices={openInvoices.map((invoice) => ({
             id: invoice.id,

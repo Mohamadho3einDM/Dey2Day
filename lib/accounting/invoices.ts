@@ -4,6 +4,7 @@ import type { Actor } from "../permissions";
 import { escapeLike } from "../sql-safety";
 import { getCustomer, getCustomerOn } from "./customers";
 import { createPaymentOn, recalcInvoiceStatusOn } from "./payments";
+import { removeCardTransactionOn } from "./source-cards";
 import { nextSequenceNumber } from "./schema";
 import type { Invoice, InvoiceInput, InvoiceItem, InvoiceStatus, Payment } from "./types";
 import { listPayments } from "./payments";
@@ -388,6 +389,7 @@ async function createInvoiceTx(
         customerId: input.customerId,
         title: `پرداخت اولیه فاکتور ${number}`,
         note: "",
+        sourceCardId: input.sourceCardId ?? "",
       }, actor);
       if (!payment.ok) throw new TxAbort(payment);
     }
@@ -420,7 +422,8 @@ async function listPaymentsOn(tx: MySqlDatabase, invoiceId: string): Promise<Pay
     .prepare(
       `SELECT p.id, p.direction, p.amount, p.method, p.cheque_number, p.cheque_bank,
               p.cheque_owner, p.cheque_national_id, p.cheque_date, p.transfer_card,
-              p.transfer_tracking, p.paid_at, p.invoice_id, i.number AS invoice_number,
+              p.transfer_tracking, p.paid_at, p.source_card_id, p.source_card_name,
+              p.invoice_id, i.number AS invoice_number,
               p.customer_id, c.name AS customer_name, p.title, p.note,
               p.created_by_name, p.created_at
          FROM payments p
@@ -438,6 +441,7 @@ async function listPaymentsOn(tx: MySqlDatabase, invoiceId: string): Promise<Pay
       method: Payment["method"]; cheque_number: string; cheque_bank: string;
       cheque_owner: string; cheque_national_id: string; cheque_date: string;
       transfer_card: string; transfer_tracking: string; paid_at: string;
+      source_card_id: string | null; source_card_name: string;
       invoice_id: string | null; invoice_number: number | null;
       customer_id: string | null; customer_name: string | null;
       title: string; note: string; created_by_name: string; created_at: string;
@@ -455,6 +459,8 @@ async function listPaymentsOn(tx: MySqlDatabase, invoiceId: string): Promise<Pay
     transferCard: row.transfer_card ?? "",
     transferTracking: row.transfer_tracking ?? "",
     paidAt: row.paid_at,
+    sourceCardId: row.source_card_id ?? "",
+    sourceCardName: row.source_card_name ?? "",
     invoiceId: row.invoice_id,
     invoiceNumber: row.invoice_number === null ? null : Number(row.invoice_number),
     allocations: [],
@@ -559,6 +565,7 @@ export async function updateDraftInvoice(
         customerId: input.customerId,
         title: `پرداخت فاکتور ${locked.number}`,
         note: "",
+        sourceCardId: input.sourceCardId ?? "",
       }, actor);
       if (!payment.ok) throw new TxAbort(payment);
     } else {
@@ -621,6 +628,15 @@ export async function deleteInvoice(id: string): Promise<boolean> {
       .first<{ paid: number }>() };
     if (locked.status !== "draft" && Number(paidRow?.paid ?? 0) > 0) return false;
 
+    const { results: linkedPayments } = await tx
+      .prepare("SELECT source_card_id, id AS payment_id FROM payments WHERE invoice_id = ?")
+      .bind(id)
+      .all<{ source_card_id: string | null; payment_id: string }>();
+    for (const linked of linkedPayments) {
+      if (linked.source_card_id) {
+        await removeCardTransactionOn(tx, linked.source_card_id, linked.payment_id, "payment");
+      }
+    }
     await tx.batch([
       tx.prepare("DELETE FROM payment_allocations WHERE invoice_id = ?").bind(id),
       tx.prepare("DELETE FROM payments WHERE invoice_id = ?").bind(id),

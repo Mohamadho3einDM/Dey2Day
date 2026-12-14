@@ -3,16 +3,18 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { faNumber, splitUnits, toLatinDigits } from "@/lib/format";
-import type { Customer, CustomerKind, SellableProduct } from "@/lib/accounting/types";
+import type { Customer, CustomerKind, SellableProduct, SourceCard } from "@/lib/accounting/types";
 import {
   CUSTOMER_KIND_LABELS,
   CUSTOMER_KIND_OPTIONS,
   PAYMENT_METHOD_LABELS,
+  formatMoney,
 } from "@/lib/accounting/utils";
 
 interface InvoiceFormProps {
   customers: Customer[];
   products: SellableProduct[];
+  cards?: SourceCard[];
   today: string;
 }
 
@@ -66,7 +68,7 @@ const CLOSED_CUSTOMER: NewCustomerDraft = {
   address: "",
 };
 
-export function InvoiceForm({ customers: initialCustomers, products, today }: InvoiceFormProps) {
+export function InvoiceForm({ customers: initialCustomers, products, cards = [], today }: InvoiceFormProps) {
   const router = useRouter();
 
   const [customers, setCustomers] = useState(initialCustomers);
@@ -85,6 +87,7 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
   const [chequeDate, setChequeDate] = useState("");
   const [transferCard, setTransferCard] = useState("");
   const [transferTracking, setTransferTracking] = useState("");
+  const [sourceCardId, setSourceCardId] = useState("");
   const [items, setItems] = useState<DraftItem[]>([emptyItem()]);
   const [newCustomer, setNewCustomer] = useState<NewCustomerDraft>(CLOSED_CUSTOMER);
   const [saving, setSaving] = useState(false);
@@ -213,6 +216,7 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
       paid,
       carryPrevious,
       method,
+      sourceCardId,
       chequeNumber,
       chequeBank,
       chequeOwner,
@@ -788,6 +792,30 @@ export function InvoiceForm({ customers: initialCustomers, products, today }: In
                 </div>
               </div>
             )}
+
+
+          <div className="field">
+            <label htmlFor="invoice-card" className="label">
+              کارت مقصد دریافت
+            </label>
+            <select
+              id="invoice-card"
+              value={sourceCardId}
+              onChange={(event) => setSourceCardId(event.target.value)}
+              className="select"
+            >
+              <option value="">— انتخاب نشده —</option>
+              {cards.map((card) => (
+                <option key={card.id} value={card.id}>
+                  {card.name}
+                  {card.cardMasked ? ` (${card.cardMasked})` : ""} — موجودی: {formatMoney(card.balance)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[0.66rem] leading-5 text-ink-soft/70">
+              اگر کارت را انتخاب کنید، این دریافت به‌صورت واریز در گردش همان کارت ثبت می‌شود.
+            </p>
+          </div>
 
             <dl className="space-y-2 rounded-2xl bg-white/70 p-4 text-[0.82rem]">
               <div className="flex justify-between">

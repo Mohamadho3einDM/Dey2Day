@@ -336,6 +336,7 @@ export async function convertOrderToInvoice(
       paid: Math.min(order.deposit, order.agreedPrice),
       carryPrevious: order.carryPrevious,
       method: order.depositMethod,
+      sourceCardId: "",
       cheque: {
         chequeNumber: "",
         chequeBank: "",

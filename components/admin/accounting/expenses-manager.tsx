@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { faNumber, formatFaDate } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
-import type { Expense } from "@/lib/accounting/types";
+import type { Expense, SourceCard } from "@/lib/accounting/types";
 import { EXPENSE_EXPORT_COLUMNS } from "@/lib/accounting/export-columns";
 import { ExportMenu } from "@/components/admin/accounting/export-menu";
 import {
@@ -16,6 +16,7 @@ import {
 interface ExpensesManagerProps {
   expenses: Expense[];
   categories: string[];
+  cards?: SourceCard[];
   today: string;
 }
 
@@ -24,13 +25,13 @@ function moneyText(value: string): string {
   return value ? Number(value).toLocaleString("en-US") : "";
 }
 
-export function ExpensesManager({ expenses, categories, today }: ExpensesManagerProps) {
+export function ExpensesManager({ expenses, categories, cards = [], today }: ExpensesManagerProps) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState(categories[0] ?? "سایر");
   const [amount, setAmount] = useState("");
   const [quantity, setQuantity] = useState("1");
-  const [sourceAccount, setSourceAccount] = useState("");
+  const [sourceCardId, setSourceCardId] = useState("");
   const [spentAt, setSpentAt] = useState(today);
   const [method, setMethod] = useState("cash");
   const [chequeNumber, setChequeNumber] = useState("");
@@ -109,7 +110,7 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
           category,
           amount,
           quantity,
-          sourceAccount,
+          sourceCardId,
           spentAt,
           method,
           chequeNumber,
@@ -278,17 +279,21 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
             </label>
             <select
               id="e-source"
-              value={sourceAccount}
-              onChange={(event) => setSourceAccount(event.target.value)}
+              value={sourceCardId}
+              onChange={(event) => setSourceCardId(event.target.value)}
               className="select"
             >
               <option value="">— انتخاب نشده —</option>
-              {Object.entries(EXPENSE_SOURCE_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
+              {cards.map((card) => (
+                <option key={card.id} value={card.id}>
+                  {card.name}
+                  {card.cardMasked ? ` (${card.cardMasked})` : ""} — موجودی: {formatMoney(card.balance)}
                 </option>
               ))}
             </select>
+            <p className="mt-1 text-[0.66rem] leading-5 text-ink-soft/70">
+              کارت‌ها از بخش «کارت‌های مبدأ» تعریف می‌شوند؛ با انتخاب کارت، مبلغ از گردش همان کارت کم می‌شود.
+            </p>
           </div>
 
           <div className="field">
@@ -561,7 +566,7 @@ export function ExpensesManager({ expenses, categories, today }: ExpensesManager
                       {formatMoney(expense.amount)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-ink-soft">
-                      {EXPENSE_SOURCE_LABELS[expense.sourceAccount] ?? "—"}
+                      {expense.sourceCardName || EXPENSE_SOURCE_LABELS[expense.sourceAccount] || "—"}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-ink-soft">
                       {expense.createdByName || "—"}

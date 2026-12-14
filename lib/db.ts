@@ -6,6 +6,7 @@ import {
   PAYMENT_ALLOCATION_STATEMENTS,
   PAYMENT_COLUMNS,
   PRODUCT_COLUMN_UPGRADES,
+  SOURCE_CARD_STATEMENTS,
   paymentsTableSql,
   upgradeAccountingIntegrity,
 } from "./accounting/schema";
@@ -193,6 +194,7 @@ async function bootstrap(): Promise<MySqlDatabase> {
   }
   await rebuildPaymentsMethodCheck(DB);
   await DB.batch(PAYMENT_ALLOCATION_STATEMENTS.map((sql) => DB.prepare(sql)));
+  await DB.batch(SOURCE_CARD_STATEMENTS.map((sql) => DB.prepare(sql)));
   // FKs, CHECKs, the unique customer code and the number sequences. Safe to
   // run on every boot: each step checks first, so nothing is rebuilt twice.
   await upgradeAccountingIntegrity(DB);

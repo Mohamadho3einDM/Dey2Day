@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { faNumber, formatFaDate } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
-import type { DebtorRow } from "@/lib/accounting/types";
+import type { DebtorRow, SourceCard } from "@/lib/accounting/types";
 import { PAYMENT_METHOD_LABELS, formatMoney } from "@/lib/accounting/utils";
 
 /** Thousands separators for a money input, e.g. 1500000 becomes 1,500,000. */
@@ -25,6 +25,7 @@ export interface OpenInvoiceRow {
 interface BalancePanelProps {
   customers: DebtorRow[];
   openInvoices: OpenInvoiceRow[];
+  cards?: SourceCard[];
   today: string;
 }
 
@@ -32,7 +33,7 @@ interface BalancePanelProps {
  * Settles one customer's whole open balance. A debtor pays in; a creditor
  * gets money back, so the payment goes out of the till.
  */
-export function BalancePanel({ customers, openInvoices, today }: BalancePanelProps) {
+export function BalancePanel({ customers, openInvoices, cards = [], today }: BalancePanelProps) {
   const router = useRouter();
   const [customerId, setCustomerId] = useState("");
   const [invoiceIds, setInvoiceIds] = useState<string[]>([]);
@@ -46,6 +47,7 @@ export function BalancePanel({ customers, openInvoices, today }: BalancePanelPro
   const [transferCard, setTransferCard] = useState("");
   const [transferTracking, setTransferTracking] = useState("");
   const [paidAt, setPaidAt] = useState(today);
+  const [sourceCardId, setSourceCardId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -118,6 +120,7 @@ export function BalancePanel({ customers, openInvoices, today }: BalancePanelPro
               ? "تسویه بستانکاری مشتری"
               : "تسویه بدهی مشتری",
           note: "",
+          sourceCardId: selected.balance < 0 ? "" : sourceCardId,
         }),
       });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -372,6 +375,30 @@ export function BalancePanel({ customers, openInvoices, today }: BalancePanelPro
               </div>
             </div>
           )}
+
+
+          <div className="field">
+            <label htmlFor="b-card" className="label">
+              کارت مقصد دریافت
+            </label>
+            <select
+              id="b-card"
+              value={sourceCardId}
+              onChange={(event) => setSourceCardId(event.target.value)}
+              className="select"
+            >
+              <option value="">— انتخاب نشده —</option>
+              {cards.map((card) => (
+                <option key={card.id} value={card.id}>
+                  {card.name}
+                  {card.cardMasked ? ` (${card.cardMasked})` : ""} — موجودی: {formatMoney(card.balance)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[0.66rem] leading-5 text-ink-soft/70">
+              اگر کارت را انتخاب کنید، این دریافت به‌صورت واریز در گردش همان کارت ثبت می‌شود.
+            </p>
+          </div>
 
           <div className="sm:col-span-2">
             <button type="submit" className="btn btn-primary btn-sm w-full" disabled={busy}>

@@ -130,6 +130,8 @@ export interface InvoiceInput {
   /** Add the customer's open balance to what this invoice settles. */
   carryPrevious: boolean;
   method: PaymentMethod;
+  /** Defined source card that received the deposit; empty when none. */
+  sourceCardId: string;
   cheque: ChequeDetails;
   transfer: CardTransferDetails;
   status: "draft" | "issued";
@@ -171,6 +173,10 @@ export interface Payment extends ChequeDetails, CardTransferDetails {
   allocations: PaymentAllocation[];
   customerId: string | null;
   customerName: string | null;
+  /** Defined source card the money went into; empty when none was chosen. */
+  sourceCardId: string;
+  /** Source-card name snapshot; empty when none was chosen. */
+  sourceCardName: string;
   title: string;
   note: string;
   /** Name of the panel user who recorded this payment. */
@@ -187,11 +193,87 @@ export interface PaymentInput extends ChequeDetails, CardTransferDetails {
   /** Several invoices paid by this one amount; set instead of `invoiceId`. */
   invoiceIds?: string[];
   customerId?: string | null;
+  /** Defined source card the money went into; empty when none was chosen. */
+  sourceCardId?: string;
   title: string;
   note: string;
 }
 
-/** Account or cash box that paid an expense. */
+/**
+ * A source card defined in the panel («کارت مبدأ»).
+ * It replaces the fixed expense-source list: every card belongs to one
+ * panel user and carries its own balance and ledger.
+ */
+export interface SourceCard {
+  id: string;
+  /** Panel-facing name, e.g. «حساب پریناز», «حساب پریسا», «تنخواه». */
+  name: string;
+  /** Optional bank name. */
+  bank: string;
+  /** Card or account digits as typed; shown only masked. */
+  cardNumber: string;
+  /** Masked form for lists, e.g. «•••• ۹۸۷۶». */
+  cardMasked: string;
+  /** Panel user who owns this card; empty for the panel-password owner. */
+  ownerUserId: string;
+  /** Owner display name; «مدیر سیستم» for the panel-password owner. */
+  ownerName: string;
+  /** Balance the owner typed when the card was defined. */
+  openingBalance: number;
+  /** Opening balance + all deposits − all withdrawals of this card. */
+  balance: number;
+  isActive: boolean;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SourceCardInput {
+  name: string;
+  bank: string;
+  cardNumber: string;
+  ownerUserId: string;
+  openingBalance: number;
+  isActive: boolean;
+  note: string;
+}
+
+/** One confirmed movement of a source card: a deposit or a withdrawal. */
+export interface CardTransaction {
+  id: string;
+  cardId: string;
+  /** Card name at transaction time, kept even if the card is renamed later. */
+  cardName: string;
+  direction: PaymentDirection;
+  amount: number;
+  /** Signed amount: +deposit, −withdrawal. */
+  signedAmount: number;
+  /** Why it happened: expense, invoice payment, manual deposit, opening. */
+  kind: "expense" | "payment" | "manual" | "opening";
+  title: string;
+  /** Ledger date (YYYY-MM-DD). */
+  date: string;
+  /** Source record: an expense id or a payment id; empty for manual/opening. */
+  refId: string;
+  refLabel: string;
+  method: PaymentMethod | "";
+  note: string;
+  createdByName: string;
+  createdAt: string;
+}
+
+/** A manual deposit (واریز دستی) for one card, written by its owner. */
+export interface CardDepositInput {
+  cardId: string;
+  amount: number;
+  date: string;
+  title: string;
+  method: PaymentMethod;
+  note: string;
+}
+
+/** Account or cash box that paid an expense. **Deprecated:** kept only to
+ *  read old rows; new rows store a source-card id in `sourceCardId`. */
 export type ExpenseSource = "perinaz" | "parisa" | "tanakha";
 
 export interface Expense extends ChequeDetails {
@@ -203,8 +285,12 @@ export interface Expense extends ChequeDetails {
   quantity: number;
   spentAt: string;
   method: PaymentMethod;
-  /** Account that paid; empty for old expenses. */
+  /** Card that paid; empty for old expenses. */
   sourceAccount: ExpenseSource | "";
+  /** Defined source card that paid; empty when none was chosen. */
+  sourceCardId: string;
+  /** Source-card name snapshot; empty when none was chosen. */
+  sourceCardName: string;
   /** Card the money went to; filled only for «کارت به کارت». */
   transferCardTo: string;
   /** Address of the uploaded receipt photo or PDF; empty when none. */
@@ -223,7 +309,10 @@ export interface ExpenseInput extends ChequeDetails {
   quantity: number;
   spentAt: string;
   method: PaymentMethod;
+  /** Legacy fixed code that paid; kept readable for old rows. */
   sourceAccount: ExpenseSource | "";
+  /** Defined source card that paid; empty when none was chosen. */
+  sourceCardId: string;
   transferCardTo: string;
   attachmentUrl: string;
   attachmentName: string;

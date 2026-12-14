@@ -1,6 +1,11 @@
 import { getDb } from "@/lib/db";
 import { TxAbort, type MySqlDatabase } from "@/lib/mysql";
 import type { Actor } from "../permissions";
+import {
+  lockSourceCardOn,
+  postCardTransactionOn,
+  removeCardTransactionOn,
+} from "./source-cards";
 import type { Payment, PaymentAllocation, PaymentInput } from "./types";
 
 interface PaymentRow {
@@ -16,6 +21,8 @@ interface PaymentRow {
   transfer_card: string;
   transfer_tracking: string;
   paid_at: string;
+  source_card_id: string | null;
+  source_card_name: string;
   invoice_id: string | null;
   invoice_number: number | null;
   customer_id: string | null;
@@ -46,6 +53,8 @@ function mapPayment(row: PaymentRow, allocations: PaymentAllocation[] = []): Pay
     transferCard: row.transfer_card ?? "",
     transferTracking: row.transfer_tracking ?? "",
     paidAt: row.paid_at,
+    sourceCardId: row.source_card_id ?? "",
+    sourceCardName: row.source_card_name ?? "",
     invoiceId: row.invoice_id,
     invoiceNumber: row.invoice_number === null ? null : Number(row.invoice_number),
     allocations,
@@ -61,6 +70,8 @@ function mapPayment(row: PaymentRow, allocations: PaymentAllocation[] = []): Pay
 export interface PaymentFilters {
   direction?: "in" | "out";
   invoiceId?: string;
+  /** Defined source card the money went into. */
+  sourceCardId?: string;
   from?: string;
   to?: string;
   limit?: number;
@@ -80,6 +91,10 @@ export async function listPayments(filters: PaymentFilters = {}): Promise<Paymen
       "(p.invoice_id = ? OR EXISTS (SELECT 1 FROM payment_allocations a WHERE a.payment_id = p.id AND a.invoice_id = ?))",
     );
     params.push(filters.invoiceId, filters.invoiceId);
+  }
+  if (filters.sourceCardId) {
+    where.push("p.source_card_id = ?");
+    params.push(filters.sourceCardId);
   }
   if (filters.from) {
     where.push("p.paid_at >= ?");
@@ -360,6 +375,7 @@ async function createPaymentTx(
 ): Promise<PaymentMutation> {
     let customerId = input.customerId ?? null;
     let title = input.title;
+    let sourceCardName = "";
     let invoiceId = input.invoiceId ?? null;
     /** Which part of this money closes which invoice. */
     const allocations: { invoiceId: string; amount: number }[] = [];
@@ -510,6 +526,35 @@ async function createPaymentTx(
       }
     }
 
+    // The card that received this money (incoming only). Locked now, so the
+    // deposit below and the payment commit together.
+    const requestedCardId = input.sourceCardId ?? "";
+    if (requestedCardId && input.direction === "out") {
+      throw new TxAbort<PaymentMutation>({
+        ok: false,
+        error: "کارت مبدأ فقط برای دریافت وجه است؛ پرداخت از کارت را از بخش هزینه‌ها ثبت کنید.",
+        status: 400,
+      });
+    }
+    if (requestedCardId) {
+      const card = await lockSourceCardOn(tx, requestedCardId);
+      if (!card) {
+        throw new TxAbort<PaymentMutation>({
+          ok: false,
+          error: "کارت مبدا پیدا نشد.",
+          status: 404,
+        });
+      }
+      if (!card.is_active) {
+        throw new TxAbort<PaymentMutation>({
+          ok: false,
+          error: "این کارت غیرفعال است.",
+          status: 409,
+        });
+      }
+      sourceCardName = card.name;
+    }
+
     // A single target needs no allocation row: the payment links to it directly.
     if (!invoiceId && allocations.length === 1) {
       invoiceId = allocations[0].invoiceId;
@@ -522,8 +567,9 @@ async function createPaymentTx(
         `INSERT INTO payments
            (id, direction, amount, method, cheque_number, cheque_bank, cheque_owner,
             cheque_national_id, cheque_date, transfer_card, transfer_tracking, paid_at,
+            source_card_id, source_card_name,
             invoice_id, customer_id, title, note, created_by, created_by_name, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -538,6 +584,8 @@ async function createPaymentTx(
         input.transferCard ?? "",
         input.transferTracking ?? "",
         input.paidAt,
+        requestedCardId || null,
+        sourceCardName,
         invoiceId,
         customerId,
         title || (input.direction === "in" ? "دریافت وجه" : "پرداخت به مشتری"),
@@ -559,6 +607,28 @@ async function createPaymentTx(
           .bind(crypto.randomUUID(), id, row.invoiceId, row.amount, now),
       ),
     ]);
+
+    // One deposit in that card's ledger, together with the payment.
+    if (requestedCardId && input.direction === "in") {
+      const invoiceLabel =
+        allocations.length > 1
+          ? "تسویه چند فاکتور"
+          : invoiceId
+            ? "دریافت فاکتور"
+            : title || "دریافت وجه";
+      await postCardTransactionOn(tx, {
+        cardId: requestedCardId,
+        direction: "in",
+        amount: input.amount,
+        kind: "payment",
+        title: title || "دریافت وجه",
+        date: input.paidAt,
+        refId: id,
+        refLabel: invoiceLabel,
+        method: input.method,
+        note: input.note,
+      }, actor);
+    }
 
     const affected = new Set<string>(touched);
     if (invoiceId) affected.add(invoiceId);
@@ -583,10 +653,14 @@ export async function deletePayment(id: string): Promise<boolean> {
   const db = await getDb();
   return db.withTransaction(async (tx) => {
     const row = await tx
-      .prepare("SELECT invoice_id FROM payments WHERE id = ? FOR UPDATE")
+      .prepare("SELECT invoice_id, source_card_id FROM payments WHERE id = ? FOR UPDATE")
       .bind(id)
-      .first<{ invoice_id: string | null }>();
+      .first<{ invoice_id: string | null; source_card_id: string | null }>();
     if (!row) return false;
+
+    if (row.source_card_id) {
+      await removeCardTransactionOn(tx, row.source_card_id, id, "payment");
+    }
 
     const { results } = await tx
       .prepare("SELECT invoice_id FROM payment_allocations WHERE payment_id = ?")

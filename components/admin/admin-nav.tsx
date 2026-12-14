@@ -140,6 +140,19 @@ const GROUPS: NavGroup[] = [
         ),
       },
       {
+        href: "/admin/accounting/cards",
+        label: "کارت‌های مبدأ",
+        exact: false,
+        permission: "cards",
+        icon: (
+          <>
+            <rect x="3" y="5" width="18" height="14" rx="2.4" />
+            <path d="M3 10h18" />
+            <path d="M7 15h4" />
+          </>
+        ),
+      },
+      {
         href: "/admin/accounting/expenses",
         label: "هزینه‌ها",
         exact: false,
