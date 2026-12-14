@@ -1,11 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { faNumber, formatFaDate } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
 import type { Payment, SourceCard } from "@/lib/accounting/types";
 import { PAYMENT_METHOD_LABELS, formatMoney } from "@/lib/accounting/utils";
+import {
+  ClearColumnFilters,
+  ColumnSearchInput,
+  matchesColumnQueries,
+} from "@/components/admin/accounting/column-search";
 
 /** Thousands separators for a money input, e.g. 1500000 becomes 1,500,000. */
 function moneyText(value: string): string {
@@ -49,6 +54,38 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
   const [notice, setNotice] = useState<string | null>(null);
 
   const selected = invoices.find((invoice) => invoice.id === invoiceId);
+  // One search box under each table header; a row must match every filled box.
+  const [qDate, setQDate] = useState("");
+  const [qType, setQType] = useState("");
+  const [qInvoice, setQInvoice] = useState("");
+  const [qCustomer, setQCustomer] = useState("");
+  const [qMethod, setQMethod] = useState("");
+  const [qAmount, setQAmount] = useState("");
+  const clearFilters = () => {
+    setQDate(""); setQType(""); setQInvoice(""); setQCustomer(""); setQMethod(""); setQAmount("");
+  };
+  const hasColumnFilters = [qDate, qType, qInvoice, qCustomer, qMethod, qAmount].some(Boolean);
+  const visiblePayments = useMemo(
+    () =>
+      payments.filter((payment) =>
+        matchesColumnQueries(
+          [
+            formatFaDate(payment.paidAt) + " " + (payment.createdByName ?? ""),
+            payment.direction === "in" ? "دریافت" : "پرداخت",
+            payment.allocations.length > 0
+              ? "تسویه فاکتورهای " + payment.allocations.map((row) => (row.invoiceNumber ? "#" + faNumber(row.invoiceNumber) : "—")).join("، ") + " " + payment.allocations.map((row) => "#" + faNumber(row.invoiceNumber ?? 0) + ": " + formatMoney(row.amount)).join(" — ")
+              : payment.invoiceNumber
+                ? "فاکتور " + faNumber(payment.invoiceNumber)
+                : payment.title,
+            payment.customerName ?? "",
+            (PAYMENT_METHOD_LABELS[payment.method] ?? payment.method) + " " + payment.chequeNumber + " " + payment.chequeBank + " " + (payment.chequeDate ? formatFaDate(payment.chequeDate) : "") + " " + (payment.sourceCardName ? "کارت مقصد: " + payment.sourceCardName : ""),
+            formatMoney(payment.amount),
+          ],
+          [qDate, qType, qInvoice, qCustomer, qMethod, qAmount],
+        ),
+      ),
+    [payments, qDate, qType, qInvoice, qCustomer, qMethod, qAmount],
+  );
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -405,7 +442,7 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
       <section className="overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
         <div className="flex items-center justify-between border-b border-plum/8 px-5 py-4">
           <h2 className="text-sm font-semibold text-plum-deep">آخرین دریافت و پرداخت‌ها</h2>
-          <span className="text-[0.7rem] text-ink-soft">{faNumber(payments.length)} ردیف</span>
+          <span className="flex items-center gap-2 text-[0.7rem] text-ink-soft">{faNumber(visiblePayments.length)} ردیف<ClearColumnFilters active={hasColumnFilters} onClear={clearFilters} /></span>
         </div>
 
         {payments.length === 0 ? (
@@ -415,17 +452,17 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
             <table className="w-full min-w-[720px] border-collapse">
               <thead>
                 <tr className="text-[0.68rem] text-ink-soft/70">
-                  <th className="px-5 py-3 text-start font-medium">تاریخ</th>
-                  <th className="px-4 py-3 text-start font-medium">نوع</th>
-                  <th className="px-4 py-3 text-start font-medium">فاکتور / بابت</th>
-                  <th className="px-4 py-3 text-start font-medium">مشتری</th>
-                  <th className="px-4 py-3 text-start font-medium">روش</th>
-                  <th className="px-4 py-3 text-start font-medium">مبلغ</th>
+                  <th className="px-5 py-3 text-start font-medium align-top"><span>تاریخ</span><span className="mt-1.5 block" style={{minWidth:"120px"}}><ColumnSearchInput label="تاریخ" value={qDate} onChange={setQDate} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>نوع</span><span className="mt-1.5 block" style={{minWidth:"80px"}}><ColumnSearchInput label="نوع" value={qType} onChange={setQType} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>فاکتور / بابت</span><span className="mt-1.5 block" style={{minWidth:"150px"}}><ColumnSearchInput label="فاکتور / بابت" value={qInvoice} onChange={setQInvoice} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>مشتری</span><span className="mt-1.5 block" style={{minWidth:"120px"}}><ColumnSearchInput label="مشتری" value={qCustomer} onChange={setQCustomer} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>روش</span><span className="mt-1.5 block" style={{minWidth:"140px"}}><ColumnSearchInput label="روش" value={qMethod} onChange={setQMethod} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>مبلغ</span><span className="mt-1.5 block" style={{minWidth:"100px"}}><ColumnSearchInput label="مبلغ" value={qAmount} onChange={setQAmount} /></span></th>
                   <th className="px-5 py-3 text-end font-medium" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-plum/6">
-                {payments.map((payment) => (
+                {visiblePayments.length === 0 ? (<tr><td colSpan={7} className="px-6 py-12 text-center text-sm text-ink-soft">پرداختی با این جست‌وجو پیدا نشد.</td></tr>) : visiblePayments.map((payment) => (
                   <tr key={payment.id} className="text-[0.8rem]">
                     <td className="whitespace-nowrap px-5 py-3 text-ink-soft">
                       {formatFaDate(payment.paidAt)}

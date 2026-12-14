@@ -1,12 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { faNumber, formatFaDate } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
 import type { Expense, SourceCard } from "@/lib/accounting/types";
 import { EXPENSE_EXPORT_COLUMNS } from "@/lib/accounting/export-columns";
 import { ExportMenu } from "@/components/admin/accounting/export-menu";
+import {
+  ClearColumnFilters,
+  ColumnSearchInput,
+  matchesColumnQueries,
+} from "@/components/admin/accounting/column-search";
 import {
   EXPENSE_SOURCE_LABELS,
   PAYMENT_METHOD_LABELS,
@@ -52,6 +57,51 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // One search box under each table header; a row must match every filled box.
+  const [qDate, setQDate] = useState("");
+  const [qTitle, setQTitle] = useState("");
+  const [qBrand, setQBrand] = useState("");
+  const [qShop, setQShop] = useState("");
+  const [qCategory, setQCategory] = useState("");
+  const [qQuantity, setQQuantity] = useState("");
+  const [qWeight, setQWeight] = useState("");
+  const [qAmount, setQAmount] = useState("");
+  const [qCard, setQCard] = useState("");
+  const [qCreator, setQCreator] = useState("");
+  const clearFilters = () => {
+    setQDate("");
+    setQTitle("");
+    setQBrand("");
+    setQShop("");
+    setQCategory("");
+    setQQuantity("");
+    setQWeight("");
+    setQAmount("");
+    setQCard("");
+    setQCreator("");
+  };
+  const hasColumnFilters = [
+    qDate, qTitle, qBrand, qShop, qCategory, qQuantity, qWeight, qAmount, qCard, qCreator,
+  ].some(Boolean);
+  const visibleExpenses = useMemo(
+    () =>
+      expenses.filter((expense) =>
+        matchesColumnQueries(
+          [
+            formatFaDate(expense.spentAt),
+            expense.title + " " + expense.note + " " + (expense.method !== "cash" ? (PAYMENT_METHOD_LABELS[expense.method] ?? expense.method) : "") + " " + expense.chequeNumber + " " + expense.attachmentName,
+            expense.brand, expense.shopName, expense.category,
+            String(faNumber(expense.quantity)), expense.weightNote,
+            formatMoney(expense.amount),
+            expense.sourceCardName || EXPENSE_SOURCE_LABELS[expense.sourceAccount] || "",
+            expense.createdByName, expense.attachmentName ? "دیدن فایل " + expense.attachmentName : "",
+          ],
+          [qDate, qTitle, qBrand, qShop, qCategory, qQuantity, qWeight, qAmount, qCard, qCreator, ""],
+        ),
+      ),
+    [expenses, qDate, qTitle, qBrand, qShop, qCategory, qQuantity, qWeight, qAmount, qCard, qCreator],
+  );
 
   const resetForm = () => {
     setTitle("");
@@ -550,7 +600,7 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
               fileBase="expenses"
               kind="expenses"
               columns={EXPENSE_EXPORT_COLUMNS}
-              rows={expenses}
+              rows={visibleExpenses}
               toTextRow={(row) =>
                 Object.fromEntries(EXPENSE_EXPORT_COLUMNS.map((c) => [c.key, c.text(row)]))
               }
@@ -558,6 +608,7 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
                 Object.fromEntries(EXPENSE_EXPORT_COLUMNS.map((c) => [c.key, c.raw(row)]))
               }
             />
+            <ClearColumnFilters active={hasColumnFilters} onClear={clearFilters} />
           </div>
         </div>
 
@@ -568,22 +619,22 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
             <table className="w-full min-w-[900px] border-collapse">
               <thead>
                 <tr className="text-[0.68rem] text-ink-soft/70">
-                  <th className="px-5 py-3 text-start font-medium">تاریخ</th>
-                  <th className="px-4 py-3 text-start font-medium">عنوان</th>
-                  <th className="px-4 py-3 text-start font-medium">برند</th>
-                  <th className="px-4 py-3 text-start font-medium">نام فروشگاه</th>
-                  <th className="px-4 py-3 text-start font-medium">دسته</th>
-                  <th className="px-4 py-3 text-start font-medium">تعداد</th>
-                  <th className="px-4 py-3 text-start font-medium">وزن</th>
-                  <th className="px-4 py-3 text-start font-medium">مبلغ</th>
-                  <th className="px-4 py-3 text-start font-medium">کارت مبدا</th>
-                  <th className="px-4 py-3 text-start font-medium">ثبت‌کننده</th>
+                  <th className="px-5 py-3 text-start font-medium align-top"><span>تاریخ</span><span className="mt-1.5 block" style={{minWidth:"110px"}}><ColumnSearchInput label="تاریخ" value={qDate} onChange={setQDate} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>عنوان</span><span className="mt-1.5 block" style={{minWidth:"140px"}}><ColumnSearchInput label="عنوان" value={qTitle} onChange={setQTitle} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>برند</span><span className="mt-1.5 block" style={{minWidth:"100px"}}><ColumnSearchInput label="برند" value={qBrand} onChange={setQBrand} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>نام فروشگاه</span><span className="mt-1.5 block" style={{minWidth:"110px"}}><ColumnSearchInput label="نام فروشگاه" value={qShop} onChange={setQShop} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>دسته</span><span className="mt-1.5 block" style={{minWidth:"90px"}}><ColumnSearchInput label="دسته" value={qCategory} onChange={setQCategory} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>تعداد</span><span className="mt-1.5 block" style={{minWidth:"64px"}}><ColumnSearchInput label="تعداد" value={qQuantity} onChange={setQQuantity} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>وزن</span><span className="mt-1.5 block" style={{minWidth:"80px"}}><ColumnSearchInput label="وزن" value={qWeight} onChange={setQWeight} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>مبلغ</span><span className="mt-1.5 block" style={{minWidth:"100px"}}><ColumnSearchInput label="مبلغ" value={qAmount} onChange={setQAmount} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>کارت مبدا</span><span className="mt-1.5 block" style={{minWidth:"110px"}}><ColumnSearchInput label="کارت مبدا" value={qCard} onChange={setQCard} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>ثبت‌کننده</span><span className="mt-1.5 block" style={{minWidth:"90px"}}><ColumnSearchInput label="ثبت‌کننده" value={qCreator} onChange={setQCreator} /></span></th>
                   <th className="px-4 py-3 text-start font-medium">پیوست</th>
                   <th className="px-5 py-3 text-end font-medium" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-plum/6">
-                {expenses.map((expense) => (
+                {visibleExpenses.length === 0 ? (<tr><td colSpan={12} className="px-6 py-12 text-center text-sm text-ink-soft">هزینه‌ای با این جست‌وجو پیدا نشد.</td></tr>) : visibleExpenses.map((expense) => (
                   <tr key={expense.id} className="text-[0.8rem]">
                     <td className="whitespace-nowrap px-5 py-3 text-ink-soft">
                       {formatFaDate(expense.spentAt)}
@@ -655,7 +706,7 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
           </div>
         )}
         <p className="border-t border-plum/8 px-5 py-3 text-[0.68rem] text-ink-soft/70">
-          {faNumber(expenses.length)} ردیف هزینه
+          {faNumber(visibleExpenses.length)} ردیف هزینه
         </p>
       </section>
     </div>

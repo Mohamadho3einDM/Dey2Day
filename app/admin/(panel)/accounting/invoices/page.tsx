@@ -1,14 +1,11 @@
 import Link from "next/link";
-import { faNumber, formatFaDate } from "@/lib/format";
+import { faNumber } from "@/lib/format";
 import { requirePage } from "@/lib/admin-access";
 import { listInvoices } from "@/lib/accounting/invoices";
 import type { InvoiceStatus } from "@/lib/accounting/types";
 import { InvoicesExport } from "@/components/admin/accounting/invoices-export";
-import {
-  INVOICE_STATUS_LABELS,
-  INVOICE_STATUS_TONES,
-  formatMoney,
-} from "@/lib/accounting/utils";
+import { InvoicesTable } from "@/components/admin/accounting/invoices-table";
+import { formatMoney } from "@/lib/accounting/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -34,17 +31,7 @@ export default async function InvoiceListPage({ searchParams }: PageProps) {
     q: q || undefined,
   });
 
-  const totals = invoices.reduce(
-    (sum, invoice) => {
-      if (invoice.status === "canceled" || invoice.status === "draft") return sum;
-      return {
-        total: sum.total + invoice.total,
-        paid: sum.paid + invoice.paid,
-        due: sum.due + invoice.balance,
-      };
-    },
-    { total: 0, paid: 0, due: 0 },
-  );
+
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -52,10 +39,7 @@ export default async function InvoiceListPage({ searchParams }: PageProps) {
         <div>
           <p className="text-[0.65rem] tracking-[0.24em] text-plum/70">ACCOUNTING</p>
           <h1 className="mt-3 text-[1.6rem] leading-tight text-plum-deep">فاکتورهای فروش</h1>
-          <p className="mt-2 text-sm text-ink-soft">
-            {faNumber(invoices.length)} فاکتور — فروش {formatMoney(totals.total)} — مانده{" "}
-            {formatMoney(totals.due)}
-          </p>
+
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/admin/accounting/invoices/new" className="btn btn-primary btn-sm">
@@ -98,74 +82,8 @@ export default async function InvoiceListPage({ searchParams }: PageProps) {
         </button>
       </form>
 
-      <section className="mt-6 overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
-        {invoices.length === 0 ? (
-          <p className="px-6 py-14 text-center text-sm text-ink-soft">فاکتوری پیدا نشد.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse">
-              <thead>
-                <tr className="text-[0.68rem] text-ink-soft/70">
-                  <th className="px-5 py-3 text-start font-medium">شماره</th>
-                  <th className="px-4 py-3 text-start font-medium">تاریخ</th>
-                  <th className="px-4 py-3 text-start font-medium">مشتری</th>
-                  <th className="px-4 py-3 text-start font-medium">ثبت‌کننده</th>
-                  <th className="px-4 py-3 text-start font-medium">مبلغ</th>
-                  <th className="px-4 py-3 text-start font-medium">مانده</th>
-                  <th className="px-4 py-3 text-start font-medium">وضعیت</th>
-                  <th className="px-5 py-3 text-end font-medium" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-plum/6">
-                {invoices.map((invoice) => (
-                  <tr key={invoice.id} className="text-[0.82rem] transition hover:bg-cream/60">
-                    <td className="whitespace-nowrap px-5 py-3 font-medium text-plum-deep">
-                      {faNumber(invoice.number)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-ink-soft">
-                      {formatFaDate(invoice.issueDate)}
-                    </td>
-                    <td className="px-4 py-3 text-ink">
-                      {invoice.customerName}
-                      {invoice.customerCode && (
-                        <span className="mt-0.5 block text-[0.66rem] text-ink-soft/70" dir="ltr">
-                          {invoice.customerCode}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-ink-soft">{invoice.createdByName || "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-ink">
-                      {formatMoney(invoice.total)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span className={invoice.balance > 0 ? "text-amber-700" : "text-goose"}>
-                        {formatMoney(invoice.balance)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[0.64rem] ${
-                          INVOICE_STATUS_TONES[invoice.status] ?? "bg-plum/10"
-                        }`}
-                      >
-                        {INVOICE_STATUS_LABELS[invoice.status] ?? invoice.status}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3 text-end">
-                      <Link
-                        href={`/admin/accounting/invoices/${invoice.id}`}
-                        className="text-[0.72rem] text-plum hover:underline"
-                      >
-                        مشاهده
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <InvoicesTable invoices={invoices} />
+
     </div>
   );
 }

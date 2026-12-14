@@ -1,10 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { faNumber } from "@/lib/format";
 import type { Customer, CustomerKind } from "@/lib/accounting/types";
 import { CUSTOMER_KIND_LABELS, CUSTOMER_KIND_OPTIONS } from "@/lib/accounting/utils";
+import {
+  ClearColumnFilters,
+  ColumnSearchInput,
+  matchesColumnQueries,
+} from "@/components/admin/accounting/column-search";
 
 interface CustomersManagerProps {
   customers: Customer[];
@@ -192,6 +197,33 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
     }
   };
 
+  // One search box under each table header; a row must match every filled box.
+  const [qCode, setQCode] = useState("");
+  const [qName, setQName] = useState("");
+  const [qPhone, setQPhone] = useState("");
+  const [qInvoices, setQInvoices] = useState("");
+  const [qBalance, setQBalance] = useState("");
+  const clearFilters = () => {
+    setQCode(""); setQName(""); setQPhone(""); setQInvoices(""); setQBalance("");
+  };
+  const hasColumnFilters = [qCode, qName, qPhone, qInvoices, qBalance].some(Boolean);
+  const visibleCustomers = useMemo(
+    () =>
+      customers.filter((customer) =>
+        matchesColumnQueries(
+          [
+            customer.code || "",
+            customer.name + " " + CUSTOMER_KIND_LABELS[customer.kind] + " " + customer.address + " " + customer.address2 + " " + (customer.createdByName ?? "") + " " + (customer.isDeleted ? "حذف‌شده" : ""),
+            customer.phone + " " + customer.phone2,
+            String(faNumber(customer.invoiceCount)),
+            faNumber(customer.balance) + " تومان",
+          ],
+          [qCode, qName, qPhone, qInvoices, qBalance],
+        ),
+      ),
+    [customers, qCode, qName, qPhone, qInvoices, qBalance],
+  );
+
   const totalDebt = customers.reduce(
     (sum, row) => (row.isDeleted ? sum : sum + Math.max(0, row.balance)),
     0,
@@ -344,8 +376,9 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
       <section className="overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-plum/8 px-5 py-4">
           <h2 className="text-sm font-semibold text-plum-deep">فهرست مشتریان</h2>
-          <span className="text-[0.7rem] text-ink-soft">
-            {faNumber(customers.length)} مشتری — مجموع طلب {faNumber(totalDebt)} تومان
+          <span className="flex flex-wrap items-center gap-2 text-[0.7rem] text-ink-soft">
+            {faNumber(visibleCustomers.length)} مشتری — مجموع طلب {faNumber(totalDebt)} تومان
+            <ClearColumnFilters active={hasColumnFilters} onClear={clearFilters} />
           </span>
         </div>
 
@@ -358,16 +391,16 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
             <table className="w-full min-w-[680px] border-collapse">
               <thead>
                 <tr className="text-[0.68rem] text-ink-soft/70">
-                  <th className="px-5 py-3 text-start font-medium">کد</th>
-                  <th className="px-4 py-3 text-start font-medium">نام</th>
-                  <th className="px-4 py-3 text-start font-medium">تماس</th>
-                  <th className="px-4 py-3 text-start font-medium">فاکتورها</th>
-                  <th className="px-4 py-3 text-start font-medium">مانده</th>
+                  <th className="px-5 py-3 text-start font-medium align-top"><span>کد</span><span className="mt-1.5 block" style={{minWidth:"100px"}}><ColumnSearchInput label="کد" value={qCode} onChange={setQCode} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>نام</span><span className="mt-1.5 block" style={{minWidth:"160px"}}><ColumnSearchInput label="نام" value={qName} onChange={setQName} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>تماس</span><span className="mt-1.5 block" style={{minWidth:"130px"}}><ColumnSearchInput label="تماس" value={qPhone} onChange={setQPhone} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>فاکتورها</span><span className="mt-1.5 block" style={{minWidth:"90px"}}><ColumnSearchInput label="فاکتورها" value={qInvoices} onChange={setQInvoices} /></span></th>
+                  <th className="px-4 py-3 text-start font-medium align-top"><span>مانده</span><span className="mt-1.5 block" style={{minWidth:"110px"}}><ColumnSearchInput label="مانده" value={qBalance} onChange={setQBalance} /></span></th>
                   <th className="px-5 py-3 text-end font-medium">عملیات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-plum/6">
-                {customers.map((customer) => (
+                {visibleCustomers.length === 0 ? (<tr><td colSpan={6} className="px-6 py-12 text-center text-sm text-ink-soft">مشتری‌ای با این جست‌وجو پیدا نشد.</td></tr>) : visibleCustomers.map((customer) => (
                   <tr
                     key={customer.id}
                     className={`text-[0.82rem] ${customer.isDeleted ? "opacity-60" : ""}`}
