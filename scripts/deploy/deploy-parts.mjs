@@ -90,8 +90,13 @@ async function api(mod, func, params = {}) {
   }
 }
 
-async function readHostFile(path) {
-  const j = await api("Fileman", "get_file_content", { dir: APP, file: path });
+async function readHostFile(relPath) {
+  // This host rejects a `file` value containing `/` ("invalid characters"),
+  // so split the relative path: dir gets all but the last segment.
+  const segments = relPath.split("/").filter(Boolean);
+  const file = segments.pop() ?? "";
+  const dir = segments.length > 0 ? `${APP}/${segments.join("/")}` : APP;
+  const j = await api("Fileman", "get_file_content", { dir, file });
   return typeof j.data?.content === "string" ? j.data.content : null;
 }
 
