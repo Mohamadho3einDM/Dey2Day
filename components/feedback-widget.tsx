@@ -10,6 +10,7 @@ import { t, type Locale } from "@/lib/i18n";
  */
 export function FeedbackWidget({ locale }: { locale: Locale }) {
   const [open, setOpen] = useState(false);
+  const [faqOpen, setFaqOpen] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
@@ -18,17 +19,22 @@ export function FeedbackWidget({ locale }: { locale: Locale }) {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const faqPanelRef = useRef<HTMLDivElement | null>(null);
   const firstFieldRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (!open) return;
-    firstFieldRef.current?.focus();
+    if (!open && !faqOpen) return;
+    if (open) firstFieldRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        setFaqOpen(false);
+      }
     };
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (panelRef.current && target && !panelRef.current.contains(target)) setOpen(false);
+      if (faqPanelRef.current && target && !faqPanelRef.current.contains(target)) setFaqOpen(false);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onClick);
@@ -36,7 +42,7 @@ export function FeedbackWidget({ locale }: { locale: Locale }) {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("mousedown", onClick);
     };
-  }, [open]);
+  }, [open, faqOpen]);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -71,6 +77,60 @@ export function FeedbackWidget({ locale }: { locale: Locale }) {
 
   return (
     <div className="pointer-events-none fixed bottom-4 z-40 start-4 print:hidden" dir={locale === "en" ? "ltr" : "rtl"}>
+      <div className="flex flex-col items-start gap-2">
+        {faqOpen && (
+          <div
+            ref={faqPanelRef}
+            role="dialog"
+            aria-label={t(locale, "faq.title")}
+            className="pointer-events-auto mb-1 max-h-[min(70vh,480px)] w-[min(92vw,340px)] overflow-y-auto rounded-3xl border border-plum/15 bg-white p-4 shadow-[0_24px_60px_-24px_rgba(74,18,70,0.65)]"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-[0.95rem] font-semibold text-plum-deep">{t(locale, "faq.title")}</p>
+              <button
+                type="button"
+                onClick={() => setFaqOpen(false)}
+                aria-label={t(locale, "feedback.close")}
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink-soft transition hover:bg-plum/8 hover:text-plum-deep"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M5 5l14 14M19 5L5 19" />
+                </svg>
+              </button>
+            </div>
+            <dl className="mt-3 space-y-4">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <div key={n}>
+                  <dt className="text-[0.82rem] font-semibold leading-6 text-plum-deep">
+                    {t(locale, `faq.q${n}` as never)}
+                  </dt>
+                  <dd className="mt-1 text-[0.78rem] leading-6 text-ink-soft">
+                    {t(locale, `faq.a${n}` as never)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            setFaqOpen((value) => !value);
+            if (!faqOpen) setOpen(false);
+          }}
+          aria-expanded={faqOpen}
+          aria-label={t(locale, "faq.title")}
+          className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-[0.78rem] font-semibold text-plum-deep shadow-[0_14px_30px_-14px_rgba(74,18,70,0.6)] ring-1 ring-plum/15 transition hover:bg-plum hover:text-white"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 17h.01" />
+          </svg>
+          {t(locale, "faq.button")}
+        </button>
+      </div>
+
       {open && (
         <div
           ref={panelRef}
@@ -186,10 +246,11 @@ export function FeedbackWidget({ locale }: { locale: Locale }) {
           setOpen((value) => !value);
           setSent(false);
           setError(null);
+          if (!open) setFaqOpen(false);
         }}
         aria-expanded={open}
         aria-label={t(locale, "feedback.title")}
-        className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-white px-4 py-3 text-[0.82rem] font-semibold text-plum-deep shadow-[0_16px_34px_-16px_rgba(74,18,70,0.65)] ring-1 ring-plum/15 transition hover:bg-plum hover:text-white"
+        className="pointer-events-auto mt-2 inline-flex items-center gap-2 rounded-full bg-white px-4 py-3 text-[0.82rem] font-semibold text-plum-deep shadow-[0_16px_34px_-16px_rgba(74,18,70,0.65)] ring-1 ring-plum/15 transition hover:bg-plum hover:text-white"
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" />
