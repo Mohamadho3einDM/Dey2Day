@@ -11,6 +11,8 @@
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1 --port 3000",
     "typecheck": "tsc --noEmit",
+    "build:host": "node scripts/deploy/next-build.mjs",
+    "host:deploy": "bash scripts/deploy/deploy.sh",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare deploy"

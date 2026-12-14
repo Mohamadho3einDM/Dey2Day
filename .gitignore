@@ -43,3 +43,8 @@ tmp/
 
 # secrets — never commit
 .env.production
+
+# Host deploy parts and resume files (scripts/deploy/)
+parts-deploy/
+parts-done-*.tsv
+parts-done.tsv

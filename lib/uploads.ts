@@ -1,6 +1,35 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+/**
+ * Voice notes for the «چک‌نویس» pad live in their own folder, separate
+ * from the public product images: they are private manager files, so
+ * they must never be served by the public /media route.
+ */
+export function scratchAudioDir(): string {
+  return path.resolve(process.cwd(), process.env.UPLOAD_DIR || "uploads", "scratch-audio");
+}
+
+/** Writes one voice note to disk. Returns its public address. */
+export async function saveScratchAudio(fileName: string, bytes: Uint8Array): Promise<string> {
+  const dir = scratchAudioDir();
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, fileName), bytes);
+  return `/scratch-audio/${fileName}`;
+}
+
+/** Removes one upload (image or voice note) from disk by its safe file name. */
+export async function deleteUploadFile(fileName: string): Promise<void> {
+  if (!isSafeFileName(fileName)) return;
+  const { unlink } = await import("node:fs/promises");
+  const dir = fileName.startsWith("scratch-") ? scratchAudioDir() : uploadDir();
+  try {
+    await unlink(path.join(dir, fileName));
+  } catch {
+    // Already gone - clearing the pad is idempotent.
+  }
+}
+
 /** File types the panel accepts, with the extension we save them under. */
 export const IMAGE_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
