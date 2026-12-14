@@ -169,7 +169,7 @@ export async function createExpense(
             cheque_number, cheque_bank, cheque_owner, cheque_national_id, cheque_date,
             transfer_card_to, attachment_url, attachment_name, note,
             created_by, created_by_name, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
