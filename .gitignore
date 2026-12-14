@@ -40,3 +40,6 @@ whois.html
 dey2day-node.tar.gz
 *.tar.gz
 tmp/
+
+# secrets — never commit
+.env.production

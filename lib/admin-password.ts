@@ -9,7 +9,10 @@ import { getDb } from "./db";
  */
 
 const SETTINGS_KEY = "admin_password_hash";
-const ITERATIONS = 100_000;
+// Current guidance for PBKDF2-SHA256 is 600k rounds. Older hashes keep
+// their own round count in the stored string, so they still verify and are
+// upgraded the next time the password is changed.
+const ITERATIONS = 600_000;
 const encoder = new TextEncoder();
 
 function toBase64(bytes: Uint8Array): string {

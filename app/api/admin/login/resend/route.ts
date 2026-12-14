@@ -6,6 +6,7 @@ import {
   PENDING_MAX_AGE,
 } from "@/lib/auth";
 import { issueLoginCode, PENDING_COOKIE } from "@/lib/login-otp";
+import { getEmailSettings } from "@/lib/email-settings";
 import { getUserById } from "@/lib/users";
 
 export const runtime = "nodejs";
@@ -25,6 +26,9 @@ export async function POST() {
   if (pending.session.userId) {
     const user = await getUserById(pending.session.userId);
     email = user?.email ?? "";
+  } else {
+    // The panel-password owner has no user row; codes go to the owner mailbox.
+    email = (await getEmailSettings()).ownerEmail.trim();
   }
 
   const issued = await issueLoginCode({ userId: pending.session.userId, email });
