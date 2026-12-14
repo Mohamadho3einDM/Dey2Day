@@ -12,6 +12,7 @@ import {
 } from "@/lib/accounting/reports";
 import { formatMoney, monthStartIso, todayIso } from "@/lib/accounting/utils";
 import { BalancePanel } from "@/components/admin/accounting/balance-panel";
+import { ReportsCharts } from "@/components/admin/accounting/reports-charts";
 import { requirePage } from "@/lib/admin-access";
 import { listInvoices } from "@/lib/accounting/invoices";
 import { listActiveSourceCards, visibleCardIds } from "@/lib/accounting/source-cards";
@@ -62,8 +63,6 @@ export default async function ReportsPage({ searchParams }: PageProps) {
       issueDate: invoice.issueDate,
     }));
 
-  const maxDaily = Math.max(...daily.map((row) => row.total), 1);
-  const maxProduct = Math.max(...products.map((row) => row.total), 1);
   const rangeTotal = breakdown.reduce((sum, row) => sum + row.total, 0);
 
   const cards = [
@@ -113,81 +112,20 @@ export default async function ReportsPage({ searchParams }: PageProps) {
         ))}
       </div>
 
-      <section className="mt-6 rounded-3xl border border-plum/10 bg-white/80 p-5">
-        <h2 className="text-sm font-semibold text-plum-deep">فروش ۱۴ روز اخیر</h2>
-        <ul className="mt-4 space-y-2.5">
-          {daily.map((row) => (
-            <li key={row.date} className="flex items-center gap-3">
-              <span className="w-24 shrink-0 text-[0.68rem] text-ink-soft">
-                {formatFaDate(row.date)}
-              </span>
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-plum/8">
-                <div
-                  className="h-full rounded-full bg-plum/70"
-                  style={{ width: `${Math.max(1, (row.total / maxDaily) * 100)}%` }}
-                />
-              </div>
-              <span className="w-28 shrink-0 text-end text-[0.7rem] text-ink">
-                {faNumber(row.total)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <ReportsCharts
+        daily={daily}
+        monthly={monthly.map((row) => ({ ...row, label: monthLabel(row.month) }))}
+        products={products}
+        breakdown={breakdown}
+        rangeTotal={rangeTotal}
+        cashflow={cashflow.map((row) => ({ ...row, label: monthLabel(row.month) }))}
+      />
 
       <div className="mt-6">
         <BalancePanel customers={debtors} openInvoices={settleableInvoices} cards={sourceCards} today={today} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-3xl border border-plum/10 bg-white/80 p-5">
-          <h2 className="text-sm font-semibold text-plum-deep">فروش ماهانه</h2>
-          <table className="mt-3 w-full text-[0.78rem]">
-            <thead>
-              <tr className="text-[0.66rem] text-ink-soft/70">
-                <th className="py-2 text-start font-medium">ماه</th>
-                <th className="py-2 text-start font-medium">تعداد</th>
-                <th className="py-2 text-end font-medium">مبلغ</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-plum/6">
-              {monthly.map((row) => (
-                <tr key={row.month}>
-                  <td className="py-2 text-ink">{monthLabel(row.month)}</td>
-                  <td className="py-2 text-ink-soft">{faNumber(row.count)}</td>
-                  <td className="py-2 text-end text-ink">{faNumber(row.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-
-        <section className="rounded-3xl border border-plum/10 bg-white/80 p-5">
-          <h2 className="text-sm font-semibold text-plum-deep">پرفروش‌ترین اقلام</h2>
-          {products.length === 0 ? (
-            <p className="mt-3 text-[0.78rem] text-ink-soft">هنوز فروشی ثبت نشده است.</p>
-          ) : (
-            <ul className="mt-3 space-y-2.5">
-              {products.map((row) => (
-                <li key={row.title}>
-                  <div className="flex items-center justify-between text-[0.74rem]">
-                    <span className="text-ink">{row.title}</span>
-                    <span className="text-ink-soft">
-                      {faNumber(row.quantity)} — {faNumber(row.total)}
-                    </span>
-                  </div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-plum/8">
-                    <div
-                      className="h-full rounded-full bg-goose"
-                      style={{ width: `${Math.max(2, (row.total / maxProduct) * 100)}%` }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
         <section className="rounded-3xl border border-plum/10 bg-white/80 p-5">
           <h2 className="text-sm font-semibold text-plum-deep">بدهکاران و بستانکاران</h2>
           {debtors.length === 0 ? (
@@ -223,65 +161,39 @@ export default async function ReportsPage({ searchParams }: PageProps) {
           )}
         </section>
 
-        <section className="rounded-3xl border border-plum/10 bg-white/80 p-5">
-          <h2 className="text-sm font-semibold text-plum-deep">
-            تفکیک هزینه‌ها — {RANGES.find((item) => item.value === range)?.label}
-          </h2>
-          {breakdown.length === 0 ? (
-            <p className="mt-3 text-[0.78rem] text-ink-soft">هزینه‌ای در این بازه ثبت نشده است.</p>
-          ) : (
-            <>
-              <ul className="mt-3 space-y-2 text-[0.78rem]">
-                {breakdown.map((row) => (
-                  <li key={row.category} className="flex items-center justify-between gap-2">
-                    <span className="text-ink">{row.category}</span>
-                    <span className="text-ink-soft">
-                      {faNumber(row.total)} —{" "}
-                      {faNumber(Math.round((row.total / (rangeTotal || 1)) * 100))}٪
-                    </span>
-                  </li>
+        <section className="overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
+          <div className="border-b border-plum/8 px-5 py-4">
+            <h2 className="text-sm font-semibold text-plum-deep">گردش صندوق</h2>
+            <p className="mt-1 text-[0.68rem] text-ink-soft">
+              دریافتی‌ها از مشتری و پرداختی‌ها؛ هزینه‌های ثبت‌شده در ستون پرداخت آمده‌اند.
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-[0.78rem]">
+              <thead>
+                <tr className="text-[0.66rem] text-ink-soft/70">
+                  <th className="px-5 py-3 text-start font-medium">ماه</th>
+                  <th className="px-4 py-3 text-start font-medium">دریافت</th>
+                  <th className="px-4 py-3 text-start font-medium">پرداخت</th>
+                  <th className="px-5 py-3 text-end font-medium">خالص</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-plum/6">
+                {cashflow.map((row) => (
+                  <tr key={row.month}>
+                    <td className="px-5 py-2.5 text-ink">{monthLabel(row.month)}</td>
+                    <td className="px-4 py-2.5 text-goose">{faNumber(row.income)}</td>
+                    <td className="px-4 py-2.5 text-red-700/80">{faNumber(row.outcome)}</td>
+                    <td className="px-5 py-2.5 text-end font-medium text-ink">
+                      {faNumber(row.income - row.outcome)}
+                    </td>
+                  </tr>
                 ))}
-              </ul>
-              <p className="mt-3 border-t border-plum/8 pt-2 text-[0.74rem] text-plum-deep">
-                مجموع: {formatMoney(rangeTotal)}
-              </p>
-            </>
-          )}
+              </tbody>
+            </table>
+          </div>
         </section>
       </div>
-
-      <section className="mt-6 overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
-        <div className="border-b border-plum/8 px-5 py-4">
-          <h2 className="text-sm font-semibold text-plum-deep">گردش صندوق</h2>
-          <p className="mt-1 text-[0.68rem] text-ink-soft">
-            دریافتی‌ها از مشتری و پرداختی‌ها؛ هزینه‌های ثبت‌شده در ستون پرداخت آمده‌اند.
-          </p>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] text-[0.78rem]">
-            <thead>
-              <tr className="text-[0.66rem] text-ink-soft/70">
-                <th className="px-5 py-3 text-start font-medium">ماه</th>
-                <th className="px-4 py-3 text-start font-medium">دریافت</th>
-                <th className="px-4 py-3 text-start font-medium">پرداخت</th>
-                <th className="px-5 py-3 text-end font-medium">خالص</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-plum/6">
-              {cashflow.map((row) => (
-                <tr key={row.month}>
-                  <td className="px-5 py-2.5 text-ink">{monthLabel(row.month)}</td>
-                  <td className="px-4 py-2.5 text-goose">{faNumber(row.income)}</td>
-                  <td className="px-4 py-2.5 text-red-700/80">{faNumber(row.outcome)}</td>
-                  <td className="px-5 py-2.5 text-end font-medium text-ink">
-                    {faNumber(row.income - row.outcome)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
     </div>
   );
 }

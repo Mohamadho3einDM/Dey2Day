@@ -441,6 +441,12 @@ export interface DailySalesRow {
   date: string;
   total: number;
   count: number;
+  /** Money received that day. */
+  income: number;
+  /** Money paid out that day, payments out plus expenses. */
+  outcome: number;
+  /** Purchases (expenses) that day. */
+  purchases: number;
 }
 
 export interface MonthlySalesRow {

@@ -1,4 +1,5 @@
 import { ContactCta } from "@/components/contact-cta";
+import { FeedbackWidget } from "@/components/feedback-widget";
 import { SeasonalDecor } from "@/components/seasonal-decor";
 import { SeasonalFall } from "@/components/seasonal-fall";
 import { SiteFooter } from "@/components/site-footer";
@@ -25,6 +26,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <main className="flex-1">{children}</main>
       <SiteFooter settings={settings} categories={categories} locale={locale} />
       <ContactCta settings={settings} locale={locale} />
+      <FeedbackWidget locale={locale} />
     </div>
   );
 }

@@ -107,31 +107,67 @@ export async function getOverview(): Promise<AccountingOverview> {
   };
 }
 
-/** Sales per day for the last `days` days, oldest first, gaps filled with zero. */
+/**
+ * One day's money for the last `days` days, oldest first, gaps filled with
+ * zero: sales, money in, money out and purchases (expenses).
+ */
 export async function getDailySales(days = 14): Promise<DailySalesRow[]> {
   const db = await getDb();
   const today = todayIso();
   const from = addDaysIso(today, -(days - 1));
 
-  const { results } = await db
-    .prepare(
-      `SELECT issue_date AS date, SUM(total) AS total, COUNT(*) AS count
-         FROM invoices
-        WHERE issue_date >= ? AND status IN ${SOLD_STATUSES}
-        GROUP BY issue_date`,
-    )
-    .bind(from)
-    .all<{ date: string; total: number; count: number }>();
+  const [{ results: sales }, { results: cash }, { results: expenses }] =
+    await Promise.all([
+      db
+        .prepare(
+          `SELECT issue_date AS date, SUM(total) AS total, COUNT(*) AS count
+             FROM invoices
+            WHERE issue_date >= ? AND status IN ${SOLD_STATUSES}
+            GROUP BY issue_date`,
+        )
+        .bind(from)
+        .all<{ date: string; total: number; count: number }>(),
+      db
+        .prepare(
+          `SELECT paid_at AS date, direction, SUM(amount) AS total
+             FROM payments
+            WHERE paid_at >= ?
+            GROUP BY paid_at, direction`,
+        )
+        .bind(from)
+        .all<{ date: string; direction: string; total: number }>(),
+      db
+        .prepare(
+          `SELECT spent_at AS date, SUM(amount) AS total
+             FROM expenses
+            WHERE spent_at >= ?
+            GROUP BY spent_at`,
+        )
+        .bind(from)
+        .all<{ date: string; total: number }>(),
+    ]);
 
-  const byDate = new Map(results.map((row) => [row.date, row]));
+  const bySale = new Map(sales.map((row) => [row.date, row]));
+  const income = new Map<string, number>();
+  const paidOut = new Map<string, number>();
+  for (const row of cash) {
+    const map = row.direction === "in" ? income : paidOut;
+    map.set(row.date, (map.get(row.date) ?? 0) + Number(row.total));
+  }
+  const purchases = new Map(expenses.map((row) => [row.date, Number(row.total)]));
+
   const rows: DailySalesRow[] = [];
   for (let index = 0; index < days; index += 1) {
     const date = addDaysIso(from, index);
-    const found = byDate.get(date);
+    const found = bySale.get(date);
+    const bought = purchases.get(date) ?? 0;
     rows.push({
       date,
       total: Number(found?.total ?? 0),
       count: Number(found?.count ?? 0),
+      income: income.get(date) ?? 0,
+      outcome: (paidOut.get(date) ?? 0) + bought,
+      purchases: bought,
     });
   }
   return rows;
