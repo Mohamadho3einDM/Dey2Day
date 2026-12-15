@@ -16,6 +16,7 @@ export function SiteHeader({ brandName, locale }: { brandName: string; locale: L
   const navLinks = [
     { href: "/", label: t(locale, "nav.home") },
     { href: "/catalog", label: t(locale, "nav.archive") },
+    { href: "/cookito", label: t(locale, "nav.cookito") },
     { href: "/#atelier", label: t(locale, "nav.about") },
   ];
 

@@ -267,8 +267,30 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Party & event packs */}
+      {/* Cookito */}
       <PartyPacks settings={settings} locale={locale} />
+
+      <section className="wrap pb-4">
+        <Reveal>
+          <div className="relative overflow-hidden rounded-[38px] border border-plum/10 bg-gradient-to-l from-lilac-soft/70 via-white to-blush/25 p-7 md:p-12">
+            <div className="pointer-events-none absolute -end-16 -top-20 h-56 w-56 rounded-full bg-lilac/30 blur-3xl" />
+            <div className="relative flex flex-wrap items-end justify-between gap-6">
+              <div className="max-w-xl">
+                <p className="eyebrow">{t(locale, "home.cookitoEyebrow")}</p>
+                <h2 className="mt-4 text-[1.8rem] leading-tight text-plum-deep md:text-[2.2rem]">
+                  {t(locale, "home.cookitoTitle")}
+                </h2>
+                <p className="mt-3 text-sm leading-8 text-ink-soft">
+                  {t(locale, "home.cookitoDesc")}
+                </p>
+              </div>
+              <Link href="/cookito" className="btn btn-primary">
+                {t(locale, "home.cookitoCta")}
+              </Link>
+            </div>
+          </div>
+        </Reveal>
+      </section>
 
       {/* Archive teaser */}
       {archived.length > 0 && (

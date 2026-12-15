@@ -12,6 +12,7 @@ import {
 } from "./accounting/schema";
 import { getEnv } from "./cloudflare";
 import { FEEDBACK_STATEMENTS } from "./feedback-table";
+import { COOKITO_STATEMENTS } from "./cookito-table";
 import { SCRATCH_STATEMENTS } from "./scratch-table";
 import { SCHEMA_STATEMENTS } from "./schema";
 import { SEED_PRODUCTS } from "./seed-data";
@@ -198,6 +199,7 @@ async function bootstrap(): Promise<MySqlDatabase> {
   await DB.batch(PAYMENT_ALLOCATION_STATEMENTS.map((sql) => DB.prepare(sql)));
   await DB.batch(SOURCE_CARD_STATEMENTS.map((sql) => DB.prepare(sql)));
   await DB.batch(FEEDBACK_STATEMENTS.map((sql) => DB.prepare(sql)));
+  await DB.batch(COOKITO_STATEMENTS.map((sql) => DB.prepare(sql)));
   await DB.batch(SCRATCH_STATEMENTS.map((sql) => DB.prepare(sql)));
   // FKs, CHECKs, the unique customer code and the number sequences. Safe to
   // run on every boot: each step checks first, so nothing is rebuilt twice.

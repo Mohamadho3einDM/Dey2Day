@@ -1,0 +1,50 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { CookitoBuilder } from "@/components/cookito-builder";
+import { Reveal } from "@/components/reveal";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return {
+    title: t(locale, "cookito.metaTitle"),
+    description: t(locale, "cookito.metaDesc"),
+  };
+}
+
+export default async function CookitoPage() {
+  const locale = await getLocale();
+
+  return (
+    <div className="relative">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-gradient-to-b from-lilac-soft/70 via-cream to-transparent" />
+
+      <div className="wrap relative pt-10 md:pt-14">
+        <nav aria-label={t(locale, "breadcrumb.aria")} className="flex items-center gap-2 text-xs text-ink-soft">
+          <Link href="/" className="transition hover:text-plum">
+            {t(locale, "breadcrumb.home")}
+          </Link>
+          <span className="text-plum/30">/</span>
+          <span className="text-plum-deep">{t(locale, "nav.cookito")}</span>
+        </nav>
+
+        <div className="mt-8 max-w-2xl">
+          <p className="eyebrow">{t(locale, "cookito.eyebrow")}</p>
+          <h1 className="mt-4 text-[2.1rem] leading-tight text-plum-deep md:text-[3rem]">
+            {t(locale, "cookito.title")}
+          </h1>
+          <p className="mt-4 text-sm leading-8 text-ink-soft">{t(locale, "cookito.intro")}</p>
+        </div>
+
+        <Reveal className="mt-10">
+          <div className="rounded-[38px] border border-plum/10 bg-white/60 p-6 md:p-10">
+            <CookitoBuilder locale={locale} />
+          </div>
+        </Reveal>
+      </div>
+    </div>
+  );
+}
