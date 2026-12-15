@@ -1,17 +1,26 @@
 import { NextResponse } from "next/server";
 import { guard } from "@/lib/auth";
-import { deleteCookieEntry, listCookieEntries, setCookieEntryRead } from "@/lib/cookito";
+import {
+  deleteCookieEntry,
+  listCookieDraws,
+  listCookieEntries,
+  runCookieDraw,
+  setCookieEntryRead,
+} from "@/lib/cookito";
 
 /** «کوکیتو» draw entries. Managers (owner) and staff with the cookito permission may read them. */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** List newest first. */
+/** List newest first, with finished draws. */
 export async function GET() {
   const access = await guard("cookito");
   if (!access.ok) return access.response;
-  const entries = await listCookieEntries(1000);
-  return NextResponse.json({ entries }, { headers: { "cache-control": "no-store" } });
+  const [entries, draws] = await Promise.all([listCookieEntries(1000), listCookieDraws(20)]);
+  return NextResponse.json(
+    { entries, draws },
+    { headers: { "cache-control": "no-store" } },
+  );
 }
 
 /** Mark one entry read/unread, or delete it when action=delete. */
@@ -47,4 +56,21 @@ export async function PATCH(request: Request) {
     );
   }
   return NextResponse.json({ ok: true }, { headers: { "cache-control": "no-store" } });
+}
+
+/** Picks one random winner, saves it, and resets the list for the next draw. */
+export async function POST() {
+  const access = await guard("cookito");
+  if (!access.ok) return access.response;
+  const result = await runCookieDraw();
+  if (!result) {
+    return NextResponse.json(
+      { error: "ثبتی برای قرعه‌کشی نیست." },
+      { status: 400, headers: { "cache-control": "no-store" } },
+    );
+  }
+  return NextResponse.json(
+    { ok: true, draw: result },
+    { headers: { "cache-control": "no-store" } },
+  );
 }

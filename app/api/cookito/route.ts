@@ -1,11 +1,18 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { cleanCookieEntryInput, createCookieEntry, recentCookieCount } from "@/lib/cookito";
+import {
+  cleanCookieEntryInput,
+  createCookieEntry,
+  currentDrawId,
+  phoneAlreadyEntered,
+  recentCookieCount,
+} from "@/lib/cookito";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const LIMITED = "تعداد ثبت کوکی شما زیاد شده است. کمی بعد دوباره تلاش کنید.";
+const DUPLICATE = "این شماره تماس در قرعه‌کشی جاری قبلاً ثبت شده است. هر شماره فقط یک‌بار می‌تواند شرکت کند.";
 
 function ipHash(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
@@ -41,6 +48,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const drawId = await currentDrawId();
+  if (await phoneAlreadyEntered(input.phone, drawId)) {
+    return NextResponse.json(
+      { error: DUPLICATE },
+      { status: 409, headers: { "cache-control": "no-store" } },
+    );
+  }
+
   const hash = ipHash(request);
   if (hash) {
     const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
@@ -53,6 +68,6 @@ export async function POST(request: Request) {
     }
   }
 
-  await createCookieEntry(input, hash);
+  await createCookieEntry(input, hash, drawId);
   return NextResponse.json({ ok: true }, { headers: { "cache-control": "no-store" } });
 }

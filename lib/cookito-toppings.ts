@@ -48,3 +48,22 @@ export function toppingLabel(id: ToppingId, locale: string): string {
   if (locale === "ar") return topping.ar;
   return topping.fa;
 }
+
+const FA_DIGITS_FOR_PHONE = "۰۱۲۳۴۵۶۷۸۹";
+const AR_DIGITS_FOR_PHONE = "٠١٢٣٤٥٦٧٨٩";
+
+/**
+ * One key per mobile number, whatever format the visitor typed:
+ * «۰۹۱۲…»، «0912…»، «+98 912…» and «98912…» all become «0912…».
+ * Used so a number can enter a draw only once.
+ */
+export function normalizeMobilePhone(value: string): string {
+  const latin = (value ?? "")
+    .replace(/[۰-۹]/g, (digit) => String(FA_DIGITS_FOR_PHONE.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String(AR_DIGITS_FOR_PHONE.indexOf(digit)));
+  let digits = latin.replace(/\D/g, "");
+  if (digits.startsWith("0098")) digits = `0${digits.slice(4)}`;
+  else if (digits.startsWith("98") && digits.length > 10) digits = `0${digits.slice(2)}`;
+  if (digits.length === 10 && digits.startsWith("9")) digits = `0${digits}`;
+  return digits;
+}
