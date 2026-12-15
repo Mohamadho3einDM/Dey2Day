@@ -173,6 +173,11 @@ export function SiteFooter({
                 </li>
               ))}
               <li>
+                <Link href="/privacy" className="transition hover:text-lilac">
+                  {t(locale, "footer.privacy")}
+                </Link>
+              </li>
+              <li>
                 <Link href="/admin" className="inline-flex items-center gap-2 transition hover:text-lilac">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                     <rect x="4" y="10" width="16" height="11" rx="2" />

@@ -181,6 +181,36 @@ const fa = {
   "notfound.desc":
     "شاید دستور مورد نظر هنوز ثبت نشده یا نشانی صفحه تغییر کرده است. از آرشیو اصلی شروع کنید.",
   "notfound.cta": "بازگشت به آرشیو",
+
+  "privacy.metaTitle": "حریم خصوصی",
+  "privacy.metaDesc":
+    "توضیح می‌دهد سایت قنادی دی چه اطلاعاتی جمع می‌کند، چرا از آن استفاده می‌کند و چطور از آن نگهبانی می‌کند.",
+  "privacy.eyebrow": "Privacy",
+  "privacy.title": "حریم خصوصی",
+  "privacy.updated": "آخرین به‌روزرسانی: {date}",
+  "privacy.intro":
+    "سایت {brand} فقط اطلاعاتی را نگه می‌دارد که برای دیدن محصولات، ثبت سفارش و پاسخ به شما لازم است. در این صفحه می‌گوییم چه چیزی جمع می‌کنیم، چرا از آن استفاده می‌کنیم و با آن چه می‌کنیم.",
+  "privacy.s1Title": "چه اطلاعاتی جمع می‌کنیم",
+  "privacy.s1Body":
+    "وقتی از فرم «انتقادات و پیشنهادات» پیام می‌فرستید، نام، نام خانوادگی و شمارهٔ تلفن را فقط در صورتی می‌گیریم که خودتان بنویسید؛ نوشتن پیام اجباری است و بقیه اختیاری‌اند. وقتی در واتساپ یا از راه تماس تلفنی با ما حرف می‌زنید، همان اطلاعاتی نزد ما می‌ماند که در آن گفتگو می‌دهید. برای نگه‌داشتن وضعیت زبان و حالت روشن یا تاریک سایت، یک نشانهٔ کوچک روی دستگاه شما ذخیره می‌شود (کوکی).",
+  "privacy.s2Title": "چرا از این اطلاعات استفاده می‌کنیم",
+  "privacy.s2Body":
+    "از پیام شما فقط برای خواندن و پاسخ‌دادن استفاده می‌کنیم. از شمارهٔ تلفن فقط برای هماهنگی سفارش و تحویل استفاده می‌کنیم. اطلاعات شما را نمی‌فروشیم و برای تبلیغات به دیگری نمی‌دهیم. برای دیدن سایت، ساختن حساب لازم نیست.",
+  "privacy.s3Title": "با چه کسی به اشتراک می‌گذاریم",
+  "privacy.s3Body":
+    "اگر سفارش شما را پیک می‌برد، نام و شمارهٔ شما را فقط برای همان تحویل به پیک می‌دهیم. هاست سایت و سرویس ایمیل، داده‌ها را فقط برای اجرای سایت نگه می‌دارند و جز این کاری با آن‌ها نمی‌کنند. بجز این موارد و جایی که قانون بخواهد، اطلاعات شما را با کسی در میان نمی‌گذاریم. پیام‌های فرم انتقادات فقط در پنل مدیریت سایت دیده می‌شوند.",
+  "privacy.s4Title": "نگه‌داری و امنیت",
+  "privacy.s4Body":
+    "پیام‌های فرم انتقادات در دیتابیس سایت می‌مانند تا وقتی در پنل بررسی شوند. دسترسی به پنل مدیریت محدود است و ورود به آن با کد تأیید ایمیلی انجام می‌شود. بک‌آپ شبانهٔ دیتابیس روی هاست رمزنگاری می‌شود و یک کپی رمزنگاری‌شده هم در گوگل درایو صاحب سایت نگه داشته می‌شود. ما عمداً اطلاعات اضافه جمع نمی‌کنیم، پس چیز زیادی برای لو رفتن وجود ندارد.",
+  "privacy.s5Title": "حقوق شما",
+  "privacy.s5Body":
+    "اگر می‌خواهید پیام یا شماره‌ای که فرستاده‌اید پاک شود، یا نسخه‌ای از آن را ببینید، به ما ایمیل بزنید یا در واتساپ پیام بدهید. پیام شما را از دیتابیس سایت حذف می‌کنیم. اگر در گفتگوی واتساپ چیزی فرستاده‌اید، همان‌جا هم می‌توانید برای حذف از ما بخواهید.",
+  "privacy.s6Title": "تماس با ما",
+  "privacy.s6Body":
+    "برای هر سؤالی دربارهٔ این صفحه یا اطلاعات شما، با ما در تماس باشید:",
+  "privacy.email1": "info@deytoday.ir",
+  "privacy.email2": "admin@deytoday.ir",
+  "footer.privacy": "حریم خصوصی",
 } as const;
 
 export type MessageKey = keyof typeof fa;
@@ -358,6 +388,35 @@ const en: Record<MessageKey, string> = {
   "notfound.desc":
     "The recipe you are looking for may not be recorded yet, or the page address has changed. Start from the main archive.",
   "notfound.cta": "Back to the archive",
+  "privacy.metaTitle": "Privacy policy",
+  "privacy.metaDesc":
+    "Explains what information the Dey Bakery site collects, why it uses it, and how it protects it.",
+  "privacy.eyebrow": "Privacy",
+  "privacy.title": "Privacy policy",
+  "privacy.updated": "Last updated: {date}",
+  "privacy.intro":
+    "The {brand} site keeps only the information needed to show products, take orders, and reply to you. This page explains what we collect, why we use it, and what we do with it.",
+  "privacy.s1Title": "What we collect",
+  "privacy.s1Body":
+    "When you send a message through the feedback form, we take your first name, last name, and phone number only if you write them; the message is required and the rest are optional. When you talk to us on WhatsApp or by phone, we keep the information you give in that conversation. To remember your language and light or dark mode, a small marker is stored on your device (a cookie).",
+  "privacy.s2Title": "Why we use it",
+  "privacy.s2Body":
+    "We use your message only to read and reply to it. We use your phone number only to arrange your order and delivery. We do not sell your information or give it to others for advertising. You do not need an account to browse the site.",
+  "privacy.s3Title": "Who we share it with",
+  "privacy.s3Body":
+    "If a courier delivers your order, we give your name and number to the courier only for that delivery. The site host and the email service keep the data only to run the site and do nothing else with it. Apart from these cases, and where the law requires it, we do not share your information with anyone. Feedback messages are visible only in the site admin panel.",
+  "privacy.s4Title": "Keeping and security",
+  "privacy.s4Body":
+    "Feedback messages stay in the site database until they are reviewed in the panel. Access to the admin panel is limited and sign-in uses an email verification code. The nightly database backup is encrypted on the host, and an encrypted copy is also kept in the site owner's Google Drive. We deliberately do not collect extra information, so there is little to leak.",
+  "privacy.s5Title": "Your rights",
+  "privacy.s5Body":
+    "If you want a message or number you sent to be deleted, or to see a copy of it, email us or message us on WhatsApp. We will delete your message from the site database. If you sent something in a WhatsApp conversation, you can also ask there for it to be deleted.",
+  "privacy.s6Title": "Contact us",
+  "privacy.s6Body":
+    "For any question about this page or your information, contact us:",
+  "privacy.email1": "info@deytoday.ir",
+  "privacy.email2": "admin@deytoday.ir",
+  "footer.privacy": "Privacy policy",
 };
 
 const ar: Record<MessageKey, string> = {
@@ -533,6 +592,35 @@ const ar: Record<MessageKey, string> = {
   "notfound.desc":
     "ربما لم تُسجَّل الوصفة التي تبحث عنها بعد، أو تغيّر عنوان الصفحة. ابدأ من الأرشيف الرئيسي.",
   "notfound.cta": "العودة إلى الأرشيف",
+  "privacy.metaTitle": "سياسة الخصوصية",
+  "privacy.metaDesc":
+    "يشرح ما المعلومات التي يجمعها موقع حلويات دي، ولماذا يستخدمها، وكيف يحميها.",
+  "privacy.eyebrow": "Privacy",
+  "privacy.title": "سياسة الخصوصية",
+  "privacy.updated": "آخر تحديث: {date}",
+  "privacy.intro":
+    "يحتفظ موقع {brand} فقط بالمعلومات اللازمة لعرض المنتجات وتلقي الطلبات والرد عليك. تشرح هذه الصفحة ما الذي نجمعه ولماذا نستخدمه وماذا نفعل به.",
+  "privacy.s1Title": "ما المعلومات التي نجمعها",
+  "privacy.s1Body":
+    "عندما ترسل رسالة عبر نموذج الملاحظات، نأخذ الاسم الأول واسم العائلة ورقم الهاتف فقط إذا كتبتها؛ فالرسالة مطلوبة والباقي اختياري. وعندما تتحدث معنا عبر واتساب أو بالهاتف، نحتفظ بالمعلومات التي تعطيها في تلك المحادثة. ولحفظ لغتك ووضع الإضاءة أو الظلام، تُحفظ علامة صغيرة على جهازك (كوكي).",
+  "privacy.s2Title": "لماذا نستخدمها",
+  "privacy.s2Body":
+    "نستخدم رسالتك فقط لقراءتها والرد عليها. ونستخدم رقم هاتفك فقط لتنسيق طلبك وتوصيله. لا نبيع معلوماتك ولا نعطيها للآخرين للإعلانات. ولا تحتاج إلى حساب لتصفح الموقع.",
+  "privacy.s3Title": "مع من نشاركها",
+  "privacy.s3Body":
+    "إذا كان الساعي يوصل طلبك، نعطي اسمك ورقمك للساعي فقط لذلك التوصيل. وتحتفظ جهة استضافة الموقع وخدمة البريد بالبيانات فقط لتشغيل الموقع ولا تفعل بها شيئًا آخر. وبخلاف هذه الحالات، وحيث يطلب القانون ذلك، لا نشارك معلوماتك مع أحد. ورسائل النموذج تُرى فقط في لوحة تحكم الموقع.",
+  "privacy.s4Title": "الحفظ والأمان",
+  "privacy.s4Body":
+    "تبقى رسائل النموذج في قاعدة بيانات الموقع حتى تُراجع في اللوحة. والوصول إلى لوحة التحكم محدود، والدخول إليها برمز تأكيد بالبريد الإلكتروني. ويُشفَّر النسخ الاحتياطي الليلي لقاعدة البيانات على الاستضافة، وتُحفظ نسخة مشفرة أيضًا في Google Drive لصاحب الموقع. ونحن عمدًا لا نجمع معلومات زائدة، فليس هناك الكثير لتسريبه.",
+  "privacy.s5Title": "حقوقك",
+  "privacy.s5Body":
+    "إذا أردت حذف رسالة أو رقم أرسلته، أو رؤية نسخة منه، راسلنا بالبريد أو عبر واتساب. سنحذف رسالتك من قاعدة بيانات الموقع. وإذا أرسلت شيئًا في محادثة واتساب، يمكنك أن تطلب حذفه هناك أيضًا.",
+  "privacy.s6Title": "تواصل معنا",
+  "privacy.s6Body":
+    "لأي سؤال حول هذه الصفحة أو معلوماتك، تواصل معنا:",
+  "privacy.email1": "info@deytoday.ir",
+  "privacy.email2": "admin@deytoday.ir",
+  "footer.privacy": "سياسة الخصوصية",
 };
 
 export const MESSAGES = { fa, en, ar };
