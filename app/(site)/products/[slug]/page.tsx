@@ -5,6 +5,9 @@ import { ProductGallery } from "@/components/product-gallery";
 import { Reveal } from "@/components/reveal";
 import { formatDate, formatNumber } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { categoryLabel } from "@/lib/i18n/category-label";
+import { localizedProductText } from "@/lib/i18n/catalog-data";
+import { SEED_PRODUCTS } from "@/lib/seed-data";
 import { getLocale } from "@/lib/locale";
 import { getProductBySlug } from "@/lib/products";
 import { richTextToPlain } from "@/lib/sanitize";
@@ -21,12 +24,15 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   const product = await getProductBySlug(slug);
   if (!product) return { title: t(locale, "product.notFound") };
 
+  const seed = SEED_PRODUCTS.find((item) => item.slug === product.slug);
+  const text = localizedProductText(product, seed, locale);
+
   return {
-    title: product.title,
-    description: richTextToPlain(product.description).slice(0, 160),
+    title: text.title,
+    description: richTextToPlain(text.description).slice(0, 160),
     openGraph: {
-      title: `${product.title} | Dey2day`,
-      description: richTextToPlain(product.description).slice(0, 160),
+      title: `${text.title} | Dey2day`,
+      description: richTextToPlain(text.description).slice(0, 160),
       images: product.media.find((item) => item.type === "image")?.url,
     },
   };
@@ -38,12 +44,15 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 
-  const ingredients = product.ingredients
+  const seed = SEED_PRODUCTS.find((item) => item.slug === product.slug);
+  const text = localizedProductText(product, seed, locale);
+
+  const ingredients = text.ingredients
     .split("\n")
     .map((item) => item.trim())
     .filter(Boolean);
 
-  const historyParagraphs = product.bakingHistory
+  const historyParagraphs = text.bakingHistory
     .split(/\n{2,}/)
     .map((item) => item.trim())
     .filter(Boolean);
@@ -66,17 +75,17 @@ export default async function ProductPage({ params }: ProductPageProps) {
             href={`/catalog?category=${encodeURIComponent(product.category)}`}
             className="transition hover:text-plum"
           >
-            {product.category}
+            {categoryLabel(product.category, locale)}
           </Link>
           <span className="text-plum/30">/</span>
-          <span className="text-plum-deep">{product.title}</span>
+          <span className="text-plum-deep">{text.title}</span>
         </nav>
       </div>
 
       <div className="wrap relative mt-8">
         <div className="grid items-start gap-10 lg:grid-cols-[1.04fr_0.96fr] lg:gap-14">
           <Reveal>
-            <ProductGallery items={product.media} title={product.title} locale={locale} />
+            <ProductGallery items={product.media} title={text.title} locale={locale} />
           </Reveal>
 
           <Reveal delay={100}>
@@ -85,7 +94,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 href={`/catalog?category=${encodeURIComponent(product.category)}`}
                 className="rounded-full border border-plum/15 bg-white/70 px-3.5 py-1.5 text-[0.72rem] font-medium text-plum-deep transition hover:border-plum/40"
               >
-                {product.category}
+                {categoryLabel(product.category, locale)}
               </Link>
 
               {product.isFeatured && (
@@ -108,7 +117,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             </div>
 
             <h1 className="mt-5 text-[2.15rem] leading-[1.35] text-plum-deep md:text-[2.9rem]">
-              {product.title}
+              {text.title}
             </h1>
 
             <div className="mt-2 flex items-center gap-3">
@@ -139,7 +148,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
             <div
               className="prose-dey mt-6"
-              dangerouslySetInnerHTML={{ __html: product.description }}
+              dangerouslySetInnerHTML={{ __html: text.description }}
             />
 
             <dl className="mt-8 grid grid-cols-2 gap-3">
@@ -151,7 +160,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               </div>
               <div className="rounded-2xl border border-plum/10 bg-white/70 p-4">
                 <dt className="text-[0.68rem] text-ink-soft">{t(locale, "product.category")}</dt>
-                <dd className="mt-1.5 text-sm font-semibold text-ink">{product.category}</dd>
+                <dd className="mt-1.5 text-sm font-semibold text-ink">{categoryLabel(product.category, locale)}</dd>
               </div>
               <div className="rounded-2xl border border-plum/10 bg-white/70 p-4">
                 <dt className="text-[0.68rem] text-ink-soft">{t(locale, "product.ingredientsCount")}</dt>
@@ -284,7 +293,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             href={`/catalog?category=${encodeURIComponent(product.category)}`}
             className="text-sm text-plum transition hover:text-plum-deep"
           >
-            {t(locale, "product.otherInCategory", { category: product.category })}
+            {t(locale, "product.otherInCategory", { category: categoryLabel(product.category, locale) })}
           </Link>
         </div>
       </section>

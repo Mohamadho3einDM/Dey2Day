@@ -8,12 +8,10 @@ import {
   phoneAlreadyEntered,
   recentCookieCount,
 } from "@/lib/cookito";
+import { resolveLocale, t } from "@/lib/i18n";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const LIMITED = "تعداد ثبت کوکی شما زیاد شده است. کمی بعد دوباره تلاش کنید.";
-const DUPLICATE = "این شماره تماس در قرعه‌کشی جاری قبلاً ثبت شده است. هر شماره فقط یک‌بار می‌تواند شرکت کند.";
 
 function ipHash(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
@@ -30,22 +28,24 @@ export async function POST(request: Request) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "ثبت کوکی ناموفق بود. دست‌کم یک تاپینگ انتخاب کنید." },
+      { error: t("fa", "cookito.apiInvalid") },
       { status: 400, headers: { "cache-control": "no-store" } },
     );
   }
   if (!body || typeof body !== "object") {
     return NextResponse.json(
-      { error: "ثبت کوکی ناموفق بود. دست‌کم یک تاپینگ انتخاب کنید." },
+      { error: t("fa", "cookito.apiInvalid") },
       { status: 400, headers: { "cache-control": "no-store" } },
     );
   }
+
+  const locale = resolveLocale((body as Record<string, unknown>).locale);
 
   const cookitoConfig = await getCookitoConfig();
   const input = cleanCookieEntryInput(body as Record<string, unknown>, cookitoConfig);
   if (!input) {
     return NextResponse.json(
-      { error: "شماره تماس و دست‌کم یک تاپینگ لازم است." },
+      { error: t(locale, "cookito.apiInvalid") },
       { status: 400, headers: { "cache-control": "no-store" } },
     );
   }
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   const drawId = await currentDrawId();
   if (await phoneAlreadyEntered(input.phone, drawId)) {
     return NextResponse.json(
-      { error: DUPLICATE },
+      { error: t(locale, "cookito.apiDuplicate") },
       { status: 409, headers: { "cache-control": "no-store" } },
     );
   }
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     const recent = await recentCookieCount(hash, since);
     if (recent >= 5) {
       return NextResponse.json(
-        { error: LIMITED },
+        { error: t(locale, "cookito.apiRateLimited") },
         { status: 429, headers: { "cache-control": "no-store" } },
       );
     }

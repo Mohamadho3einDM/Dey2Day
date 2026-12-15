@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatNumber } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
+import { categoryLabel } from "@/lib/i18n/category-label";
 import type { CategoryCount } from "@/lib/types";
 
 interface CatalogFiltersProps {
@@ -139,7 +140,7 @@ export function CatalogFilters({ categories, total, locale = "fa" }: CatalogFilt
                   : "border-plum/15 bg-white/60 text-ink-soft hover:border-plum/40 hover:text-plum"
               }`}
             >
-              {category.category}
+              {categoryLabel(category.category, locale)}
               <span className={`text-[0.68rem] ${active ? "text-white/60" : "text-ink-soft/50"}`}>
                 {formatNumber(category.count, locale)}
               </span>

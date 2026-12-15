@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { t } from "@/lib/i18n";
+import { localizeSettings, t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { getSettings } from "@/lib/settings";
 
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PrivacyPage() {
   const locale = await getLocale();
-  const settings = await getSettings();
+  const settings = localizeSettings(await getSettings(), locale);
   const updated = new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : locale === "ar" ? "ar-EG" : "en-GB", {
     day: "numeric",
     month: "long",

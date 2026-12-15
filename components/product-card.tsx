@@ -2,6 +2,9 @@ import Link from "next/link";
 import { Tilt } from "@/components/tilt";
 import { formatDate } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
+import { categoryLabel } from "@/lib/i18n/category-label";
+import { localizedProductText } from "@/lib/i18n/catalog-data";
+import { SEED_PRODUCTS } from "@/lib/seed-data";
 import type { Product } from "@/lib/types";
 
 interface ProductCardProps {
@@ -13,6 +16,8 @@ interface ProductCardProps {
 export function ProductCard({ product, eager = false, locale = "fa" }: ProductCardProps) {
   const cover = product.media.find((item) => item.type === "image");
   const videoCount = product.media.filter((item) => item.type === "video").length;
+  const seed = SEED_PRODUCTS.find((item) => item.slug === product.slug);
+  const text = localizedProductText(product, seed, locale);
 
   return (
     <Link href={`/products/${product.slug}`} className="group block">
@@ -21,7 +26,7 @@ export function ProductCard({ product, eager = false, locale = "fa" }: ProductCa
         {cover ? (
           <img
             src={cover.url}
-            alt={product.title}
+            alt={text.title}
             loading={eager ? "eager" : "lazy"}
             className="h-full w-full object-cover transition duration-[900ms] ease-out group-hover:scale-[1.06]"
           />
@@ -34,7 +39,7 @@ export function ProductCard({ product, eager = false, locale = "fa" }: ProductCa
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-plum-night/45 via-transparent to-transparent opacity-70 transition group-hover:opacity-90" />
 
         <span className="absolute start-4 top-4 rounded-full bg-white/90 px-3 py-1 text-[0.68rem] font-semibold text-plum-deep backdrop-blur">
-          {product.category}
+          {categoryLabel(product.category, locale)}
         </span>
 
         {product.isArchived && (
@@ -77,7 +82,7 @@ export function ProductCard({ product, eager = false, locale = "fa" }: ProductCa
       <div className="mt-4 flex items-start justify-between gap-3">
         <div>
           <h3 className="text-[1.02rem] font-semibold text-ink transition-colors group-hover:text-plum">
-            {product.title}
+            {text.title}
           </h3>
           <p className="mt-1 line-clamp-1 text-xs text-ink-soft/80">
             {product.isArchived

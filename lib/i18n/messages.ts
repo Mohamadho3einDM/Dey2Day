@@ -240,6 +240,16 @@ const fa = {
   "privacy.email1": "info@deytoday.ir",
   "privacy.email2": "admin@deytoday.ir",
   "footer.privacy": "حریم خصوصی",
+  "social.instagram": "اینستاگرام",
+  "social.telegram": "تلگرام",
+  "social.rubika": "روبیکا",
+  "social.bale": "بله",
+  "social.eitaa": "ایتا",
+  "social.pinterest": "پینترست",
+  "cookito.listSeparator": "، ",
+  "cookito.apiInvalid": "شماره تماس و دست‌کم یک تاپینگ لازم است.",
+  "cookito.apiDuplicate": "این شماره تماس در قرعه‌کشی جاری قبلاً ثبت شده است. هر شماره فقط یک‌بار می‌تواند شرکت کند.",
+  "cookito.apiRateLimited": "تعداد ثبت کوکی شما زیاد شده است. کمی بعد دوباره تلاش کنید.",
 } as const;
 
 export type MessageKey = keyof typeof fa;
@@ -475,6 +485,16 @@ const en: Record<MessageKey, string> = {
   "privacy.email1": "info@deytoday.ir",
   "privacy.email2": "admin@deytoday.ir",
   "footer.privacy": "Privacy policy",
+  "social.instagram": "Instagram",
+  "social.telegram": "Telegram",
+  "social.rubika": "Rubika",
+  "social.bale": "Bale",
+  "social.eitaa": "Eitaa",
+  "social.pinterest": "Pinterest",
+  "cookito.listSeparator": ", ",
+  "cookito.apiInvalid": "A phone number and at least one topping are required.",
+  "cookito.apiDuplicate": "This phone number has already entered the current draw. Each number can take part only once.",
+  "cookito.apiRateLimited": "You have submitted too many cookies. Please try again a little later.",
 };
 
 const ar: Record<MessageKey, string> = {
@@ -708,6 +728,16 @@ const ar: Record<MessageKey, string> = {
   "privacy.email1": "info@deytoday.ir",
   "privacy.email2": "admin@deytoday.ir",
   "footer.privacy": "سياسة الخصوصية",
+  "social.instagram": "إنستغرام",
+  "social.telegram": "تيليغرام",
+  "social.rubika": "روبيكا",
+  "social.bale": "بله",
+  "social.eitaa": "إيتا",
+  "social.pinterest": "بنترست",
+  "cookito.listSeparator": "، ",
+  "cookito.apiInvalid": "رقم الهاتف ومكوّن واحد على الأقلّ مطلوبان.",
+  "cookito.apiDuplicate": "سُجّل رقم الهاتف هذا مسبقًا في السحب الحالي. يمكن لكل رقم المشاركة مرة واحدة فقط.",
+  "cookito.apiRateLimited": "لقد أرسلت عددًا كبيرًا جدًّا من الكوكيز. حاول مجددًا بعد قليل.",
 };
 
 export const MESSAGES = { fa, en, ar };

@@ -7,6 +7,7 @@ import { Reveal } from "@/components/reveal";
 import { Tilt } from "@/components/tilt";
 import { formatNumber } from "@/lib/format";
 import { localizeSettings, t } from "@/lib/i18n";
+import { categoryLabel } from "@/lib/i18n/category-label";
 import { getLocale } from "@/lib/locale";
 import { getArchiveStats, getCategories, listProducts } from "@/lib/products";
 import { getSettings } from "@/lib/settings";
@@ -14,11 +15,11 @@ import { parseHeroSlides } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
 
-const CATEGORY_META: Record<string, { en: string; wash: string }> = {
-  کیک: { en: "Cakes", wash: "from-lilac/25 via-blush/40 to-white" },
-  نان: { en: "Breads", wash: "from-mint/40 via-goose/10 to-white" },
-  شیرینی: { en: "Pastries", wash: "from-blush/45 via-lilac/15 to-white" },
-  کوکی: { en: "Cookies", wash: "from-goose/15 via-mint/35 to-white" },
+const CATEGORY_WASH: Record<string, string> = {
+  کیک: "from-lilac/25 via-blush/40 to-white",
+  نان: "from-mint/40 via-goose/10 to-white",
+  شیرینی: "from-blush/45 via-lilac/15 to-white",
+  کوکی: "from-goose/15 via-mint/35 to-white",
 };
 
 export default async function HomePage() {
@@ -178,19 +179,16 @@ export default async function HomePage() {
 
             <div className="relative mt-9 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {categories.map((category) => {
-                const meta = CATEGORY_META[category.category] ?? {
-                  en: "Selection",
-                  wash: "from-lilac/20 to-white",
-                };
+                const wash = CATEGORY_WASH[category.category] ?? "from-lilac/20 to-white";
                 return (
                   <Link
                     key={category.category}
                     href={`/catalog?category=${encodeURIComponent(category.category)}`}
-                    className={`group relative overflow-hidden rounded-3xl border border-white/70 bg-gradient-to-br ${meta.wash} p-5 transition duration-500 hover:-translate-y-1 hover:shadow-[0_24px_45px_-30px_rgba(74,18,70,0.5)]`}
+                    className={`group relative overflow-hidden rounded-3xl border border-white/70 bg-gradient-to-br ${wash} p-5 transition duration-500 hover:-translate-y-1 hover:shadow-[0_24px_45px_-30px_rgba(74,18,70,0.5)]`}
                   >
-                    <span className="font-display text-lg italic text-plum/50">{meta.en}</span>
+                    <span className="font-display text-lg italic text-plum/50">{categoryLabel(category.category, locale)}</span>
                     <p className="mt-6 text-lg font-semibold text-plum-deep">
-                      {category.category}
+                      {categoryLabel(category.category, locale)}
                     </p>
                     <div className="mt-2 flex items-center justify-between">
                       <span className="text-xs text-ink-soft">

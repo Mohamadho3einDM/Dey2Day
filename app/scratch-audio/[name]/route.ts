@@ -27,18 +27,18 @@ type Params = { params: Promise<{ name: string }> };
 export async function GET(_request: Request, { params }: Params) {
   const session = await getSession();
   if (!session || session.role !== "owner") {
-    return new Response("مجوز ندارید.", { status: 401 });
+    return new Response("Forbidden.", { status: 401 });
   }
 
   const { name } = await params;
   if (!isSafeFileName(name)) {
-    return new Response("یافت نشد.", { status: 404 });
+    return new Response("Not found.", { status: 404 });
   }
 
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
   const contentType = CONTENT_TYPES[extension];
   if (!contentType) {
-    return new Response("یافت نشد.", { status: 404 });
+    return new Response("Not found.", { status: 404 });
   }
 
   try {
@@ -52,6 +52,6 @@ export async function GET(_request: Request, { params }: Params) {
       },
     });
   } catch {
-    return new Response("یافت نشد.", { status: 404 });
+    return new Response("Not found.", { status: 404 });
   }
 }

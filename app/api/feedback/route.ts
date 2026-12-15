@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { cleanFeedbackInput, createFeedback, recentFeedbackCount } from "@/lib/feedback";
+import { resolveLocale, t } from "@/lib/i18n";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const LIMITED = "تعداد ثبت نظر زیاد شده است. کمی بعد دوباره تلاش کنید.";
 
 function ipHash(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
@@ -22,21 +22,23 @@ export async function POST(request: Request) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "توضیحات را بنویسید." },
+      { error: t("fa", "feedback.messageRequired") },
       { status: 400, headers: { "cache-control": "no-store" } },
     );
   }
   if (!body || typeof body !== "object") {
     return NextResponse.json(
-      { error: "توضیحات را بنویسید." },
+      { error: t("fa", "feedback.messageRequired") },
       { status: 400, headers: { "cache-control": "no-store" } },
     );
   }
 
+  const locale = resolveLocale((body as Record<string, unknown>).locale);
+
   const input = cleanFeedbackInput(body as Record<string, unknown>);
   if (!input) {
     return NextResponse.json(
-      { error: "نوشتن توضیحات لازم است." },
+      { error: t(locale, "feedback.messageRequired") },
       { status: 400, headers: { "cache-control": "no-store" } },
     );
   }
@@ -47,7 +49,7 @@ export async function POST(request: Request) {
     const recent = await recentFeedbackCount(hash, since);
     if (recent >= 5) {
       return NextResponse.json(
-        { error: LIMITED },
+        { error: t(locale, "feedback.rateLimited") },
         { status: 429, headers: { "cache-control": "no-store" } },
       );
     }

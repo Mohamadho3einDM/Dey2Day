@@ -234,7 +234,7 @@ export function CookitoBuilder({
   }, [selected]);
 
   const summary = useMemo(
-    () => selected.map((id) => cookitoToppingLabel(liveConfig.toppings, id, locale)).join("، "),
+    () => selected.map((id) => cookitoToppingLabel(liveConfig.toppings, id, locale)).join(t(locale, "cookito.listSeparator")),
     [selected, locale, liveConfig],
   );
 
