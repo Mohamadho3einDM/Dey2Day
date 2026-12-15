@@ -2,15 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { TOPPINGS, toppingLabel, type ToppingId } from "@/lib/cookito-toppings";
+import {
+  DEFAULT_COOKITO_CONFIG,
+  cookitoToppingLabel,
+  enabledToppings,
+  type CookitoConfig,
+} from "@/lib/cookito-config";
 import { t, type Locale } from "@/lib/i18n";
-
-/**
- * «کوکیتو» — build your own cookie. A big CSS-3D cookie that gently turns in
- * space; every topping the visitor picks lands on it, and the biscuit changes
- * shade and wobble as toppings pile on. Submitting enters the draw.
- */
-
-const MAX_TOPPINGS = 6;
 
 /** Deterministic sprinkle spots on the cookie face (percent of the disc). */
 const SPOTS: [number, number][] = [
@@ -28,7 +26,7 @@ function spotFor(toppingIndex: number, pieceIndex: number): [number, number, num
   return [base[0] + jitter * 0.4, base[1] + jitter * 0.3, rotate];
 }
 
-function ToppingPiece({ id, x, y, rotate, seed }: { id: ToppingId; x: number; y: number; rotate: number; seed: number }) {
+function ToppingPiece({ id, x, y, rotate, seed, color }: { id: ToppingId; x: number; y: number; rotate: number; seed: number; color?: string }) {
   const style: React.CSSProperties = {
     left: `${x}%`,
     top: `${y}%`,
@@ -149,11 +147,20 @@ function ToppingPiece({ id, x, y, rotate, seed }: { id: ToppingId; x: number; y:
         </span>
       );
     default:
-      return null;
+      return (
+        <span aria-hidden="true" className="cookito-piece" style={style}>
+          <svg viewBox="0 0 24 18" width="22" height="16">
+            <circle cx="6" cy="8" r="3.2" fill={color ?? "#8a5a2b"} />
+            <circle cx="13" cy="5" r="2.8" fill={color ?? "#6b3a16"} opacity="0.85" />
+            <circle cx="18" cy="10" r="2.6" fill={color ?? "#a67c44"} opacity="0.75" />
+            <circle cx="10" cy="13" r="2.4" fill={color ?? "#8a5a2b"} opacity="0.9" />
+          </svg>
+        </span>
+      );
   }
 }
 
-const TEXTURES: Record<ToppingId, number> = {
+const TEXTURES: Record<string, number> = {
   "choco-chips": 5,
   pecan: 3,
   hazelnut: 4,
@@ -169,9 +176,10 @@ const TEXTURES: Record<ToppingId, number> = {
 };
 
 /** Tiny coloured dot used on the picker button, so the choice reads at a glance. */
-function ToppingDot({ id }: { id: ToppingId }) {
-  const color =
-    id === "choco-chips" ? "#4a2410"
+function ToppingDot({ id, color }: { id: ToppingId; color?: string }) {
+  const resolved =
+    color ||
+    (id === "choco-chips" ? "#4a2410"
     : id === "pecan" ? "#8a5a2b"
     : id === "hazelnut" ? "#7a4a22"
     : id === "raisin" ? "#5b2333"
@@ -182,19 +190,28 @@ function ToppingDot({ id }: { id: ToppingId }) {
     : id === "pistachio" ? "#7da33c"
     : id === "white-choco" ? "#f7ead2"
     : id === "oreo" ? "#3a2a20"
-    : "#b4551e";
+    : "#b4551e");
   return (
     <span
       aria-hidden="true"
       className="grid h-9 w-9 shrink-0 place-items-center rounded-full ring-1 ring-black/10"
-      style={{ background: `linear-gradient(145deg, ${color}, ${color}cc)` }}
+      style={{ background: `linear-gradient(145deg, ${resolved}, ${resolved}cc)` }}
     >
       <span className="h-2.5 w-2.5 rounded-full bg-white/55" />
     </span>
   );
 }
 
-export function CookitoBuilder({ locale }: { locale: Locale }) {
+export function CookitoBuilder({
+  locale,
+  config,
+}: {
+  locale: Locale;
+  config?: CookitoConfig | null;
+}) {
+  const liveConfig = config ?? DEFAULT_COOKITO_CONFIG;
+  const available = useMemo(() => enabledToppings(liveConfig), [liveConfig]);
+  const maxToppings = Math.max(1, Math.min(liveConfig.maxToppings, available.length || 1));
   const [selected, setSelected] = useState<ToppingId[]>([]);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -202,12 +219,12 @@ export function CookitoBuilder({ locale }: { locale: Locale }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  const full = selected.length >= MAX_TOPPINGS;
+  const full = selected.length >= maxToppings;
 
   const pieces = useMemo(() => {
     const list: { id: ToppingId; x: number; y: number; rotate: number; seed: number; key: string }[] = [];
     selected.forEach((id, toppingIndex) => {
-      const count = TEXTURES[id];
+      const count = TEXTURES[id] ?? 3;
       for (let piece = 0; piece < count; piece += 1) {
         const [x, y, rotate] = spotFor(toppingIndex, piece);
         list.push({ id, x, y, rotate, seed: toppingIndex * 7 + piece, key: `${id}-${piece}` });
@@ -217,8 +234,8 @@ export function CookitoBuilder({ locale }: { locale: Locale }) {
   }, [selected]);
 
   const summary = useMemo(
-    () => selected.map((id) => toppingLabel(id, locale)).join("، "),
-    [selected, locale],
+    () => selected.map((id) => cookitoToppingLabel(liveConfig.toppings, id, locale)).join("، "),
+    [selected, locale, liveConfig],
   );
 
   const toggle = (id: ToppingId) => {
@@ -226,7 +243,7 @@ export function CookitoBuilder({ locale }: { locale: Locale }) {
     setError(null);
     setSelected((current) => {
       if (current.includes(id)) return current.filter((item) => item !== id);
-      if (current.length >= MAX_TOPPINGS) return current;
+      if (current.length >= maxToppings) return current;
       return [...current, id];
     });
   };
@@ -288,7 +305,7 @@ export function CookitoBuilder({ locale }: { locale: Locale }) {
                 <ellipse cx="56" cy="84" rx="7" ry="5" fill="#a06a34" opacity="0.5" />
               </svg>
               {pieces.map((piece) => (
-                <ToppingPiece key={piece.key} id={piece.id} x={piece.x} y={piece.y} rotate={piece.rotate} seed={piece.seed} />
+                <ToppingPiece key={piece.key} id={piece.id} x={piece.x} y={piece.y} rotate={piece.rotate} seed={piece.seed} color={liveConfig.toppings.find((t) => t.id === piece.id)?.color} />
               ))}
             </div>
             <div className="cookito-side" aria-hidden="true" />
@@ -300,7 +317,7 @@ export function CookitoBuilder({ locale }: { locale: Locale }) {
         <p className="mt-4 text-center text-[0.8rem] text-ink-soft">
           {selected.length === 0
             ? t(locale, "cookito.emptyHint")
-            : t(locale, "cookito.selectedCount", { n: selected.length, max: MAX_TOPPINGS })}
+            : t(locale, "cookito.selectedCount", { n: selected.length, max: maxToppings })}
         </p>
         {summary && (
           <p className="mt-1 text-center text-[0.82rem] font-medium leading-7 text-plum-deep">
@@ -315,10 +332,10 @@ export function CookitoBuilder({ locale }: { locale: Locale }) {
         <h2 className="mt-3 text-[1.5rem] leading-snug text-plum-deep md:text-[1.9rem]">
           {t(locale, "cookito.pickTitle")}
         </h2>
-        <p className="mt-2 text-sm leading-8 text-ink-soft">{t(locale, "cookito.pickHint")}</p>
+        <p className="mt-2 text-sm leading-8 text-ink-soft">{t(locale, "cookito.pickHint", { max: maxToppings })}</p>
 
         <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {TOPPINGS.map((topping) => {
+          {available.map((topping) => {
             const active = selected.includes(topping.id);
             return (
               <button
@@ -333,8 +350,8 @@ export function CookitoBuilder({ locale }: { locale: Locale }) {
                     : "border-plum/15 bg-white/80 text-plum-deep hover:border-plum/40 disabled:opacity-45"
                 }`}
               >
-                <ToppingDot id={topping.id} />
-                <span className="leading-5">{toppingLabel(topping.id, locale)}</span>
+                <ToppingDot id={topping.id} color={topping.color} />
+                <span className="leading-5">{cookitoToppingLabel(liveConfig.toppings, topping.id, locale)}</span>
                 {active && (
                   <svg className="ms-auto shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M20 6 9 17l-5-5" />
@@ -347,7 +364,7 @@ export function CookitoBuilder({ locale }: { locale: Locale }) {
 
         {full && (
           <p className="mt-3 rounded-xl border border-plum/20 bg-lilac-soft/60 px-3 py-2 text-[0.78rem] leading-6 text-plum-deep">
-            {t(locale, "cookito.fullHint", { max: MAX_TOPPINGS })}
+            {t(locale, "cookito.fullHint", { max: maxToppings })}
           </p>
         )}
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CookitoBuilder } from "@/components/cookito-builder";
 import { Reveal } from "@/components/reveal";
+import { getCookitoConfig } from "@/lib/cookito";
 import { t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 
@@ -17,6 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function CookitoPage() {
   const locale = await getLocale();
+  const config = await getCookitoConfig().catch(() => null);
 
   return (
     <div className="relative">
@@ -41,7 +43,7 @@ export default async function CookitoPage() {
 
         <Reveal className="mt-10">
           <div className="rounded-[38px] border border-plum/10 bg-white/60 p-6 md:p-10">
-            <CookitoBuilder locale={locale} />
+            <CookitoBuilder locale={locale} config={config} />
           </div>
         </Reveal>
       </div>

@@ -208,6 +208,18 @@ const GROUPS: NavGroup[] = [
         ),
       },
       {
+        href: "/admin/cookito/settings",
+        label: "تنظیمات کوکیتو",
+        exact: true,
+        permission: "cookito",
+        icon: (
+          <>
+            <circle cx="12" cy="12" r="3.2" />
+            <path d="M12 2.6v3M12 18.4v3M21.4 12h-3M5.6 12h-3M18.6 5.4l-2.1 2.1M7.5 16.5l-2.1 2.1M18.6 18.6l-2.1-2.1M7.5 7.5 5.4 5.4" />
+          </>
+        ),
+      },
+      {
         href: "/admin/feedback",
         label: "انتقادات و پیشنهادات",
         exact: false,
@@ -268,6 +280,8 @@ const GROUPS: NavGroup[] = [
 function isActive(pathname: string, link: NavLink): boolean {
   if (link.href === "/") return false;
   if (link.exact) return pathname === link.href;
+  // Longer links (settings) win over their parent on matching paths.
+  if (link.href === "/admin/cookito" && pathname.startsWith("/admin/cookito/")) return false;
   return pathname === link.href || pathname.startsWith(`${link.href}/`);
 }
 

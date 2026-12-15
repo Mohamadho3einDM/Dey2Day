@@ -4,6 +4,7 @@ import {
   cleanCookieEntryInput,
   createCookieEntry,
   currentDrawId,
+  getCookitoConfig,
   phoneAlreadyEntered,
   recentCookieCount,
 } from "@/lib/cookito";
@@ -40,7 +41,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const input = cleanCookieEntryInput(body as Record<string, unknown>);
+  const cookitoConfig = await getCookitoConfig();
+  const input = cleanCookieEntryInput(body as Record<string, unknown>, cookitoConfig);
   if (!input) {
     return NextResponse.json(
       { error: "شماره تماس و دست‌کم یک تاپینگ لازم است." },
@@ -68,6 +70,6 @@ export async function POST(request: Request) {
     }
   }
 
-  await createCookieEntry(input, hash, drawId);
+  await createCookieEntry(input, hash, drawId, cookitoConfig);
   return NextResponse.json({ ok: true }, { headers: { "cache-control": "no-store" } });
 }

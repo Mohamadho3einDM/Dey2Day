@@ -3,19 +3,11 @@
  * imports this file, so it must never pull in the database layer.
  */
 
-export type ToppingId =
-  | "choco-chips"
-  | "pecan"
-  | "hazelnut"
-  | "raisin"
-  | "coconut"
-  | "mms"
-  | "caramel"
-  | "strawberry"
-  | "pistachio"
-  | "white-choco"
-  | "oreo"
-  | "lotus";
+/**
+ * A topping id. The built-in drawings keep their ids; an admin can add a
+ * custom topping (its id is generated) and it is stored the same way.
+ */
+export type ToppingId = string;
 
 export interface Topping {
   id: ToppingId;

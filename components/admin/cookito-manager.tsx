@@ -5,6 +5,8 @@ import { useMemo, useState } from "react";
 import { faNumber, formatFaDateTime, telHref } from "@/lib/format";
 import { normalizeMobilePhone, toppingLabel } from "@/lib/cookito-toppings";
 import type { CookieDraw, CookieEntry } from "@/lib/cookito";
+import { cookitoToppingLabel, parseCookitoConfig } from "@/lib/cookito-config";
+import type { CookitoConfig } from "@/lib/cookito-config";
 
 const LOCALE_LABELS: Record<string, string> = {
   fa: "فارسی",
@@ -16,10 +18,18 @@ const LOCALE_LABELS: Record<string, string> = {
 export function CookitoManager({
   initial,
   initialDraws = [],
+  initialConfig,
 }: {
   initial: CookieEntry[];
   initialDraws?: CookieDraw[];
+  initialConfig?: CookitoConfig;
 }) {
+  const config = useMemo(
+    () => initialConfig ?? parseCookitoConfig(""),
+    [initialConfig],
+  );
+  const toppingText = (toppingIds: string[]) =>
+    toppingIds.map((id) => cookitoToppingLabel(config.toppings, id, "fa")).join("، ");
   const router = useRouter();
   const [entries, setEntries] = useState<CookieEntry[]>(initial);
   const [filter, setFilter] = useState<"all" | "unread" | "read">("all");
@@ -176,7 +186,7 @@ export function CookitoManager({
             </p>
             {winner.toppingIds.length > 0 && (
               <p className="mt-1 text-[0.78rem] text-ink-soft">
-                تاپینگ‌ها: {winner.toppingIds.map((id) => toppingLabel(id, "fa")).join("، ")}
+                تاپینگ‌ها: {toppingText(winner.toppingIds)}
               </p>
             )}
           </div>
@@ -275,7 +285,7 @@ export function CookitoManager({
                       <div className="flex flex-wrap gap-1.5">
                         {row.toppingIds.map((id) => (
                           <span key={id} className="rounded-full bg-lilac-soft/70 px-2.5 py-0.5 text-[0.7rem] text-plum-deep">
-                            {toppingLabel(id, "fa")}
+                            {cookitoToppingLabel(config.toppings, id, "fa")}
                           </span>
                         ))}
                         {row.toppingIds.length === 0 && row.toppingsText && (

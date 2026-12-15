@@ -7,8 +7,24 @@ import {
   toppingLabel,
   type ToppingId,
 } from "./cookito-toppings";
+import {
+  DEFAULT_COOKITO_CONFIG,
+  cookitoToppingLabel,
+  enabledToppings,
+  parseCookitoConfig,
+  serializeCookitoConfig,
+  type CookitoConfig,
+} from "./cookito-config";
 
 export { TOPPINGS, normalizeMobilePhone, toppingLabel, type Topping, type ToppingId } from "./cookito-toppings";
+export {
+  enabledToppings,
+  effectiveMaxToppings,
+  parseCookitoConfig,
+  serializeCookitoConfig,
+  type CookitoConfig,
+  type CookitoToppingConfig,
+} from "./cookito-config";
 
 /**
  * The «کوکیتو» builder. A visitor picks cookie toppings, sees them land on a
@@ -56,6 +72,36 @@ export interface CookitoDrawResult extends CookieDraw {
   winner: CookieEntry | null;
   /** Entries that took part, before the list reset. */
   entries: CookieEntry[];
+}
+
+/** Settings row that holds the editable cookito config as JSON. */
+export const COOKITO_CONFIG_KEY = "cookito_config";
+
+/** The builder settings the admin saved; built-in defaults until then. */
+export async function getCookitoConfig(): Promise<CookitoConfig> {
+  const db = await getDb();
+  const row = await db
+    .prepare("SELECT value FROM settings WHERE `key` = ?")
+    .bind(COOKITO_CONFIG_KEY)
+    .first<{ value: string }>()
+    .catch(() => null);
+  const value = typeof row?.value === "string" ? row.value : "";
+  if (!value.trim()) {
+    return { maxToppings: DEFAULT_COOKITO_CONFIG.maxToppings, toppings: [...DEFAULT_COOKITO_CONFIG.toppings] };
+  }
+  return parseCookitoConfig(value);
+}
+
+/** Saves the builder settings (max toppings and the topping list). */
+export async function saveCookitoConfig(config: CookitoConfig): Promise<void> {
+  const db = await getDb();
+  await db
+    .prepare(
+      `INSERT INTO settings (\`key\`, value, updated_at) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = VALUES(updated_at)`,
+    )
+    .bind(COOKITO_CONFIG_KEY, serializeCookitoConfig(config), new Date().toISOString())
+    .run();
 }
 
 /**
@@ -122,7 +168,10 @@ export async function phoneAlreadyEntered(
 /** Cleans a visitor submission. Name and phone are needed for the draw. */
 export function cleanCookieEntryInput(
   data: Record<string, unknown>,
+  config: CookitoConfig = DEFAULT_COOKITO_CONFIG,
 ): CookieEntryInput | null {
+  const enabledIds = new Set(enabledToppings(config).map((topping) => topping.id));
+  const maxToppings = Math.max(1, config.maxToppings);
   const phone = clampText(data.phone, 32)
     .replace(/[^\d+\s-]/g, "")
     .trim()
@@ -131,11 +180,16 @@ export function cleanCookieEntryInput(
   const rawToppings = Array.isArray(data.toppings) ? data.toppings : [];
   const toppingIds: ToppingId[] = [];
   for (const value of rawToppings) {
-    if (typeof value === "string" && TOPPING_IDS.has(value) && !toppingIds.includes(value as ToppingId)) {
+    if (
+      typeof value === "string" &&
+      enabledIds.has(value) &&
+      !toppingIds.includes(value as ToppingId)
+    ) {
       toppingIds.push(value as ToppingId);
     }
   }
   if (toppingIds.length === 0) return null;
+  if (toppingIds.length > maxToppings) toppingIds.length = maxToppings;
   if (!phone) return null;
   return {
     name: clampText(data.name, 80),
@@ -149,11 +203,15 @@ export async function createCookieEntry(
   input: CookieEntryInput,
   ipHash = "",
   drawId?: string,
+  config?: CookitoConfig,
 ): Promise<string> {
   const db = await getDb();
   const id = crypto.randomUUID();
   const draw = drawId ?? (await currentDrawId());
-  const toppingsText = input.toppingIds.map((id) => toppingLabel(id, "fa")).join("، ");
+  const labels = config ?? (await getCookitoConfig());
+  const toppingsText = input.toppingIds
+    .map((toppingId) => cookitoToppingLabel(labels.toppings, toppingId, "fa"))
+    .join("، ");
   await db
     .prepare(
       `INSERT INTO cookito_entries
@@ -202,7 +260,8 @@ function toEntry(row: {
     const parsed = JSON.parse(row.toppings_json ?? "[]") as unknown;
     if (Array.isArray(parsed)) {
       toppingIds = parsed.filter(
-        (value): value is ToppingId => typeof value === "string" && TOPPING_IDS.has(value),
+        (value): value is ToppingId =>
+          typeof value === "string" && value.length > 0 && (TOPPING_IDS.has(value) || value.length <= 40),
       );
     }
   } catch {

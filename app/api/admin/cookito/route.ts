@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { guard } from "@/lib/auth";
 import {
   deleteCookieEntry,
+  getCookitoConfig,
   listCookieDraws,
   listCookieEntries,
   runCookieDraw,
+  saveCookitoConfig,
   setCookieEntryRead,
 } from "@/lib/cookito";
+import { normalizeCookitoConfig } from "@/lib/cookito-config";
 
 /** «کوکیتو» draw entries. Managers (owner) and staff with the cookito permission may read them. */
 export const runtime = "nodejs";
@@ -16,9 +19,45 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const access = await guard("cookito");
   if (!access.ok) return access.response;
-  const [entries, draws] = await Promise.all([listCookieEntries(1000), listCookieDraws(20)]);
+  const [entries, draws, config] = await Promise.all([
+    listCookieEntries(1000),
+    listCookieDraws(20),
+    getCookitoConfig(),
+  ]);
   return NextResponse.json(
-    { entries, draws },
+    { entries, draws, config },
+    { headers: { "cache-control": "no-store" } },
+  );
+}
+
+/** Saves the cookito builder settings: max toppings and the topping list. */
+export async function PUT(request: Request) {
+  const access = await guard("cookito");
+  if (!access.ok) return access.response;
+
+  let body: unknown = null;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "درخواست درست نیست." },
+      { status: 400, headers: { "cache-control": "no-store" } },
+    );
+  }
+  const parsed = normalizeCookitoConfig(body);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: 400, headers: { "cache-control": "no-store" } });
+  }
+  try {
+    await saveCookitoConfig(parsed.value);
+  } catch {
+    return NextResponse.json(
+      { error: "ذخیرهٔ تنظیمات کوکیتو ناموفق بود." },
+      { status: 500, headers: { "cache-control": "no-store" } },
+    );
+  }
+  return NextResponse.json(
+    { ok: true, config: parsed.value },
     { headers: { "cache-control": "no-store" } },
   );
 }
