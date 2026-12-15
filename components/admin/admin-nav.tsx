@@ -193,6 +193,21 @@ const GROUPS: NavGroup[] = [
         ),
       },
       {
+        href: "/admin/cookito",
+        label: "ثبت‌های کوکیتو",
+        exact: false,
+        permission: "cookito",
+        icon: (
+          <>
+            <circle cx="12" cy="12" r="8.4" />
+            <circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none" />
+            <circle cx="14.6" cy="11.4" r="1.1" fill="currentColor" stroke="none" />
+            <circle cx="10.6" cy="14.8" r="1.1" fill="currentColor" stroke="none" />
+            <circle cx="15" cy="15.4" r="1.1" fill="currentColor" stroke="none" />
+          </>
+        ),
+      },
+      {
         href: "/admin/feedback",
         label: "انتقادات و پیشنهادات",
         exact: false,

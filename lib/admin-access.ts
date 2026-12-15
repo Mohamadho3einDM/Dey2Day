@@ -15,6 +15,11 @@ export async function requireFeedbackPage(): Promise<Session> {
   return requirePage("feedback");
 }
 
+/** Managers (owner role) and staff with the cookito permission may see draw entries. */
+export async function requireCookitoPage(): Promise<Session> {
+  return requirePage("cookito");
+}
+
 /** Only the owner may manage panel users. */
 export async function requireOwnerPage(): Promise<Session> {
   const session = await getSession();

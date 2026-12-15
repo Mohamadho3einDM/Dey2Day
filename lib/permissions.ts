@@ -17,6 +17,7 @@ export const PERMISSIONS = [
   "reports",
   "settings",
   "feedback",
+  "cookito",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -33,6 +34,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   reports: "گزارش‌ها",
   settings: "تنظیمات سایت",
   feedback: "انتقادات و پیشنهادات",
+  cookito: "ثبت‌های کوکیتو",
 };
 
 /** Who is signed in. A saved row on a record points back to this. */
