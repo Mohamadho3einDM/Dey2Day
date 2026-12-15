@@ -5,6 +5,7 @@ const CATEGORY_LABELS: Record<string, Record<"en" | "ar", string>> = {
   "نان": { en: "Breads", ar: "الخبز" },
   "شیرینی": { en: "Pastries", ar: "الحلويات" },
   "کوکی": { en: "Cookies", ar: "الكوكيز" },
+  "جار کیک": { en: "Jar cakes", ar: "كيكات المرطبان" },
 };
 
 /** Display label for a category name in the visitor's language. */

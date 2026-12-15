@@ -11,7 +11,14 @@
 import type { Locale } from "../i18n";
 import { categoryLabel } from "./category-label";
 
-export { categoryLabel };
+/** Persian titles of products the bakery owner added after the seed set. */
+const EXTRA_PRODUCT_TITLES: Record<string, { en: string; ar: string }> = {
+  "جار کیک تیرامیسو": { en: "Tiramisu jar cake", ar: "كيكة المرطبان بالتيراميسو" },
+};
+
+export {
+  categoryLabel,
+};
 
 export type LocalizedProductText = {
   title?: string;
@@ -21,6 +28,26 @@ export type LocalizedProductText = {
 };
 
 const PRODUCT_TEXT: Record<string, Partial<Record<"en" | "ar", LocalizedProductText>>> = {
+  "jar-kik-tiramisu": {
+    en: {
+      title: "Tiramisu jar cake",
+      description:
+        "<p>Tiramisu is not just a dessert. It is a one-way ticket to the paradise of coffee aroma. Imagine a cloud-soft, velvety layer of mascarpone cream resting delicately on tender ladyfingers drowned in strong espresso. With the first spoonful, a bitter, pleasant dusting of cocoa lands on your tongue and immediately blends with the gentle sweetness and intoxicating scent of coffee. Its texture is so soft and creamy that it seems to melt in the mouth.</p><p>This legendary Italian dessert, whose name means “pick me up”, is exactly the most tempting way to escape tiredness and caress your soul and your palate.</p>",
+      ingredients:
+        "Coffee cream\nTiramisu cake\nMascarpone cheese\nCocoa powder",
+      bakingHistory:
+        "Tiramisu is not just a dessert; it is a one-way ticket to the paradise of coffee aroma. Picture a cloud-like, velvety layer of mascarpone cream that rests delicately on delicate biscuits drowned in thick espresso. With the first spoon, the bitter and pleasant dust of cocoa settles on the tongue, and at once it blends with the gentle sweetness and intoxicating aroma of coffee. Its texture is so soft and creamy that it seems to melt in the mouth. This legendary Italian dessert, whose name means “lift me up”, is exactly the most tempting way to escape fatigue and caress your soul and palate.",
+    },
+    ar: {
+      title: "كيكة المرطبان بالتيراميسو",
+      description:
+        "<p>التيراميسو ليس مجرد حلوى؛ بل هو تذكرة باتجاه واحد إلى جنة عطر القهوة. تصوّروا طبقة سحابية مخملية من كريمة الماسكاربوني تستلقي برقة على بسكويت لطيف غارق في إسبرسو كثيف. مع أول ملعقة، يستقرّ على اللسان غبار الكاكاو المرّ والممتع، ويختلط فورًا بحلاوة القهوة الرقيقة وعطرها المُسكر. قوامه ناعم وكريمي جدًّا حتى يبدو أنه يذوب في الفم.</p><p>هذه الحلوى الإيطالية الأسطورية، التي يعني اسمها «ارفعني»، هي بالضبط أكثر الطرق إغواءً للهرب من التعب وملاطفة روحكم وذوقكم.</p>",
+      ingredients:
+        "كريمة القهوة\nكيكة التيراميسو\nجبنة الماسكاربوني\nمسحوق الكاكاو",
+      bakingHistory:
+        "التيراميسو ليس مجرد حلوى؛ بل هو تذكرة باتجاه واحد إلى جنة عطر القهوة. تصوّروا طبقة سحابية مخملية من كريمة الماسكاربوني تستلقي برقة على بسكويت لطيف غارق في إسبرسو كثيف. مع أول ملعقة، يستقرّ على اللسان غبار الكاكاو المرّ والممتع، ويختلط فورًا بحلاوة القهوة الرقيقة وعطرها المُسكر. قوامه ناعم وكريمي جدًّا حتى يبدو أنه يذوب في الفم. هذه الحلوى الإيطالية الأسطورية، التي يعني اسمها «ارفعني»، هي بالضبط أكثر الطرق إغواءً للهرب من التعب وملاطفة روحكم وذوقكم.",
+    },
+  },
   "kik-banafshe-dey": {
     en: {
       title: "The violet cake of Dey",
@@ -206,7 +233,19 @@ export function localizedProductText(
     ingredients: product.ingredients,
     bakingHistory: product.bakingHistory,
   };
-  if (locale === "fa" || !seed) return base;
+  if (locale === "fa") return base;
+
+  if (!seed) {
+    const extraTitle = EXTRA_PRODUCT_TITLES[product.title.trim()]?.[locale];
+    if (!extraTitle) return base;
+    const translatedExtra = PRODUCT_TEXT[product.slug]?.[locale];
+    return {
+      title: extraTitle,
+      description: translatedExtra?.description ?? product.description,
+      ingredients: translatedExtra?.ingredients ?? product.ingredients,
+      bakingHistory: translatedExtra?.bakingHistory ?? product.bakingHistory,
+    };
+  }
 
   const translated = PRODUCT_TEXT[product.slug]?.[locale];
   if (!translated) return base;

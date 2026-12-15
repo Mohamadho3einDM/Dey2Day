@@ -164,7 +164,7 @@ const LOCALIZED_COPY: Record<"en" | "ar", LocalizedCopy> = {
       heroIntro:
         "الأرشيف الحيّ لحلويات دي، حيث يُحفظ كل كيك وخبز مع تاريخ خبزه ومكوّناته وقصته. بعض الوصفات ما زالت تُخبز كل يوم، وبعضها يبقى حيًّا في هذه الصفحات فقط.",
       heroEyebrow: "تأسست ١٣٩٨ — طهران",
-      featuredEyebrow: "Featured Today",
+      featuredEyebrow: "مختارات اليوم",
       featuredTitle: "مختارات اليوم",
       featuredDesc:
         "ثلاث وصفات خرجت من الفرن أكثر من غيرها هذا الأسبوع، بتاريخ الخبز والتفاصيل المسجّلة في دفتر الحلوى.",
@@ -180,7 +180,7 @@ const LOCALIZED_COPY: Record<"en" | "ar", LocalizedCopy> = {
       hours: "السبت إلى الخميس، ٩ صباحًا حتى ٨ مساءً",
       address: "طهران، شارع ولي عصر\nزقاق بهار، رقم ١٢",
       atelierImageAlt: "يدا خبّاز تعجنان العجين في مطبخ حلويات دي",
-      atelierEyebrow: "The Atelier",
+      atelierEyebrow: "ورشة العمل",
       atelierTitle: "مطبخٌ",
       atelierAccent: "يحفظ الوصفات",
       atelierCaption: "مطبخ دي — طهران",
