@@ -431,7 +431,27 @@ export async function setItemProductLinks(
         .bind(crypto.randomUUID(), itemId, productId, qty, now)
         .run();
     }
-    return { ok: true, value: await listWarehouseLinks() } as const;
+    // Read back inside the transaction: a pool query would miss uncommitted rows.
+    const { results } = await tx
+      .prepare(
+        `SELECT l.id, l.item_id, l.product_id, l.qty_per_unit, p.title AS product_title
+           FROM warehouse_product_links l
+           LEFT JOIN products p ON p.id = l.product_id
+          WHERE l.item_id = ?
+          ORDER BY l.created_at ASC`,
+      )
+      .bind(itemId)
+      .all<LinkRow>();
+    return {
+      ok: true,
+      value: results.map((row) => ({
+        id: row.id,
+        itemId: row.item_id,
+        productId: row.product_id,
+        productTitle: row.product_title ?? "",
+        qtyPerUnit: Number(row.qty_per_unit),
+      })),
+    } as const;
   });
 }
 
