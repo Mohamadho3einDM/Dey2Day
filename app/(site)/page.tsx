@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { HeroShowcase } from "@/components/hero-showcase";
 import { PartyPacks } from "@/components/party-packs";
 import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
+import { faqJsonLd, JsonLd, websiteJsonLd } from "@/components/structured-data";
 import { Tilt } from "@/components/tilt";
 import { formatNumber } from "@/lib/format";
 import { localizeSettings, t } from "@/lib/i18n";
@@ -15,6 +17,10 @@ import { getHomeStats } from "@/lib/home-stats";
 import { parseHeroSlides } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 const CATEGORY_WASH: Record<string, string> = {
   کیک: "from-lilac/25 via-blush/40 to-white",
@@ -39,8 +45,12 @@ export default async function HomePage() {
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
 
+  const faq = faqJsonLd(settings);
+
   return (
     <>
+      <JsonLd data={websiteJsonLd(settings.brandName, settings.aboutShort)} />
+      {faq && <JsonLd data={faq} />}
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="hero-glow pointer-events-none absolute inset-0" />

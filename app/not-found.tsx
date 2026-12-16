@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
+
+export const metadata: Metadata = {
+  title: { absolute: "404 | Dey2day" },
+  robots: { index: false, follow: true },
+};
 
 export default async function NotFound() {
   const locale = await getLocale();

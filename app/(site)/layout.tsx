@@ -4,6 +4,7 @@ import { SeasonalDecor } from "@/components/seasonal-decor";
 import { SeasonalFall } from "@/components/seasonal-fall";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { bakeryJsonLd, JsonLd } from "@/components/structured-data";
 import { listCategoryNames } from "@/lib/categories";
 import { localizeSettings } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
@@ -21,6 +22,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
 
   return (
     <div data-season={season} className="flex min-h-dvh flex-col">
+      <JsonLd data={bakeryJsonLd(settings, settings.aboutShort)} />
       <SeasonalDecor theme={season} />
       <SeasonalFall theme={season} />
       <SiteHeader brandName={settings.brandName} locale={locale} />

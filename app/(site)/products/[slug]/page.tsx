@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductGallery } from "@/components/product-gallery";
 import { Reveal } from "@/components/reveal";
+import { breadcrumbJsonLd, JsonLd } from "@/components/structured-data";
 import { formatDate, formatNumber } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/i18n/category-label";
@@ -11,6 +12,7 @@ import { SEED_PRODUCTS } from "@/lib/seed-data";
 import { getLocale } from "@/lib/locale";
 import { getProductBySlug } from "@/lib/products";
 import { richTextToPlain } from "@/lib/sanitize";
+import { absoluteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
@@ -26,14 +28,20 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
   const seed = SEED_PRODUCTS.find((item) => item.slug === product.slug);
   const text = localizedProductText(product, seed, locale);
+  const path = `/products/${product.slug}`;
+  const description = richTextToPlain(text.description).slice(0, 160);
+  const cover = product.media.find((item) => item.type === "image")?.url;
+  const image = cover ? (cover.startsWith("/") ? absoluteUrl(cover) : cover) : undefined;
 
   return {
     title: text.title,
-    description: richTextToPlain(text.description).slice(0, 160),
+    description,
+    alternates: { canonical: path },
     openGraph: {
       title: `${text.title} | Dey2day`,
-      description: richTextToPlain(text.description).slice(0, 160),
-      images: product.media.find((item) => item.type === "image")?.url,
+      description,
+      url: path,
+      images: image ? [{ url: image, alt: text.title }] : undefined,
     },
   };
 }
@@ -57,8 +65,37 @@ export default async function ProductPage({ params }: ProductPageProps) {
     .map((item) => item.trim())
     .filter(Boolean);
 
+  const path = `/products/${product.slug}`;
+  const plainDescription = richTextToPlain(text.description).slice(0, 500);
+  const images = product.media
+    .filter((item) => item.type === "image")
+    .map((item) => (item.url.startsWith("/") ? absoluteUrl(item.url) : item.url));
+  const categoryName = categoryLabel(product.category, locale);
+
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: text.title,
+    description: plainDescription,
+    url: absoluteUrl(path),
+    ...(images.length > 0 ? { image: images } : {}),
+    category: categoryName,
+    ...(product.sku ? { sku: product.sku } : {}),
+    brand: { "@type": "Brand", name: "Dey2day" },
+    ...(product.bakingDate ? { releaseDate: product.bakingDate } : {}),
+  };
+
+  const breadcrumbJson = breadcrumbJsonLd([
+    { name: t(locale, "breadcrumb.home"), path: "/" },
+    { name: t(locale, "breadcrumb.archive"), path: "/catalog" },
+    { name: categoryName, path: `/catalog?category=${encodeURIComponent(product.category)}` },
+    { name: text.title, path },
+  ]);
+
   return (
     <article className="relative">
+      <JsonLd data={productJsonLd} />
+      <JsonLd data={breadcrumbJson} />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[380px] bg-gradient-to-b from-lilac-soft/60 via-cream to-transparent" />
 
       <div className="wrap relative pt-8">

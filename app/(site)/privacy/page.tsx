@@ -11,6 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t(locale, "privacy.metaTitle"),
     description: t(locale, "privacy.metaDesc"),
+    alternates: { canonical: "/privacy" },
   };
 }
 

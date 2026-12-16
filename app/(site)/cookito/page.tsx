@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CookitoBuilder } from "@/components/cookito-builder";
 import { Reveal } from "@/components/reveal";
+import { breadcrumbJsonLd, breadcrumbLabels, JsonLd } from "@/components/structured-data";
 import { getCookitoConfig } from "@/lib/cookito";
 import { t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
@@ -13,6 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t(locale, "cookito.metaTitle"),
     description: t(locale, "cookito.metaDesc"),
+    alternates: { canonical: "/cookito" },
   };
 }
 
@@ -20,8 +22,16 @@ export default async function CookitoPage() {
   const locale = await getLocale();
   const config = await getCookitoConfig().catch(() => null);
 
+  const crumbs = breadcrumbLabels(locale);
+
   return (
     <div className="relative">
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: crumbs.home, path: "/" },
+          { name: crumbs.cookito, path: "/cookito" },
+        ])}
+      />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-gradient-to-b from-lilac-soft/70 via-cream to-transparent" />
 
       <div className="wrap relative pt-10 md:pt-14">

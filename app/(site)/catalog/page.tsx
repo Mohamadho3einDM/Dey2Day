@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { CatalogFilters } from "@/components/catalog-filters";
 import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
+import { breadcrumbJsonLd, breadcrumbLabels, JsonLd } from "@/components/structured-data";
 import { formatNumber } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
@@ -17,6 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t(locale, "catalog.metaTitle"),
     description: t(locale, "catalog.metaDesc"),
+    alternates: { canonical: "/catalog" },
   };
 }
 
@@ -43,8 +45,16 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
         ? t(locale, "catalog.headingActive")
         : t(locale, "catalog.headingAll");
 
+  const crumbs = breadcrumbLabels(locale);
+
   return (
     <div className="relative">
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: crumbs.home, path: "/" },
+          { name: crumbs.archive, path: "/catalog" },
+        ])}
+      />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-gradient-to-b from-lilac-soft/70 via-cream to-transparent" />
 
       <div className="wrap relative pt-10 md:pt-14">

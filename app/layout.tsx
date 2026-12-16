@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { getLocale } from "@/lib/locale";
 import { LOCALE_META, type Locale } from "@/lib/i18n";
+import { SITE_URL } from "@/lib/site-url";
 import "./globals.css";
 
 /** Applies the saved (or system) theme before first paint to avoid a flash. */
@@ -33,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const meta = META[locale];
 
   return {
-    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+    metadataBase: new URL(SITE_URL),
     title: { default: meta.title, template: "%s | Dey2day" },
     description: meta.description,
     applicationName: "Dey2day",
