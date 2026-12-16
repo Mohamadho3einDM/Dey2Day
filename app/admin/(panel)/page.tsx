@@ -2,21 +2,27 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { DeleteProductButton } from "@/components/admin/delete-product-button";
 import { StatusToggle } from "@/components/admin/status-toggle";
+import { AttendanceButton } from "@/components/admin/attendance-button";
 import { faNumber, formatFaDate } from "@/lib/format";
 import { getArchiveStats, listProducts } from "@/lib/products";
+import { hasPermission } from "@/lib/auth";
 import { requirePage } from "@/lib/admin-access";
 
 export default async function AdminDashboardPage() {
   await connection();
-  await requirePage("products");
-  const products = await listProducts({
-    status: "all",
-    includeInactiveCategories: true,
-    includeDeleted: true,
-  });
-  const stats = await getArchiveStats();
+  const session = await requirePage();
+  const canProducts = hasPermission(session, "products");
+  const isOwner = session.role === "owner";
+  const products = canProducts
+    ? await listProducts({
+        status: "all",
+        includeInactiveCategories: true,
+        includeDeleted: true,
+      })
+    : [];
+  const stats = canProducts ? await getArchiveStats() : null;
 
-  const cards = [
+  const cards = stats ? [
     {
       label: "کل محصولات",
       value: stats.total,
@@ -45,7 +51,7 @@ export default async function AdminDashboardPage() {
       tone: "from-sand/70 to-white",
       dot: "bg-plum-deep",
     },
-  ];
+  ] : [];
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -59,14 +65,28 @@ export default async function AdminDashboardPage() {
             محصولات را ثبت کنید، وضعیتشان را تغییر دهید و رسانه‌ها را مدیریت کنید.
           </p>
         </div>
-        <Link href="/admin/products/new" className="btn btn-primary">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          محصول جدید
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <AttendanceButton isOwner={isOwner} userName={session.name} />
+          {canProducts && (
+            <Link href="/admin/products/new" className="btn btn-primary">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              محصول جدید
+            </Link>
+          )}
+        </div>
       </div>
 
+      {!canProducts && (
+        <div className="mt-7 rounded-3xl border border-plum/10 bg-white/80 p-5">
+          <p className="text-sm leading-7 text-ink-soft">
+            با دکمهٔ «کنترل تردد» ساعت ورود و خروج خود را ثبت کنید.
+          </p>
+        </div>
+      )}
+
+      {stats && (
       <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((card) => (
           <div
@@ -84,7 +104,9 @@ export default async function AdminDashboardPage() {
           </div>
         ))}
       </div>
+      )}
 
+      {canProducts && (
       <section className="mt-7 overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-plum/8 px-5 py-4">
           <h2 className="text-sm font-semibold text-plum-deep">همهٔ محصولات</h2>
@@ -210,6 +232,7 @@ export default async function AdminDashboardPage() {
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }

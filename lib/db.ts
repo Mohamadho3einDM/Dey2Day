@@ -15,6 +15,7 @@ import { FEEDBACK_STATEMENTS } from "./feedback-table";
 import { COOKITO_COLUMN_UPGRADES, COOKITO_STATEMENTS } from "./cookito-table";
 import { SCRATCH_STATEMENTS } from "./scratch-table";
 import { WAREHOUSE_STATEMENTS } from "./accounting/warehouse-schema";
+import { ATTENDANCE_STATEMENTS } from "./attendance-table";
 import { SCHEMA_STATEMENTS } from "./schema";
 import { SEED_PRODUCTS } from "./seed-data";
 import { USER_STATEMENTS, USER_COLUMN_UPGRADES } from "./users-table";
@@ -200,6 +201,7 @@ async function bootstrap(): Promise<MySqlDatabase> {
   await DB.batch(PAYMENT_ALLOCATION_STATEMENTS.map((sql) => DB.prepare(sql)));
   await DB.batch(SOURCE_CARD_STATEMENTS.map((sql) => DB.prepare(sql)));
   await DB.batch(WAREHOUSE_STATEMENTS.map((sql) => DB.prepare(sql)));
+  await DB.batch(ATTENDANCE_STATEMENTS.map((sql) => DB.prepare(sql)));
   await DB.batch(FEEDBACK_STATEMENTS.map((sql) => DB.prepare(sql)));
   await DB.batch(COOKITO_STATEMENTS.map((sql) => DB.prepare(sql)));
   for (const sql of COOKITO_COLUMN_UPGRADES) {
