@@ -50,6 +50,34 @@ export function isLocale(value: unknown): value is Locale {
   return value === "fa" || value === "en" || value === "ar";
 }
 
+/**
+ * Adds the language prefix to a site path. The default language (fa) stays
+ * at the root, so its URLs stay unchanged: `/catalog`, not `/fa/catalog`.
+ *
+ * `localePath("en", "/catalog?q=cake")` -> `/en/catalog?q=cake`
+ * `localePath("en", "/#atelier")` -> `/en#atelier`
+ */
+export function localePath(locale: Locale, path: string): string {
+  if (locale === DEFAULT_LOCALE) return path;
+  if (!path.startsWith("/") || path.startsWith("//")) return path;
+  const match = path.match(/^([^?#]*)([?#].*)?$/);
+  const base = match?.[1] ?? path;
+  const suffix = match?.[2] ?? "";
+  const clean = base === "/" ? "" : base.replace(/\/+$/, "");
+  return `/${locale}${clean}${suffix}`;
+}
+
+/** Splits a browser pathname into its language and its unprefixed path. */
+export function splitLocalePath(pathname: string): { locale: Locale; path: string } {
+  for (const locale of ["en", "ar"] as const) {
+    const prefix = `/${locale}`;
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
+      return { locale, path: pathname.slice(prefix.length) || "/" };
+    }
+  }
+  return { locale: DEFAULT_LOCALE, path: pathname || "/" };
+}
+
 /** Looks a message up, filling `{name}` placeholders when values are given. */
 export function t(
   locale: Locale,

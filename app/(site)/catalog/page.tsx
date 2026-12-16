@@ -6,9 +6,10 @@ import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
 import { breadcrumbJsonLd, breadcrumbLabels, JsonLd } from "@/components/structured-data";
 import { formatNumber } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { localePath, t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { getCategories, listProducts } from "@/lib/products";
+import { pageAlternates } from "@/lib/site-url";
 import type { ProductStatusFilter } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t(locale, "catalog.metaTitle"),
     description: t(locale, "catalog.metaDesc"),
-    alternates: { canonical: "/catalog" },
+    alternates: pageAlternates(locale, "/catalog"),
   };
 }
 
@@ -51,15 +52,15 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
     <div className="relative">
       <JsonLd
         data={breadcrumbJsonLd([
-          { name: crumbs.home, path: "/" },
-          { name: crumbs.archive, path: "/catalog" },
+          { name: crumbs.home, path: localePath(locale, "/") },
+          { name: crumbs.archive, path: localePath(locale, "/catalog") },
         ])}
       />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-gradient-to-b from-lilac-soft/70 via-cream to-transparent" />
 
       <div className="wrap relative pt-10 md:pt-14">
         <nav aria-label={t(locale, "breadcrumb.aria")} className="flex items-center gap-2 text-xs text-ink-soft">
-          <Link href="/" className="transition hover:text-plum">
+          <Link href={localePath(locale, "/")} className="transition hover:text-plum">
             {t(locale, "breadcrumb.home")}
           </Link>
           <span className="text-plum/30">/</span>
@@ -112,7 +113,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
               <p className="mx-auto mt-2 max-w-sm text-sm leading-7 text-ink-soft">
                 {t(locale, "catalog.emptyDesc")}
               </p>
-              <Link href="/catalog" className="btn btn-ghost btn-sm mt-6">
+              <Link href={localePath(locale, "/catalog")} className="btn btn-ghost btn-sm mt-6">
                 {t(locale, "catalog.emptyCta")}
               </Link>
             </div>

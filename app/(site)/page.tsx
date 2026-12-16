@@ -8,19 +8,21 @@ import { Reveal } from "@/components/reveal";
 import { faqJsonLd, JsonLd, websiteJsonLd } from "@/components/structured-data";
 import { Tilt } from "@/components/tilt";
 import { formatNumber } from "@/lib/format";
-import { localizeSettings, t } from "@/lib/i18n";
+import { localizeSettings, localePath, t } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/i18n/category-label";
 import { getLocale } from "@/lib/locale";
 import { getArchiveStats, getCategories, listProducts } from "@/lib/products";
 import { getSettings } from "@/lib/settings";
 import { getHomeStats } from "@/lib/home-stats";
 import { parseHeroSlides } from "@/lib/site-settings";
+import { pageAlternates } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return { alternates: pageAlternates(locale, "/") };
+}
 
 const CATEGORY_WASH: Record<string, string> = {
   کیک: "from-lilac/25 via-blush/40 to-white",
@@ -85,7 +87,7 @@ export default async function HomePage() {
             </p>
 
             <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link href="/catalog" className="btn btn-primary">
+              <Link href={localePath(locale, "/catalog")} className="btn btn-primary">
                 {t(locale, "home.ctaArchive")}
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M19 12H5" />
@@ -149,7 +151,7 @@ export default async function HomePage() {
               )}
             </div>
             <Link
-              href="/catalog"
+              href={localePath(locale, "/catalog")}
               className="group inline-flex items-center gap-2 text-sm font-medium text-plum"
             >
               {t(locale, "home.allProducts")}
@@ -195,7 +197,7 @@ export default async function HomePage() {
                 return (
                   <Link
                     key={category.category}
-                    href={`/catalog?category=${encodeURIComponent(category.category)}`}
+                    href={localePath(locale, `/catalog?category=${encodeURIComponent(category.category)}`)}
                     className={`group relative overflow-hidden rounded-3xl border border-white/70 bg-gradient-to-br ${wash} p-5 transition duration-500 hover:-translate-y-1 hover:shadow-[0_24px_45px_-30px_rgba(74,18,70,0.5)]`}
                   >
                     <span className="font-display text-lg italic text-plum/50">{categoryLabel(category.category, locale)}</span>
@@ -318,7 +320,7 @@ export default async function HomePage() {
                   {t(locale, "home.cookitoDesc")}
                 </p>
               </div>
-              <Link href="/cookito" className="btn btn-primary">
+              <Link href={localePath(locale, "/cookito")} className="btn btn-primary">
                 {t(locale, "home.cookitoCta")}
               </Link>
             </div>
@@ -339,7 +341,7 @@ export default async function HomePage() {
                   </h2>
                 </div>
                 <Link
-                  href="/catalog?status=archived"
+                  href={localePath(locale, "/catalog?status=archived")}
                   className="group inline-flex items-center gap-2 text-sm font-medium text-plum"
                 >
                   {t(locale, "home.vaultAll")}
@@ -379,7 +381,7 @@ export default async function HomePage() {
               <h2 className="mx-auto mt-4 max-w-xl text-[1.7rem] leading-[1.5] text-cream md:text-[2.2rem]">
                 {t(locale, "home.closingTitle")}
               </h2>
-              <Link href="/catalog" className="btn btn-primary mt-8">
+              <Link href={localePath(locale, "/catalog")} className="btn btn-primary mt-8">
                 {t(locale, "home.closingCta")}
               </Link>
             </div>

@@ -3,21 +3,22 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { t, type Locale } from "@/lib/i18n";
+import { localePath, splitLocalePath, t, type Locale } from "@/lib/i18n";
 import { BrandWordmark } from "./brand-wordmark";
 import { LocaleSwitcher } from "./locale-switcher";
 import { ThemeToggle } from "./theme-toggle";
 
 export function SiteHeader({ brandName, locale }: { brandName: string; locale: Locale }) {
   const pathname = usePathname();
+  const { path } = splitLocalePath(pathname);
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   const navLinks = [
-    { href: "/", label: t(locale, "nav.home") },
-    { href: "/catalog", label: t(locale, "nav.archive") },
-    { href: "/cookito", label: t(locale, "nav.cookito") },
-    { href: "/#atelier", label: t(locale, "nav.about") },
+    { base: "/", href: localePath(locale, "/"), label: t(locale, "nav.home") },
+    { base: "/catalog", href: localePath(locale, "/catalog"), label: t(locale, "nav.archive") },
+    { base: "/cookito", href: localePath(locale, "/cookito"), label: t(locale, "nav.cookito") },
+    { base: "/#atelier", href: localePath(locale, "/#atelier"), label: t(locale, "nav.about") },
   ];
 
   useEffect(() => {
@@ -31,9 +32,9 @@ export function SiteHeader({ brandName, locale }: { brandName: string; locale: L
     setOpen(false);
   }, [pathname]);
 
-  const isActive = (href: string) => {
-    if (href.includes("#")) return false;
-    return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  const isActive = (base: string) => {
+    if (base.includes("#")) return false;
+    return base === "/" ? path === "/" : path.startsWith(base);
   };
 
   return (
@@ -45,7 +46,7 @@ export function SiteHeader({ brandName, locale }: { brandName: string; locale: L
       }`}
     >
       <div className="wrap flex h-[78px] items-center justify-between gap-3">
-        <Link href="/" className="group flex items-center gap-3" aria-label={t(locale, "brand.homeAria")}>
+        <Link href={localePath(locale, "/")} className="group flex items-center gap-3" aria-label={t(locale, "brand.homeAria")}>
           <img
             src="/brand/dey-logo-256.webp"
             alt={t(locale, "brand.logoAlt")}
@@ -66,22 +67,18 @@ export function SiteHeader({ brandName, locale }: { brandName: string; locale: L
             <Link
               key={link.href}
               href={link.href}
-              className={`relative py-2 text-[0.9rem] font-medium transition-colors hover:text-plum ${
-                isActive(link.href) ? "text-plum" : "text-ink-soft"
-              }`}
+              className={`relative py-2 text-[0.9rem] font-medium transition-colors hover:text-plum $              {isActive(link.base) ? "text-plum" : "text-ink-soft"}`}
             >
               {link.label}
               <span
-                className={`absolute inset-x-0 -bottom-0.5 h-px origin-right bg-plum transition-transform duration-300 ${
-                  isActive(link.href) ? "scale-x-100" : "scale-x-0"
-                }`}
+                className={`absolute inset-x-0 -bottom-0.5 h-px origin-right bg-plum transition-transform duration-300 $                {isActive(link.base) ? "scale-x-100" : "scale-x-0"}`}
               />
             </Link>
           ))}
         </nav>
 
         <div className="flex items-center gap-2">
-          <Link href="/catalog" className="btn btn-primary btn-sm hidden sm:inline-flex">
+          <Link href={localePath(locale, "/catalog")} className="btn btn-primary btn-sm hidden sm:inline-flex">
             {t(locale, "nav.viewArchive")}
           </Link>
           <LocaleSwitcher locale={locale} />
@@ -124,7 +121,7 @@ export function SiteHeader({ brandName, locale }: { brandName: string; locale: L
                 {link.label}
               </Link>
             ))}
-            <Link href="/catalog" className="btn btn-primary mt-4">
+            <Link href={localePath(locale, "/catalog")} className="btn btn-primary mt-4">
               {t(locale, "nav.viewArchive")}
             </Link>
           </nav>

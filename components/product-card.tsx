@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Tilt } from "@/components/tilt";
 import { formatDate } from "@/lib/format";
-import { t, type Locale } from "@/lib/i18n";
+import { localePath, t, type Locale } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/i18n/category-label";
 import { localizedProductText } from "@/lib/i18n/catalog-data";
 import { SEED_PRODUCTS } from "@/lib/seed-data";
@@ -20,7 +20,7 @@ export function ProductCard({ product, eager = false, locale = "fa" }: ProductCa
   const text = localizedProductText(product, seed, locale);
 
   return (
-    <Link href={`/products/${product.slug}`} className="group block">
+    <Link href={localePath(locale, `/products/${product.slug}`)} className="group block">
       <Tilt className="rounded-[26px]" max={9}>
         <div className="relative aspect-4/5 overflow-hidden rounded-[26px] border border-plum/8 bg-lilac-soft shadow-[0_20px_45px_-38px_rgba(74,18,70,0.5)]">
         {cover ? (

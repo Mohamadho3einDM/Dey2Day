@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { localizeSettings, t } from "@/lib/i18n";
+import { localizeSettings, localePath, t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { getSettings } from "@/lib/settings";
+import { pageAlternates } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t(locale, "privacy.metaTitle"),
     description: t(locale, "privacy.metaDesc"),
-    alternates: { canonical: "/privacy" },
+    alternates: pageAlternates(locale, "/privacy"),
   };
 }
 
@@ -38,7 +39,7 @@ export default async function PrivacyPage() {
 
       <div className="wrap relative pt-10 md:pt-14">
         <nav aria-label={t(locale, "breadcrumb.aria")} className="flex items-center gap-2 text-xs text-ink-soft">
-          <Link href="/" className="transition hover:text-plum">
+          <Link href={localePath(locale, "/")} className="transition hover:text-plum">
             {t(locale, "breadcrumb.home")}
           </Link>
           <span className="text-plum/30">/</span>

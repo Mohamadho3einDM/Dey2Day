@@ -1,4 +1,4 @@
-import { t, type Locale } from "@/lib/i18n";
+import { localePath, t, type Locale } from "@/lib/i18n";
 import { parseContacts, parsePartyPacks, type SiteSettings } from "@/lib/site-settings";
 import { PartyPackSlider } from "./party-pack-slider";
 import { Reveal } from "./reveal";
@@ -12,7 +12,7 @@ export function PartyPacks({ settings, locale = "fa" }: { settings: SiteSettings
   const firstContact = parseContacts(settings.contacts)[0];
   const orderHref =
     firstContact?.whatsapp ||
-    (settings.email ? `mailto:${settings.email}` : "/catalog");
+    (settings.email ? `mailto:${settings.email}` : localePath(locale, "/catalog"));
 
   return (
     <section id="packs" className="wrap scroll-mt-28 py-14 md:py-20">
@@ -67,7 +67,7 @@ export function PartyPacks({ settings, locale = "fa" }: { settings: SiteSettings
               >
                 {t(locale, "packs.order")}
               </a>
-              <a href="/catalog" className="btn btn-ghost">
+              <a href={localePath(locale, "/catalog")} className="btn btn-ghost">
                 {t(locale, "packs.browse")}
               </a>
             </div>

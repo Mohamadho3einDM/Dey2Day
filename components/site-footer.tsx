@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BrandWordmark } from "./brand-wordmark";
 import { faDigits, telHref } from "@/lib/format";
-import { t, type Locale } from "@/lib/i18n";
+import { localePath, t, type Locale } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/i18n/category-label";
 import { parseContacts, parseEmails, parsePartyPacks, type SiteSettings } from "@/lib/site-settings";
 
@@ -63,7 +63,7 @@ export function SiteFooter({
       <div className="wrap relative py-16">
         <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1fr]">
           <div>
-            <Link href="/" className="flex items-center gap-3" aria-label="Dey2day">
+            <Link href={localePath(locale, "/")} className="flex items-center gap-3" aria-label="Dey2day">
               <img
                 src="/brand/dey-logo-256.webp"
                 alt={t(locale, "brand.logoAlt")}
@@ -106,14 +106,14 @@ export function SiteFooter({
             <h3 className="text-sm font-semibold text-cream">{t(locale, "footer.archiveTitle")}</h3>
             <ul className="mt-5 space-y-3 text-sm text-cream/60">
               <li>
-                <Link href="/catalog" className="transition hover:text-lilac">
+                <Link href={localePath(locale, "/catalog")} className="transition hover:text-lilac">
                   {t(locale, "footer.allProducts")}
                 </Link>
               </li>
               {categories.map((category) => (
                 <li key={category}>
                   <Link
-                    href={`/catalog?category=${encodeURIComponent(category)}`}
+                    href={localePath(locale, `/catalog?category=${encodeURIComponent(category)}`)}
                     className="transition hover:text-lilac"
                   >
                     {categoryLabel(category, locale)}
@@ -121,7 +121,7 @@ export function SiteFooter({
                 </li>
               ))}
               <li>
-                <Link href="/catalog?status=archived" className="transition hover:text-lilac">
+                <Link href={localePath(locale, "/catalog?status=archived")} className="transition hover:text-lilac">
                   {t(locale, "footer.archivedRecipes")}
                 </Link>
               </li>
@@ -169,7 +169,7 @@ export function SiteFooter({
                 </li>
               ))}
               <li>
-                <Link href="/privacy" className="transition hover:text-lilac">
+                <Link href={localePath(locale, "/privacy")} className="transition hover:text-lilac">
                   {t(locale, "footer.privacy")}
                 </Link>
               </li>

@@ -4,8 +4,9 @@ import { CookitoBuilder } from "@/components/cookito-builder";
 import { Reveal } from "@/components/reveal";
 import { breadcrumbJsonLd, breadcrumbLabels, JsonLd } from "@/components/structured-data";
 import { getCookitoConfig } from "@/lib/cookito";
-import { t } from "@/lib/i18n";
+import { localePath, t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
+import { pageAlternates } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t(locale, "cookito.metaTitle"),
     description: t(locale, "cookito.metaDesc"),
-    alternates: { canonical: "/cookito" },
+    alternates: pageAlternates(locale, "/cookito"),
   };
 }
 
@@ -28,15 +29,15 @@ export default async function CookitoPage() {
     <div className="relative">
       <JsonLd
         data={breadcrumbJsonLd([
-          { name: crumbs.home, path: "/" },
-          { name: crumbs.cookito, path: "/cookito" },
+          { name: crumbs.home, path: localePath(locale, "/") },
+          { name: crumbs.cookito, path: localePath(locale, "/cookito") },
         ])}
       />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-gradient-to-b from-lilac-soft/70 via-cream to-transparent" />
 
       <div className="wrap relative pt-10 md:pt-14">
         <nav aria-label={t(locale, "breadcrumb.aria")} className="flex items-center gap-2 text-xs text-ink-soft">
-          <Link href="/" className="transition hover:text-plum">
+          <Link href={localePath(locale, "/")} className="transition hover:text-plum">
             {t(locale, "breadcrumb.home")}
           </Link>
           <span className="text-plum/30">/</span>

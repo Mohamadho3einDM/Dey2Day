@@ -5,14 +5,14 @@ import { ProductGallery } from "@/components/product-gallery";
 import { Reveal } from "@/components/reveal";
 import { breadcrumbJsonLd, JsonLd } from "@/components/structured-data";
 import { formatDate, formatNumber } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { localePath, t } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/i18n/category-label";
 import { localizedProductText } from "@/lib/i18n/catalog-data";
 import { SEED_PRODUCTS } from "@/lib/seed-data";
 import { getLocale } from "@/lib/locale";
 import { getProductBySlug } from "@/lib/products";
 import { richTextToPlain } from "@/lib/sanitize";
-import { absoluteUrl } from "@/lib/site-url";
+import { absoluteUrl, pageAlternates } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
@@ -36,11 +36,11 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   return {
     title: text.title,
     description,
-    alternates: { canonical: path },
+    alternates: pageAlternates(locale, path),
     openGraph: {
       title: `${text.title} | Dey2day`,
       description,
-      url: path,
+      url: absoluteUrl(localePath(locale, path)),
       images: image ? [{ url: image, alt: text.title }] : undefined,
     },
   };
@@ -77,7 +77,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     "@type": "Product",
     name: text.title,
     description: plainDescription,
-    url: absoluteUrl(path),
+    url: absoluteUrl(localePath(locale, path)),
     ...(images.length > 0 ? { image: images } : {}),
     category: categoryName,
     ...(product.sku ? { sku: product.sku } : {}),
@@ -86,10 +86,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
   };
 
   const breadcrumbJson = breadcrumbJsonLd([
-    { name: t(locale, "breadcrumb.home"), path: "/" },
-    { name: t(locale, "breadcrumb.archive"), path: "/catalog" },
-    { name: categoryName, path: `/catalog?category=${encodeURIComponent(product.category)}` },
-    { name: text.title, path },
+    { name: t(locale, "breadcrumb.home"), path: localePath(locale, "/") },
+    { name: t(locale, "breadcrumb.archive"), path: localePath(locale, "/catalog") },
+    { name: categoryName, path: localePath(locale, `/catalog?category=${encodeURIComponent(product.category)}`) },
+    { name: text.title, path: localePath(locale, path) },
   ]);
 
   return (
@@ -100,16 +100,16 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
       <div className="wrap relative pt-8">
         <nav aria-label={t(locale, "breadcrumb.aria")} className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
-          <Link href="/" className="transition hover:text-plum">
+          <Link href={localePath(locale, "/")} className="transition hover:text-plum">
             {t(locale, "breadcrumb.home")}
           </Link>
           <span className="text-plum/30">/</span>
-          <Link href="/catalog" className="transition hover:text-plum">
+          <Link href={localePath(locale, "/catalog")} className="transition hover:text-plum">
             {t(locale, "breadcrumb.archive")}
           </Link>
           <span className="text-plum/30">/</span>
           <Link
-            href={`/catalog?category=${encodeURIComponent(product.category)}`}
+            href={localePath(locale, `/catalog?category=${encodeURIComponent(product.category)}`)}
             className="transition hover:text-plum"
           >
             {categoryLabel(product.category, locale)}
@@ -128,7 +128,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           <Reveal delay={100}>
             <div className="flex flex-wrap items-center gap-2">
               <Link
-                href={`/catalog?category=${encodeURIComponent(product.category)}`}
+                href={localePath(locale, `/catalog?category=${encodeURIComponent(product.category)}`)}
                 className="rounded-full border border-plum/15 bg-white/70 px-3.5 py-1.5 text-[0.72rem] font-medium text-plum-deep transition hover:border-plum/40"
               >
                 {categoryLabel(product.category, locale)}
@@ -319,7 +319,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         </div>
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 pb-4">
-          <Link href="/catalog" className="btn btn-ghost btn-sm">
+          <Link href={localePath(locale, "/catalog")} className="btn btn-ghost btn-sm">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M5 12h14" />
               <path d="m13 6 6 6-6 6" />
@@ -327,7 +327,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             {t(locale, "product.backToArchive")}
           </Link>
           <Link
-            href={`/catalog?category=${encodeURIComponent(product.category)}`}
+            href={localePath(locale, `/catalog?category=${encodeURIComponent(product.category)}`)}
             className="text-sm text-plum transition hover:text-plum-deep"
           >
             {t(locale, "product.otherInCategory", { category: categoryLabel(product.category, locale) })}

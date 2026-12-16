@@ -1,12 +1,20 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { LOCALES, LOCALE_COOKIE, LOCALE_META, t, type Locale } from "@/lib/i18n";
+import {
+  LOCALES,
+  LOCALE_META,
+  localePath,
+  splitLocalePath,
+  t,
+  type Locale,
+} from "@/lib/i18n";
 
 /**
- * One-click language switch. The choice is stored in a cookie so the server
- * renders the next page (and every later visit) in that language.
+ * One-click language switch. Each language has its own URL (`/` for Persian,
+ * `/en/...`, `/ar/...`), so switching navigates to the same page in the
+ * chosen language and keeps the query string.
  */
 export function LocaleSwitcher({
   locale,
@@ -16,6 +24,7 @@ export function LocaleSwitcher({
   className?: string;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [current, setCurrent] = useState(locale);
   const [pending, startTransition] = useTransition();
 
@@ -26,13 +35,12 @@ export function LocaleSwitcher({
   const change = (next: Locale) => {
     if (next === current) return;
 
-    const meta = LOCALE_META[next];
-    document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
-    // Flip direction straight away so the page does not jump after the refresh.
-    document.documentElement.lang = meta.htmlLang;
-    document.documentElement.dir = meta.dir;
     setCurrent(next);
-    startTransition(() => router.refresh());
+    const { path } = splitLocalePath(pathname);
+    const search = window.location.search;
+    startTransition(() => {
+      router.push(`${localePath(next, path)}${search}`);
+    });
   };
 
   return (

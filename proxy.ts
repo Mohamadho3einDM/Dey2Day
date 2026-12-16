@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 
 /**
  * Security headers on every response.
@@ -35,17 +36,35 @@ function contentSecurityPolicy(nonce: string): string {
   ].join("; ");
 }
 
-export function proxy(request: NextRequest) {
-  const nonce = Buffer.from(randomUUID()).toString("base64");
-  const csp = contentSecurityPolicy(nonce);
+/** Localized site routes: Persian at the root, English at /en, Arabic at /ar. */
+function isSitePath(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/catalog" ||
+    pathname.startsWith("/catalog/") ||
+    pathname === "/cookito" ||
+    pathname.startsWith("/cookito/") ||
+    pathname === "/privacy" ||
+    pathname === "/products" ||
+    pathname.startsWith("/products/")
+  );
+}
 
-  // The request copy carries the CSP and nonce into rendering, which is
-  // how Next.js learns the nonce and stamps its own scripts with it.
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("x-nonce", nonce);
-  requestHeaders.set("Content-Security-Policy", csp);
+/**
+ * Reads a language prefix from the URL. `/en/catalog` becomes
+ * `{ locale: "en", path: "/catalog" }`; an unprefixed path stays Persian.
+ */
+function readLocalePrefix(pathname: string): { locale: Locale | null; path: string } {
+  for (const locale of ["en", "ar"] as const) {
+    const prefix = `/${locale}`;
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
+      return { locale, path: pathname.slice(prefix.length) || "/" };
+    }
+  }
+  return { locale: null, path: pathname };
+}
 
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+function setSecurityHeaders(response: NextResponse, csp: string) {
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
@@ -58,6 +77,53 @@ export function proxy(request: NextRequest) {
     "Strict-Transport-Security",
     "max-age=31536000; includeSubDomains",
   );
+}
+
+export function proxy(request: NextRequest) {
+  const nonce = Buffer.from(randomUUID()).toString("base64");
+  const csp = contentSecurityPolicy(nonce);
+  const { pathname } = request.nextUrl;
+
+  // `/fa/...` is not a real URL: Persian lives at the root.
+  if (pathname === "/fa" || pathname.startsWith("/fa/")) {
+    const rest = pathname.slice(3) || "/";
+    if (isSitePath(rest)) {
+      const url = request.nextUrl.clone();
+      url.pathname = rest;
+      return NextResponse.redirect(url, 308);
+    }
+  }
+
+  let locale: Locale = DEFAULT_LOCALE;
+  let rewriteTo: string | null = null;
+
+  const prefixed = readLocalePrefix(pathname);
+  if (prefixed.locale && isSitePath(prefixed.path)) {
+    // Keep the browser URL (`/en/catalog`) and render the root route in
+    // the requested language, told apart by the `x-locale` header.
+    locale = prefixed.locale;
+    rewriteTo = `${prefixed.path}${request.nextUrl.search}`;
+  } else if (!prefixed.locale) {
+    // Proxy runs again on the internal rewrite; keep the language set on
+    // the first pass instead of falling back to Persian.
+    const forwarded = request.headers.get("x-locale");
+    if (isLocale(forwarded)) locale = forwarded;
+  }
+
+  // The request copy carries the CSP, nonce and language into rendering,
+  // which is how Next.js learns the nonce and stamps its own scripts, and
+  // how server components know which language to render.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("x-locale", locale);
+  requestHeaders.set("Content-Security-Policy", csp);
+
+  const response = rewriteTo
+    ? NextResponse.rewrite(new URL(rewriteTo, request.url), {
+        request: { headers: requestHeaders },
+      })
+    : NextResponse.next({ request: { headers: requestHeaders } });
+  setSecurityHeaders(response, csp);
   return response;
 }
 
