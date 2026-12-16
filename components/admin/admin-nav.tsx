@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import type { Permission } from "@/lib/permissions";
 
 interface NavLink {
@@ -312,6 +313,20 @@ function isActive(pathname: string, link: NavLink): boolean {
 
 export function AdminNav({ compact = false, allowed, isOwner }: AdminNavProps) {
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
 
   const visible = (link: NavLink): boolean => {
     if (link.ownerOnly && !isOwner) return false;
@@ -319,59 +334,24 @@ export function AdminNav({ compact = false, allowed, isOwner }: AdminNavProps) {
     return true;
   };
 
-  if (compact) {
-    const primary = GROUPS.flatMap((group) => group.links)
-      .filter((link) => link.primary)
-      .filter(visible);
-    return (
-      <nav className="flex items-center gap-1" aria-label="ناوبری پنل مدیریت">
-        {primary.map((link) => {
-          const active = isActive(pathname, link);
-          return (
-            <Link
-              key={link.href}
-              href={link.href}
-              aria-label={link.label}
-              title={link.label}
-              className={`grid h-9 w-9 place-items-center rounded-xl transition ${
-                active ? "bg-plum text-white" : "text-ink-soft hover:bg-white hover:text-plum"
-              }`}
-            >
-              <svg
-                width="17"
-                height="17"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                {link.icon}
-              </svg>
-            </Link>
-          );
-        })}
-      </nav>
-    );
-  }
+  const groups = GROUPS.map((group) => ({
+    title: group.title,
+    links: group.links.filter(visible),
+  })).filter((group) => group.links.length > 0);
 
-  return (
+  const list = (onNavigate?: () => void) => (
     <nav className="flex flex-col gap-5" aria-label="ناوبری پنل مدیریت">
-      {GROUPS.map((group) => {
-        const links = group.links.filter(visible);
-        if (links.length === 0) return null;
-        return (
+      {groups.map((group) => (
         <div key={group.title}>
           <p className="px-3.5 text-[0.6rem] tracking-[0.22em] text-ink-soft/50">{group.title}</p>
           <div className="mt-2 flex flex-col gap-1">
-            {links.map((link) => {
+            {group.links.map((link) => {
               const active = isActive(pathname, link);
               return (
                 <Link
                   key={link.href}
                   href={link.href}
+                  onClick={onNavigate}
                   className={`group flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-[0.84rem] font-medium transition ${
                     active
                       ? "bg-plum text-white shadow-[0_12px_24px_-18px_rgba(128,0,128,0.9)]"
@@ -398,8 +378,65 @@ export function AdminNav({ compact = false, allowed, isOwner }: AdminNavProps) {
             })}
           </div>
         </div>
-        );
-      })}
+      ))}
     </nav>
   );
+
+  if (compact) {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="grid h-9 w-9 place-items-center rounded-xl border border-plum/15 bg-white/70 text-plum-deep transition hover:bg-white lg:hidden"
+          aria-label="باز کردن منوی پنل مدیریت"
+          aria-expanded={open}
+          aria-controls="admin-mobile-menu"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M4 7h16" />
+            <path d="M4 12h16" />
+            <path d="M4 17h16" />
+          </svg>
+        </button>
+
+        {open && (
+          <div
+            id="admin-mobile-menu"
+            className="fixed inset-0 z-[60] lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="منوی پنل مدیریت"
+          >
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="absolute inset-0 bg-plum-deep/30 backdrop-blur-sm"
+              aria-label="بستن منو"
+            />
+            <div className="absolute inset-y-0 end-0 flex w-[86vw] max-w-[300px] flex-col bg-[#fbf8f5] shadow-[0_24px_60px_-20px_rgba(74,18,70,0.45)]">
+              <div className="flex items-center justify-between border-b border-plum/10 px-4 py-3">
+                <span className="font-display text-lg text-plum-deep">
+                  Dey<span className="text-lilac">2</span>day
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="grid h-9 w-9 place-items-center rounded-xl border border-plum/15 bg-white/70 text-plum-deep"
+                  aria-label="بستن منو"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-4">{list(() => setOpen(false))}</div>
+            </div>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  return list();
 }
