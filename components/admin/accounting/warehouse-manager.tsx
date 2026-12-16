@@ -159,7 +159,7 @@ export function WarehouseManager({
   }
 
   async function removeItem(item: WarehouseItem) {
-    if (!window.confirm(`کالای «${item.name}» از انبار حذف شود؟`)) return;
+    if (!window.confirm(`کالای «${item.name}» با همهٔ گردش‌هایش از انبار حذف شود؟`)) return;
     setError(null);
     setNotice(null);
     setBusy(true);

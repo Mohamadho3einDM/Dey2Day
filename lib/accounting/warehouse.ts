@@ -252,7 +252,10 @@ export async function updateWarehouseItem(
   return { ok: true, value: item };
 }
 
-/** An item with movements is kept for the ledger; the owner can turn it off. */
+/**
+ * Removes an item together with its own ledger rows and product links
+ * (the foreign keys cascade). Invoices and expenses keep their own records.
+ */
 export async function deleteWarehouseItem(id: string): Promise<WarehouseResult<null>> {
   const db = await getDb();
   return db.withTransaction(async (tx) => {
@@ -261,17 +264,6 @@ export async function deleteWarehouseItem(id: string): Promise<WarehouseResult<n
       .bind(id)
       .first<{ id: string }>();
     if (!item) return { ok: false, error: "کالای انبار پیدا نشد.", status: 404 } as const;
-    const used = await tx
-      .prepare("SELECT COUNT(*) AS n FROM warehouse_movements WHERE item_id = ?")
-      .bind(id)
-      .first<{ n: number }>();
-    if (Number(used?.n ?? 0) > 0) {
-      return {
-        ok: false,
-        error: "این کالا گردش ثبت‌شده دارد و حذف نمی‌شود؛ می‌توانید غیرفعالش کنید.",
-        status: 409,
-      } as const;
-    }
     await tx.prepare("DELETE FROM warehouse_items WHERE id = ?").bind(id).run();
     return { ok: true, value: null } as const;
   });
