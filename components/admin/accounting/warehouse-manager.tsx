@@ -8,6 +8,7 @@ import type {
   WarehouseItem,
   WarehouseMovement,
   WarehouseProductLink,
+  WarehouseStorage,
 } from "@/lib/accounting/types";
 import { formatQuantity } from "@/lib/accounting/utils";
 
@@ -48,6 +49,10 @@ export function WarehouseManager({
 }: WarehouseManagerProps) {
   const router = useRouter();
 
+  // Which store is on screen: non-refrigerated or refrigerated.
+  const [storage, setStorage] = useState<WarehouseStorage>("dry");
+  const storageLabel = storage === "cold" ? "انبار یخچالی" : "انبار غیر یخچالی";
+
   // Item form (new or edit).
   const [editingId, setEditingId] = useState("");
   const [name, setName] = useState("");
@@ -75,24 +80,37 @@ export function WarehouseManager({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const storageItems = useMemo(
+    () => items.filter((item) => item.storage === storage),
+    [items, storage],
+  );
+  const storageMovements = useMemo(
+    () => movements.filter((row) => row.storage === storage),
+    [movements, storage],
+  );
+  const storageLinks = useMemo(
+    () => links.filter((link) => link.storage === storage),
+    [links, storage],
+  );
+
   const itemOptions = useMemo(
-    () => items.map((item) => ({ id: item.id, label: `${item.name} (${item.unit}) — موجودی: ${faNumber(item.stock)}` })),
-    [items],
+    () => storageItems.map((item) => ({ id: item.id, label: `${item.name} (${item.unit}) — موجودی: ${faNumber(item.stock)}` })),
+    [storageItems],
   );
 
   const linksByItem = useMemo(() => {
     const map = new Map<string, WarehouseProductLink[]>();
-    for (const link of links) {
+    for (const link of storageLinks) {
       const list = map.get(link.itemId) ?? [];
       list.push(link);
       map.set(link.itemId, list);
     }
     return map;
-  }, [links]);
+  }, [storageLinks]);
 
   const visibleMovements = useMemo(() => {
     const q = qText.trim().toLowerCase();
-    return movements.filter((row) => {
+    return storageMovements.filter((row) => {
       if (qItem && row.itemId !== qItem) return false;
       if (qDirection && row.direction !== qDirection) return false;
       if (!q) return true;
@@ -107,9 +125,25 @@ export function WarehouseManager({
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [movements, qText, qItem, qDirection]);
+  }, [storageMovements, qText, qItem, qDirection]);
 
-  const linkItem = items.find((item) => item.id === linkItemId) ?? null;
+  const linkItem = storageItems.find((item) => item.id === linkItemId) ?? null;
+
+  function switchStorage(next: WarehouseStorage) {
+    if (next === storage) return;
+    setStorage(next);
+    setEditingId("");
+    setName("");
+    setUnit("عدد");
+    setNote("");
+    setIsActive(true);
+    setMovItemId("");
+    setLinkItemId("");
+    setLinkRows({});
+    setQItem("");
+    setError(null);
+    setNotice(null);
+  }
 
   const startEdit = (item: WarehouseItem) => {
     setEditingId(item.id);
@@ -140,7 +174,7 @@ export function WarehouseManager({
         {
           method: editingId ? "PATCH" : "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name, unit, note, isActive }),
+          body: JSON.stringify({ storage, name, unit, note, isActive }),
         },
       );
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -148,7 +182,7 @@ export function WarehouseManager({
         setError(data?.error ?? "ثبت کالای انبار ناموفق بود.");
         return;
       }
-      setNotice(editingId ? "کالا ویرایش شد." : "کالا به انبار اضافه شد.");
+      setNotice(editingId ? "کالا ویرایش شد." : `کالا به ${storageLabel} اضافه شد.`);
       resetItemForm();
       router.refresh();
     } catch {
@@ -285,10 +319,26 @@ export function WarehouseManager({
     }
   }
 
-  const negativeCount = items.filter((item) => item.stock < 0).length;
+  const negativeCount = storageItems.filter((item) => item.stock < 0).length;
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap gap-2">
+        {(["dry", "cold"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            onClick={() => switchStorage(option)}
+            className={`rounded-full px-4 py-2 text-[0.78rem] font-medium transition ${
+              storage === option
+                ? "bg-plum text-white"
+                : "border border-plum/15 bg-white/70 text-plum-deep hover:border-plum/40"
+            }`}
+          >
+            {option === "cold" ? "انبار یخچالی" : "انبار غیر یخچالی"}
+          </button>
+        ))}
+      </div>
       {error && (
         <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[0.8rem] text-red-700">
           {error}
@@ -302,12 +352,12 @@ export function WarehouseManager({
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-3xl border border-plum/10 bg-white/80 p-4">
-          <p className="text-[0.7rem] text-ink-soft">تعداد کالاها</p>
-          <p className="mt-2 text-xl font-semibold text-plum-deep">{faNumber(items.length)}</p>
+          <p className="text-[0.7rem] text-ink-soft">تعداد کالاها ({storageLabel})</p>
+          <p className="mt-2 text-xl font-semibold text-plum-deep">{faNumber(storageItems.length)}</p>
         </div>
         <div className="rounded-3xl border border-plum/10 bg-white/80 p-4">
-          <p className="text-[0.7rem] text-ink-soft">کل گردش ثبت‌شده</p>
-          <p className="mt-2 text-xl font-semibold text-plum-deep">{faNumber(movements.length)}</p>
+          <p className="text-[0.7rem] text-ink-soft">کل گردش ثبت‌شده ({storageLabel})</p>
+          <p className="mt-2 text-xl font-semibold text-plum-deep">{faNumber(storageMovements.length)}</p>
         </div>
         <div className="rounded-3xl border border-plum/10 bg-white/80 p-4">
           <p className="text-[0.7rem] text-ink-soft">کالاهای با موجودی منفی</p>
@@ -319,7 +369,7 @@ export function WarehouseManager({
         <section className="rounded-3xl border border-plum/10 bg-white/80 p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-plum-deep">
-              {editingId ? "ویرایش کالای انبار" : "کالای جدید انبار"}
+              {editingId ? `ویرایش کالای ${storageLabel}` : `کالای جدید — ${storageLabel}`}
             </h2>
             {editingId && (
               <button type="button" onClick={resetItemForm} className="text-[0.72rem] text-plum hover:underline">
@@ -380,7 +430,7 @@ export function WarehouseManager({
         </section>
 
         <section className="rounded-3xl border border-plum/10 bg-white/80 p-5">
-          <h2 className="text-sm font-semibold text-plum-deep">ثبت ورود / خروج دستی</h2>
+          <h2 className="text-sm font-semibold text-plum-deep">ثبت ورود / خروج دستی — {storageLabel}</h2>
           <p className="mt-1 text-[0.7rem] leading-5 text-ink-soft">
             مثلاً خروج شکر یا آرد برای پخت، یا ورود اولیهٔ موجودی. خرید مواد را می‌شود همین‌جا
             یا از دکمهٔ «هزینه‌ها» ثبت کرد.
@@ -453,11 +503,11 @@ export function WarehouseManager({
 
       <section className="overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
         <div className="border-b border-plum/8 px-5 py-4">
-          <h2 className="text-sm font-semibold text-plum-deep">موجودی انبار</h2>
+          <h2 className="text-sm font-semibold text-plum-deep">موجودی {storageLabel}</h2>
         </div>
-        {items.length === 0 ? (
+        {storageItems.length === 0 ? (
           <p className="px-5 py-10 text-center text-sm text-ink-soft">
-            هنوز کالایی در انبار تعریف نشده است.
+            هنوز کالایی در {storageLabel} تعریف نشده است.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -474,7 +524,7 @@ export function WarehouseManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-plum/6 text-[0.8rem]">
-                {items.map((item) => {
+                {storageItems.map((item) => {
                   const itemLinks = linksByItem.get(item.id) ?? [];
                   return (
                     <tr key={item.id} className={item.isActive ? "" : "opacity-60"}>
@@ -564,7 +614,7 @@ export function WarehouseManager({
               className="select"
             >
               <option value="">— انتخاب کنید —</option>
-              {items.map((item) => (
+              {storageItems.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name} ({item.unit})
                 </option>
@@ -629,7 +679,7 @@ export function WarehouseManager({
 
       <section className="overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-plum/8 px-5 py-4">
-          <h2 className="text-sm font-semibold text-plum-deep">جدول گردش انبار</h2>
+          <h2 className="text-sm font-semibold text-plum-deep">جدول گردش {storageLabel}</h2>
           <div className="flex flex-wrap items-center gap-2">
             <input
               value={qText}
@@ -645,7 +695,7 @@ export function WarehouseManager({
               aria-label="فیلتر کالا"
             >
               <option value="">همهٔ کالاها</option>
-              {items.map((item) => (
+              {storageItems.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
                 </option>

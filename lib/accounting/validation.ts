@@ -364,6 +364,7 @@ export function validateWarehouseItemInput(raw: unknown): Parsed<WarehouseItemIn
   return {
     ok: true,
     value: {
+      storage: data.storage === "cold" ? "cold" : "dry",
       name,
       unit,
       note: clampText(data.note, 500),

@@ -340,6 +340,8 @@ export interface ExpenseInput extends ChequeDetails {
 }
 
 export type WarehouseDirection = "in" | "out";
+/** Which store a warehouse row belongs to: refrigerated or not. */
+export type WarehouseStorage = "dry" | "cold";
 export type WarehouseMovementKind =
   | "purchase"
   | "sale"
@@ -351,6 +353,7 @@ export type WarehouseMovementKind =
 /** One item kept in the warehouse. Stock is the sum of its movements. */
 export interface WarehouseItem {
   id: string;
+  storage: WarehouseStorage;
   name: string;
   unit: string;
   note: string;
@@ -367,6 +370,7 @@ export interface WarehouseItem {
 }
 
 export interface WarehouseItemInput {
+  storage: WarehouseStorage;
   name: string;
   unit: string;
   note: string;
@@ -376,6 +380,7 @@ export interface WarehouseItemInput {
 /** One row of the stock ledger: an incoming or outgoing movement. */
 export interface WarehouseMovement {
   id: string;
+  storage: WarehouseStorage;
   itemId: string;
   itemName: string;
   direction: WarehouseDirection;
@@ -404,6 +409,7 @@ export interface WarehouseMovementInput {
 /** How much of a warehouse item one unit of a product uses up. */
 export interface WarehouseProductLink {
   id: string;
+  storage: WarehouseStorage;
   itemId: string;
   productId: string;
   productTitle: string;

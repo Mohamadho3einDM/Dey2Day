@@ -32,7 +32,7 @@ export default async function ExpensesPage() {
           today={todayIso()}
           warehouseItems={warehouseItems.map((item) => ({
             id: item.id,
-            name: item.name,
+            name: item.storage === "cold" ? `${item.name} (یخچالی)` : item.name,
             unit: item.unit,
             stock: item.stock,
           }))}

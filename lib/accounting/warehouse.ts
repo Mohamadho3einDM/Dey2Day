@@ -10,6 +10,7 @@ import type {
   WarehouseMovementInput,
   WarehouseMovementKind,
   WarehouseProductLink,
+  WarehouseStorage,
 } from "./types";
 import { todayIso } from "./utils";
 
@@ -51,11 +52,30 @@ interface LinkRow {
   qty_per_unit: number | string;
 }
 
-function mapItem(row: ItemRow): WarehouseItem {
+/**
+ * Each store has its own three tables with the same columns.
+ * The refrigerated store never shares a row with the non-refrigerated store.
+ */
+const TABLES: Record<WarehouseStorage, { items: string; movements: string; links: string }> = {
+  dry: {
+    items: "warehouse_items",
+    movements: "warehouse_movements",
+    links: "warehouse_product_links",
+  },
+  cold: {
+    items: "cold_warehouse_items",
+    movements: "cold_warehouse_movements",
+    links: "cold_warehouse_product_links",
+  },
+};
+const STORAGES: WarehouseStorage[] = ["dry", "cold"];
+
+function mapItem(row: ItemRow, storage: WarehouseStorage): WarehouseItem {
   const incoming = Number(row.incoming ?? 0);
   const outgoing = Number(row.outgoing ?? 0);
   return {
     id: row.id,
+    storage,
     name: row.name,
     unit: row.unit || "عدد",
     note: row.note ?? "",
@@ -69,9 +89,10 @@ function mapItem(row: ItemRow): WarehouseItem {
   };
 }
 
-function mapMovement(row: MovementRow): WarehouseMovement {
+function mapMovement(row: MovementRow, storage: WarehouseStorage): WarehouseMovement {
   return {
     id: row.id,
+    storage,
     itemId: row.item_id,
     itemName: row.item_name,
     direction: row.direction,
@@ -94,18 +115,23 @@ function mapMovement(row: MovementRow): WarehouseMovement {
 /** Every warehouse item with its current stock (incoming − outgoing). */
 export async function listWarehouseItems(): Promise<WarehouseItem[]> {
   const db = await getDb();
-  const { results } = await db
-    .prepare(
-      `SELECT i.id, i.name, i.unit, i.note, i.is_active, i.created_by_name, i.created_at, i.updated_at,
-              COALESCE(SUM(CASE WHEN m.direction = 'in' THEN m.quantity ELSE 0 END), 0) AS incoming,
-              COALESCE(SUM(CASE WHEN m.direction = 'out' THEN m.quantity ELSE 0 END), 0) AS outgoing
-         FROM warehouse_items i
-         LEFT JOIN warehouse_movements m ON m.item_id = i.id
-        GROUP BY i.id, i.name, i.unit, i.note, i.is_active, i.created_by_name, i.created_at, i.updated_at
-        ORDER BY i.name ASC`,
-    )
-    .all<ItemRow>();
-  return results.map(mapItem);
+  const results: WarehouseItem[] = [];
+  for (const storage of STORAGES) {
+    const t = TABLES[storage];
+    const { results: rows } = await db
+      .prepare(
+        `SELECT i.id, i.name, i.unit, i.note, i.is_active, i.created_by_name, i.created_at, i.updated_at,
+                COALESCE(SUM(CASE WHEN m.direction = 'in' THEN m.quantity ELSE 0 END), 0) AS incoming,
+                COALESCE(SUM(CASE WHEN m.direction = 'out' THEN m.quantity ELSE 0 END), 0) AS outgoing
+           FROM ${t.items} i
+           LEFT JOIN ${t.movements} m ON m.item_id = i.id
+          GROUP BY i.id, i.name, i.unit, i.note, i.is_active, i.created_by_name, i.created_at, i.updated_at
+          ORDER BY i.name ASC`,
+      )
+      .all<ItemRow>();
+    results.push(...rows.map((row) => mapItem(row, storage)));
+  }
+  return results.sort((a, b) => a.name.localeCompare(b.name, "fa"));
 }
 
 export interface WarehouseMovementFilters {
@@ -121,63 +147,99 @@ export async function listWarehouseMovements(
   filters: WarehouseMovementFilters = {},
 ): Promise<WarehouseMovement[]> {
   const db = await getDb();
-  const where: string[] = [];
-  const params: (string | number)[] = [];
+  const all: WarehouseMovement[] = [];
+  for (const storage of STORAGES) {
+    const table = TABLES[storage].movements;
+    const where: string[] = [];
+    const params: (string | number)[] = [];
 
-  if (filters.itemId) {
-    where.push("item_id = ?");
-    params.push(filters.itemId);
-  }
-  if (filters.direction && filters.direction !== "all") {
-    where.push("direction = ?");
-    params.push(filters.direction);
-  }
-  if (filters.from) {
-    where.push("occurred_at >= ?");
-    params.push(filters.from);
-  }
-  if (filters.to) {
-    where.push("occurred_at <= ?");
-    params.push(filters.to);
-  }
-  if (filters.q) {
-    where.push("(item_name LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\' OR ref_label LIKE ? ESCAPE '\\' OR created_by_name LIKE ? ESCAPE '\\')");
-    const like = `%${escapeLike(filters.q)}%`;
-    params.push(like, like, like, like);
-  }
+    if (filters.itemId) {
+      where.push("item_id = ?");
+      params.push(filters.itemId);
+    }
+    if (filters.direction && filters.direction !== "all") {
+      where.push("direction = ?");
+      params.push(filters.direction);
+    }
+    if (filters.from) {
+      where.push("occurred_at >= ?");
+      params.push(filters.from);
+    }
+    if (filters.to) {
+      where.push("occurred_at <= ?");
+      params.push(filters.to);
+    }
+    if (filters.q) {
+      where.push("(item_name LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\' OR ref_label LIKE ? ESCAPE '\\' OR created_by_name LIKE ? ESCAPE '\\')");
+      const like = `%${escapeLike(filters.q)}%`;
+      params.push(like, like, like, like);
+    }
 
-  let sql = "SELECT * FROM warehouse_movements";
-  if (where.length > 0) sql += ` WHERE ${where.join(" AND ")}`;
-  sql += " ORDER BY occurred_at DESC, created_at DESC";
-  if (filters.limit && filters.limit > 0) {
-    sql += " LIMIT ?";
-    params.push(Math.min(Math.floor(filters.limit), 10000));
+    let sql = `SELECT * FROM ${table}`;
+    if (where.length > 0) sql += ` WHERE ${where.join(" AND ")}`;
+    sql += " ORDER BY occurred_at DESC, created_at DESC";
+    if (filters.limit && filters.limit > 0) {
+      sql += " LIMIT ?";
+      params.push(Math.min(Math.floor(filters.limit), 10000));
+    }
+    const { results } = await db
+      .prepare(sql)
+      .bind(...params)
+      .all<MovementRow>();
+    all.push(...results.map((row) => mapMovement(row, storage)));
   }
-  const { results } = await db
-    .prepare(sql)
-    .bind(...params)
-    .all<MovementRow>();
-  return results.map(mapMovement);
+  all.sort((a, b) =>
+    a.occurredAt === b.occurredAt
+      ? b.createdAt.localeCompare(a.createdAt)
+      : b.occurredAt.localeCompare(a.occurredAt),
+  );
+  if (filters.limit && filters.limit > 0) return all.slice(0, filters.limit);
+  return all;
 }
 
 /** All product links, so the panel can show what each item feeds. */
 export async function listWarehouseLinks(): Promise<WarehouseProductLink[]> {
   const db = await getDb();
-  const { results } = await db
-    .prepare(
-      `SELECT l.id, l.item_id, l.product_id, l.qty_per_unit, p.title AS product_title
-         FROM warehouse_product_links l
-         LEFT JOIN products p ON p.id = l.product_id
-        ORDER BY l.created_at ASC`,
-    )
-    .all<LinkRow>();
-  return results.map((row) => ({
-    id: row.id,
-    itemId: row.item_id,
-    productId: row.product_id,
-    productTitle: row.product_title ?? "",
-    qtyPerUnit: Number(row.qty_per_unit),
-  }));
+  const links: WarehouseProductLink[] = [];
+  for (const storage of STORAGES) {
+    const table = TABLES[storage].links;
+    const { results } = await db
+      .prepare(
+        `SELECT l.id, l.item_id, l.product_id, l.qty_per_unit, p.title AS product_title
+           FROM ${table} l
+           LEFT JOIN products p ON p.id = l.product_id
+          ORDER BY l.created_at ASC`,
+      )
+      .all<LinkRow>();
+    links.push(
+      ...results.map((row) => ({
+        id: row.id,
+        storage,
+        itemId: row.item_id,
+        productId: row.product_id,
+        productTitle: row.product_title ?? "",
+        qtyPerUnit: Number(row.qty_per_unit),
+      })),
+    );
+  }
+  return links;
+}
+
+/** Finds which store table holds this item id, or null when no store does. */
+async function findItemStorage(
+  db: MySqlDatabase,
+  itemId: string,
+  lock = false,
+): Promise<WarehouseStorage | null> {
+  for (const storage of STORAGES) {
+    const table = TABLES[storage].items;
+    const row = await db
+      .prepare(`SELECT id FROM ${table} WHERE id = ?${lock ? " FOR UPDATE" : ""}`)
+      .bind(itemId)
+      .first<{ id: string }>();
+    if (row) return storage;
+  }
+  return null;
 }
 
 export type WarehouseResult<T> =
@@ -190,18 +252,19 @@ export async function createWarehouseItem(
   actor?: Actor,
 ): Promise<WarehouseResult<WarehouseItem>> {
   const db = await getDb();
+  const itemsTable = TABLES[input.storage].items;
   const existing = await db
-    .prepare("SELECT id FROM warehouse_items WHERE name = ? LIMIT 1")
+    .prepare(`SELECT id FROM ${itemsTable} WHERE name = ? LIMIT 1`)
     .bind(input.name)
     .first<{ id: string }>();
   if (existing) {
-    return { ok: false, error: "کالایی با این نام در انبار ثبت شده است.", status: 409 };
+    return { ok: false, error: "کالایی با این نام در این انبار ثبت شده است.", status: 409 };
   }
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   await db
     .prepare(
-      `INSERT INTO warehouse_items
+      `INSERT INTO ${itemsTable}
          (id, name, unit, note, is_active, created_by, created_by_name, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
@@ -227,23 +290,21 @@ export async function updateWarehouseItem(
   input: WarehouseItemInput,
 ): Promise<WarehouseResult<WarehouseItem>> {
   const db = await getDb();
-  const existing = await db
-    .prepare("SELECT id FROM warehouse_items WHERE id = ?")
-    .bind(id)
-    .first<{ id: string }>();
-  if (!existing) return { ok: false, error: "کالای انبار پیدا نشد.", status: 404 };
+  const storage = await findItemStorage(db, id);
+  if (!storage) return { ok: false, error: "کالای انبار پیدا نشد.", status: 404 };
+  const itemsTable = TABLES[storage].items;
 
   const duplicate = await db
-    .prepare("SELECT id FROM warehouse_items WHERE name = ? AND id <> ? LIMIT 1")
+    .prepare(`SELECT id FROM ${itemsTable} WHERE name = ? AND id <> ? LIMIT 1`)
     .bind(input.name, id)
     .first<{ id: string }>();
   if (duplicate) {
-    return { ok: false, error: "کالایی با این نام در انبار ثبت شده است.", status: 409 };
+    return { ok: false, error: "کالایی با این نام در این انبار ثبت شده است.", status: 409 };
   }
 
   await db
     .prepare(
-      `UPDATE warehouse_items SET name = ?, unit = ?, note = ?, is_active = ?, updated_at = ? WHERE id = ?`,
+      `UPDATE ${itemsTable} SET name = ?, unit = ?, note = ?, is_active = ?, updated_at = ? WHERE id = ?`,
     )
     .bind(input.name, input.unit, input.note, input.isActive ? 1 : 0, new Date().toISOString(), id)
     .run();
@@ -259,12 +320,10 @@ export async function updateWarehouseItem(
 export async function deleteWarehouseItem(id: string): Promise<WarehouseResult<null>> {
   const db = await getDb();
   return db.withTransaction(async (tx) => {
-    const item = await tx
-      .prepare("SELECT id FROM warehouse_items WHERE id = ? FOR UPDATE")
-      .bind(id)
-      .first<{ id: string }>();
-    if (!item) return { ok: false, error: "کالای انبار پیدا نشد.", status: 404 } as const;
-    await tx.prepare("DELETE FROM warehouse_items WHERE id = ?").bind(id).run();
+    const storage = await findItemStorage(tx, id, true);
+    if (!storage) return { ok: false, error: "کالای انبار پیدا نشد.", status: 404 } as const;
+    const itemsTable = TABLES[storage].items;
+    await tx.prepare(`DELETE FROM ${itemsTable} WHERE id = ?`).bind(id).run();
     return { ok: true, value: null } as const;
   });
 }
@@ -292,18 +351,27 @@ export async function recordStockMovementOn(
   input: StockMovementRow,
   actor?: Actor,
 ): Promise<string> {
-  const item = await tx
-    .prepare("SELECT id, name, unit FROM warehouse_items WHERE id = ? FOR UPDATE")
-    .bind(input.itemId)
-    .first<{ id: string; name: string; unit: string }>();
+  let item: { id: string; name: string; unit: string; storage: WarehouseStorage } | null = null;
+  for (const storage of STORAGES) {
+    const table = TABLES[storage].items;
+    const found = await tx
+      .prepare(`SELECT id, name, unit FROM ${table} WHERE id = ? FOR UPDATE`)
+      .bind(input.itemId)
+      .first<{ id: string; name: string; unit: string }>();
+    if (found) {
+      item = { ...found, storage };
+      break;
+    }
+  }
   if (!item) return "";
   const quantity = Math.round(Number(input.quantity) * 10000) / 10000;
   if (!(quantity > 0)) return "";
 
   const id = crypto.randomUUID();
+  const movementsTable = TABLES[item.storage].movements;
   await tx
     .prepare(
-      `INSERT INTO warehouse_movements
+      `INSERT INTO ${movementsTable}
          (id, item_id, item_name, direction, quantity, unit, kind, occurred_at, note,
           ref_type, ref_id, ref_label, reverses_id, created_by, created_by_name, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -337,11 +405,8 @@ export async function createManualMovement(
 ): Promise<WarehouseResult<WarehouseMovement>> {
   const db = await getDb();
   return db.withTransaction(async (tx) => {
-    const item = await tx
-      .prepare("SELECT id, name FROM warehouse_items WHERE id = ?")
-      .bind(input.itemId)
-      .first<{ id: string; name: string }>();
-    if (!item) {
+    const storage = await findItemStorage(tx, input.itemId);
+    if (!storage) {
       return { ok: false, error: "کالای انبار پیدا نشد.", status: 404 } as const;
     }
     const id = await recordStockMovementOn(
@@ -358,22 +423,31 @@ export async function createManualMovement(
     );
     if (!id) return { ok: false, error: "ثبت گردش انبار ناموفق بود.", status: 400 } as const;
     const row = await tx
-      .prepare("SELECT * FROM warehouse_movements WHERE id = ?")
+      .prepare(`SELECT * FROM ${TABLES[storage].movements} WHERE id = ?`)
       .bind(id)
       .first<MovementRow>();
     if (!row) return { ok: false, error: "ثبت گردش انبار ناموفق بود.", status: 500 } as const;
-    return { ok: true, value: mapMovement(row) } as const;
+    return { ok: true, value: mapMovement(row, storage) } as const;
   });
 }
 
 /** Only a manual row can be removed; sale and purchase rows follow their record. */
 export async function deleteManualMovement(id: string): Promise<WarehouseResult<null>> {
   const db = await getDb();
-  const row = await db
-    .prepare("SELECT kind FROM warehouse_movements WHERE id = ?")
-    .bind(id)
-    .first<{ kind: string }>();
-  if (!row) return { ok: false, error: "گردش انبار پیدا نشد.", status: 404 };
+  let storage: WarehouseStorage | null = null;
+  let row: { kind: string } | null = null;
+  for (const store of STORAGES) {
+    const table = TABLES[store].movements;
+    row = await db
+      .prepare(`SELECT kind FROM ${table} WHERE id = ?`)
+      .bind(id)
+      .first<{ kind: string }>();
+    if (row) {
+      storage = store;
+      break;
+    }
+  }
+  if (!row || !storage) return { ok: false, error: "گردش انبار پیدا نشد.", status: 404 };
   if (row.kind !== "manual_in" && row.kind !== "manual_out") {
     return {
       ok: false,
@@ -381,7 +455,10 @@ export async function deleteManualMovement(id: string): Promise<WarehouseResult<
       status: 409,
     };
   }
-  await db.prepare("DELETE FROM warehouse_movements WHERE id = ?").bind(id).run();
+  await db
+    .prepare(`DELETE FROM ${TABLES[storage].movements} WHERE id = ?`)
+    .bind(id)
+    .run();
   return { ok: true, value: null };
 }
 
@@ -397,11 +474,9 @@ export async function setItemProductLinks(
 ): Promise<WarehouseResult<WarehouseProductLink[]>> {
   const db = await getDb();
   return db.withTransaction(async (tx) => {
-    const item = await tx
-      .prepare("SELECT id FROM warehouse_items WHERE id = ?")
-      .bind(itemId)
-      .first<{ id: string }>();
-    if (!item) return { ok: false, error: "کالای انبار پیدا نشد.", status: 404 } as const;
+    const storage = await findItemStorage(tx, itemId);
+    if (!storage) return { ok: false, error: "کالای انبار پیدا نشد.", status: 404 } as const;
+    const linksTable = TABLES[storage].links;
 
     const clean = new Map<string, number>();
     for (const link of links.slice(0, 60)) {
@@ -420,12 +495,12 @@ export async function setItemProductLinks(
       }
     }
 
-    await tx.prepare("DELETE FROM warehouse_product_links WHERE item_id = ?").bind(itemId).run();
+    await tx.prepare(`DELETE FROM ${linksTable} WHERE item_id = ?`).bind(itemId).run();
     const now = new Date().toISOString();
     for (const [productId, qty] of clean) {
       await tx
         .prepare(
-          `INSERT INTO warehouse_product_links (id, item_id, product_id, qty_per_unit, created_at)
+          `INSERT INTO ${linksTable} (id, item_id, product_id, qty_per_unit, created_at)
            VALUES (?, ?, ?, ?, ?)`,
         )
         .bind(crypto.randomUUID(), itemId, productId, qty, now)
@@ -435,7 +510,7 @@ export async function setItemProductLinks(
     const { results } = await tx
       .prepare(
         `SELECT l.id, l.item_id, l.product_id, l.qty_per_unit, p.title AS product_title
-           FROM warehouse_product_links l
+           FROM ${linksTable} l
            LEFT JOIN products p ON p.id = l.product_id
           WHERE l.item_id = ?
           ORDER BY l.created_at ASC`,
@@ -446,6 +521,7 @@ export async function setItemProductLinks(
       ok: true,
       value: results.map((row) => ({
         id: row.id,
+        storage,
         itemId: row.item_id,
         productId: row.product_id,
         productTitle: row.product_title ?? "",
@@ -483,14 +559,18 @@ export async function applyInvoiceStockOn(
   if (productIds.length === 0) return;
 
   const placeholders = productIds.map(() => "?").join(", ");
-  const { results: links } = await tx
-    .prepare(
-      `SELECT item_id, product_id, qty_per_unit FROM warehouse_product_links
-        WHERE product_id IN (${placeholders})
-        ORDER BY item_id ASC`,
-    )
-    .bind(...productIds)
-    .all<{ item_id: string; product_id: string; qty_per_unit: number }>();
+  const links: { item_id: string; product_id: string; qty_per_unit: number }[] = [];
+  for (const storage of STORAGES) {
+    const { results } = await tx
+      .prepare(
+        `SELECT item_id, product_id, qty_per_unit FROM ${TABLES[storage].links}
+          WHERE product_id IN (${placeholders})
+          ORDER BY item_id ASC`,
+      )
+      .bind(...productIds)
+      .all<{ item_id: string; product_id: string; qty_per_unit: number }>();
+    links.push(...results);
+  }
   if (links.length === 0) return;
 
   for (const item of params.items) {
@@ -528,17 +608,22 @@ export async function restoreInvoiceStockOn(
   params: { invoiceId: string; label: string },
   actor?: Actor,
 ): Promise<void> {
-  const { results: sales } = await tx
-    .prepare(
-      `SELECT m.id, m.item_id, m.quantity, m.unit, m.note
-         FROM warehouse_movements m
-        WHERE m.ref_type = 'invoice' AND m.ref_id = ? AND m.kind = 'sale'
-          AND NOT EXISTS (
-            SELECT 1 FROM warehouse_movements r WHERE r.reverses_id = m.id
-          )`,
-    )
-    .bind(params.invoiceId)
-    .all<{ id: string; item_id: string; quantity: number; unit: string; note: string }>();
+  const sales: { id: string; item_id: string; quantity: number; unit: string; note: string }[] = [];
+  for (const storage of STORAGES) {
+    const table = TABLES[storage].movements;
+    const { results } = await tx
+      .prepare(
+        `SELECT m.id, m.item_id, m.quantity, m.unit, m.note
+           FROM ${table} m
+          WHERE m.ref_type = 'invoice' AND m.ref_id = ? AND m.kind = 'sale'
+            AND NOT EXISTS (
+              SELECT 1 FROM ${table} r WHERE r.reverses_id = m.id
+            )`,
+      )
+      .bind(params.invoiceId)
+      .all<{ id: string; item_id: string; quantity: number; unit: string; note: string }>();
+    sales.push(...results);
+  }
   if (sales.length === 0) return;
 
   for (const sale of sales) {
@@ -597,17 +682,22 @@ export async function restorePurchaseStockOn(
   params: { expenseId: string; title: string },
   actor?: Actor,
 ): Promise<void> {
-  const { results: purchases } = await tx
-    .prepare(
-      `SELECT m.id, m.item_id, m.quantity
-         FROM warehouse_movements m
-        WHERE m.ref_type = 'expense' AND m.ref_id = ? AND m.kind = 'purchase'
-          AND NOT EXISTS (
-            SELECT 1 FROM warehouse_movements r WHERE r.reverses_id = m.id
-          )`,
-    )
-    .bind(params.expenseId)
-    .all<{ id: string; item_id: string; quantity: number }>();
+  const purchases: { id: string; item_id: string; quantity: number }[] = [];
+  for (const storage of STORAGES) {
+    const table = TABLES[storage].movements;
+    const { results } = await tx
+      .prepare(
+        `SELECT m.id, m.item_id, m.quantity
+           FROM ${table} m
+          WHERE m.ref_type = 'expense' AND m.ref_id = ? AND m.kind = 'purchase'
+            AND NOT EXISTS (
+              SELECT 1 FROM ${table} r WHERE r.reverses_id = m.id
+            )`,
+      )
+      .bind(params.expenseId)
+      .all<{ id: string; item_id: string; quantity: number }>();
+    purchases.push(...results);
+  }
 
   for (const purchase of purchases) {
     await recordStockMovementOn(
@@ -635,11 +725,7 @@ export async function warehouseItemExistsOn(
   itemId: string,
 ): Promise<boolean> {
   if (!itemId) return false;
-  const row = await tx
-    .prepare("SELECT id FROM warehouse_items WHERE id = ?")
-    .bind(itemId)
-    .first<{ id: string }>();
-  return Boolean(row);
+  return (await findItemStorage(tx, itemId)) !== null;
 }
 
 export { TxAbort };
