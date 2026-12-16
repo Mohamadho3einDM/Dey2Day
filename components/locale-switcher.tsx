@@ -1,7 +1,7 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   LOCALES,
   LOCALE_META,
@@ -23,10 +23,9 @@ export function LocaleSwitcher({
   locale: Locale;
   className?: string;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const [current, setCurrent] = useState(locale);
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
 
   useEffect(() => {
     setCurrent(locale);
@@ -36,11 +35,13 @@ export function LocaleSwitcher({
     if (next === current) return;
 
     setCurrent(next);
+    setPending(true);
     const { path } = splitLocalePath(pathname);
     const search = window.location.search;
-    startTransition(() => {
-      router.push(`${localePath(next, path)}${search}`);
-    });
+    const hash = window.location.hash;
+    // A full navigation makes the server render the page in the new language,
+    // instead of relying on a client-side transition that may not re-render.
+    window.location.assign(`${localePath(next, path)}${search}${hash}`);
   };
 
   return (
