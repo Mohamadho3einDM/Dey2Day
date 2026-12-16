@@ -66,6 +66,11 @@ export default async function AdminDashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {isOwner && (
+            <Link href="/admin/attendance" className="btn btn-ghost">
+              گزارش تردد
+            </Link>
+          )}
           <AttendanceButton isOwner={isOwner} userName={session.name} />
           {canProducts && (
             <Link href="/admin/products/new" className="btn btn-primary">

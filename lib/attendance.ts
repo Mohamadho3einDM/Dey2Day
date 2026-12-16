@@ -101,6 +101,32 @@ export async function listAttendance(
   return results.map(mapRecord);
 }
 
+/** Lists every attendance row whose work day falls inside [from, to]. */
+export async function listAttendanceRange(
+  from: string,
+  to: string,
+): Promise<AttendanceRecord[]> {
+  const db = await getDb();
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM attendance_records
+       WHERE work_date >= ? AND work_date <= ?
+       ORDER BY work_date DESC, created_at DESC
+       LIMIT 20000`,
+    )
+    .bind(from, to)
+    .all<AttendanceRow>();
+  return results.map(mapRecord);
+}
+
+/** First day of the Iranian week (Saturday) that contains the given day. */
+export function weekStartIso(base = todayIso()): string {
+  const date = new Date(`${base}T00:00:00Z`);
+  const offset = (date.getUTCDay() + 1) % 7;
+  date.setUTCDate(date.getUTCDate() - offset);
+  return date.toISOString().slice(0, 10);
+}
+
 async function readRowOn(tx: MySqlDatabase, id: string): Promise<AttendanceRecord | null> {
   const row = await tx
     .prepare("SELECT * FROM attendance_records WHERE id = ?")

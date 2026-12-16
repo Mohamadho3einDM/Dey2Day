@@ -194,6 +194,18 @@ const GROUPS: NavGroup[] = [
     title: "SYSTEM",
     links: [
       {
+        href: "/admin/attendance",
+        label: "گزارش کنترل تردد",
+        exact: false,
+        ownerOnly: true,
+        icon: (
+          <>
+            <circle cx="12" cy="12" r="8.4" />
+            <path d="M12 7.5V12l3 2" />
+          </>
+        ),
+      },
+      {
         href: "/admin/scratch",
         label: "چک‌نویس",
         exact: false,
