@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { LogoutButton } from "@/components/admin/logout-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { getSession, hasPermission } from "@/lib/auth";
 import { PERMISSIONS, type Permission } from "@/lib/permissions";
 
@@ -25,8 +26,9 @@ export default async function AdminPanelLayout({
   const isOwner = session.role === "owner";
 
   return (
-    <div dir="rtl" lang="fa" className="flex min-h-dvh bg-[#f7f2ed] print:bg-white">
+    <div dir="rtl" lang="fa" className="flex min-h-dvh bg-[#f7f2ed] dark:bg-[#14101c] print:bg-white">
       <aside className="sticky top-0 hidden h-dvh w-[264px] shrink-0 flex-col border-l border-plum/10 bg-white/60 p-6 backdrop-blur lg:flex print:hidden">
+        <div className="flex items-center justify-between gap-3">
         <Link href="/" className="flex items-center gap-3">
           <img
             src="/brand/dey-logo-256.webp"
@@ -44,6 +46,8 @@ export default async function AdminPanelLayout({
             </span>
           </span>
         </Link>
+          <ThemeToggle locale="fa" />
+        </div>
 
         <div className="mt-8 flex-1 overflow-y-auto">
           <AdminNav allowed={allowed} isOwner={isOwner} />
@@ -66,6 +70,7 @@ export default async function AdminPanelLayout({
             Dey<span className="text-lilac">2</span>day
           </Link>
           <div className="flex items-center gap-3">
+            <ThemeToggle locale="fa" />
             <AdminNav compact allowed={allowed} isOwner={isOwner} />
             <LogoutButton compact />
           </div>

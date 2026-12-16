@@ -420,7 +420,7 @@ export function AdminNav({ compact = false, allowed, isOwner }: AdminNavProps) {
               className="absolute inset-0 bg-plum-deep/30 backdrop-blur-sm"
               aria-label="بستن منو"
             />
-            <div className="absolute inset-y-0 end-0 flex w-[86vw] max-w-[300px] flex-col bg-[#fbf8f5] shadow-[0_24px_60px_-20px_rgba(74,18,70,0.45)]">
+            <div className="absolute inset-y-0 end-0 flex w-[86vw] max-w-[300px] flex-col bg-[#fbf8f5] dark:bg-[#1a1324] shadow-[0_24px_60px_-20px_rgba(74,18,70,0.45)]">
               <div className="flex items-center justify-between border-b border-plum/10 px-4 py-3">
                 <span className="font-display text-lg text-plum-deep">
                   Dey<span className="text-lilac">2</span>day

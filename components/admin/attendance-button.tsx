@@ -205,7 +205,7 @@ export function AttendanceButton({ isOwner, userName }: AttendanceButtonProps) {
             if (event.target === event.currentTarget) setOpen(false);
           }}
         >
-          <div className="max-h-[90dvh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-plum/10 bg-[#fdf9f5] p-5 shadow-2xl md:p-6">
+          <div className="max-h-[90dvh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-plum/10 bg-[#fdf9f5] dark:bg-[#1a1324] p-5 shadow-2xl md:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[0.62rem] tracking-[0.22em] text-plum/70">ATTENDANCE</p>
