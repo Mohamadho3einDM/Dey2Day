@@ -11,6 +11,7 @@ import { categoryLabel } from "@/lib/i18n/category-label";
 import { getLocale } from "@/lib/locale";
 import { getArchiveStats, getCategories, listProducts } from "@/lib/products";
 import { getSettings } from "@/lib/settings";
+import { getHomeStats } from "@/lib/home-stats";
 import { parseHeroSlides } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export default async function HomePage() {
   const stats = await getArchiveStats();
   const settings = localizeSettings(await getSettings(), locale);
   const heroSlides = parseHeroSlides(settings.heroSlides);
+  const liveStats = await getHomeStats();
   const atelierParagraphs = settings.atelierStory
     .split(/\n{2,}/)
     .map((paragraph) => paragraph.trim())
@@ -263,6 +265,30 @@ export default async function HomePage() {
             </div>
           </Reveal>
         </div>
+      </section>
+
+      {/* Live stats above the party and event packs */}
+      <section className="wrap pb-2 pt-6 md:pb-4 md:pt-10">
+        <Reveal>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[
+              { label: t(locale, "home.statVisits"), value: liveStats.visits, tone: "from-lilac/25 via-white to-white" },
+              { label: t(locale, "home.statCenters"), value: liveStats.centers, tone: "from-mint/40 via-white to-white" },
+              { label: t(locale, "home.statSales"), value: liveStats.sales, tone: "from-blush/40 via-white to-white" },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className={`relative overflow-hidden rounded-3xl border border-plum/10 bg-gradient-to-bl ${item.tone} p-5 text-center`}
+              >
+                <span className="pointer-events-none absolute -end-8 -top-10 h-24 w-24 rounded-full bg-lilac/20 blur-2xl" aria-hidden="true" />
+                <p className="relative text-[0.74rem] text-ink-soft">{item.label}</p>
+                <p className="relative mt-2 font-display text-[1.7rem] leading-none text-plum-deep">
+                  {formatNumber(item.value, locale)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Reveal>
       </section>
 
       {/* Cookito */}
