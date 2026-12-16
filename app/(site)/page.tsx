@@ -15,13 +15,25 @@ import { getArchiveStats, getCategories, listProducts } from "@/lib/products";
 import { getSettings } from "@/lib/settings";
 import { getHomeStats } from "@/lib/home-stats";
 import { parseHeroSlides } from "@/lib/site-settings";
-import { pageAlternates } from "@/lib/site-url";
+import { absoluteUrl, pageAlternates } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
-  return { alternates: pageAlternates(locale, "/") };
+  const path = "/";
+  const image = "/brand/dey-logo.webp";
+  return {
+    alternates: pageAlternates(locale, path),
+    openGraph: {
+      url: absoluteUrl(localePath(locale, path)),
+      images: [{ url: image, width: 1254, height: 1254, alt: "Dey2day" }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      images: [image],
+    },
+  };
 }
 
 const CATEGORY_WASH: Record<string, string> = {

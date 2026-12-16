@@ -50,8 +50,15 @@ export async function generateMetadata(): Promise<Metadata> {
       title: meta.title,
       description: meta.description,
       type: "website",
+      siteName: "Dey2day",
       locale: locale === "fa" ? "fa_IR" : locale === "ar" ? "ar_EG" : "en_US",
       images: [{ url: "/brand/dey-logo.webp", width: 1254, height: 1254, alt: "Dey2day" }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: meta.title,
+      description: meta.description,
+      images: ["/brand/dey-logo.webp"],
     },
   };
 }

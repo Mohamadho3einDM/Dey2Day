@@ -6,16 +6,35 @@ import { breadcrumbJsonLd, breadcrumbLabels, JsonLd } from "@/components/structu
 import { getCookitoConfig } from "@/lib/cookito";
 import { localePath, t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
-import { pageAlternates } from "@/lib/site-url";
+import { absoluteUrl, pageAlternates } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
+  const path = "/cookito";
+  const title = t(locale, "cookito.metaTitle");
+  const description = t(locale, "cookito.metaDesc");
+  const image = "/brand/dey-logo.webp";
   return {
-    title: t(locale, "cookito.metaTitle"),
-    description: t(locale, "cookito.metaDesc"),
-    alternates: pageAlternates(locale, "/cookito"),
+    title,
+    description,
+    alternates: pageAlternates(locale, path),
+    openGraph: {
+      title,
+      description,
+      url: absoluteUrl(localePath(locale, path)),
+      type: "website",
+      siteName: "Dey2day",
+      locale: locale === "fa" ? "fa_IR" : locale === "ar" ? "ar_EG" : "en_US",
+      images: [{ url: image, width: 1254, height: 1254, alt: "Dey2day" }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [image],
+    },
   };
 }
 

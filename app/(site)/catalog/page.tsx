@@ -9,17 +9,36 @@ import { formatNumber } from "@/lib/format";
 import { localePath, t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { getCategories, listProducts } from "@/lib/products";
-import { pageAlternates } from "@/lib/site-url";
+import { absoluteUrl, pageAlternates } from "@/lib/site-url";
 import type { ProductStatusFilter } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
+  const path = "/catalog";
+  const title = t(locale, "catalog.metaTitle");
+  const description = t(locale, "catalog.metaDesc");
+  const image = "/brand/dey-logo.webp";
   return {
-    title: t(locale, "catalog.metaTitle"),
-    description: t(locale, "catalog.metaDesc"),
-    alternates: pageAlternates(locale, "/catalog"),
+    title,
+    description,
+    alternates: pageAlternates(locale, path),
+    openGraph: {
+      title,
+      description,
+      url: absoluteUrl(localePath(locale, path)),
+      type: "website",
+      siteName: "Dey2day",
+      locale: locale === "fa" ? "fa_IR" : locale === "ar" ? "ar_EG" : "en_US",
+      images: [{ url: image, width: 1254, height: 1254, alt: "Dey2day" }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [image],
+    },
   };
 }
 

@@ -41,7 +41,16 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
       title: `${text.title} | Dey2day`,
       description,
       url: absoluteUrl(localePath(locale, path)),
+      type: "article",
+      siteName: "Dey2day",
+      locale: locale === "fa" ? "fa_IR" : locale === "ar" ? "ar_EG" : "en_US",
       images: image ? [{ url: image, alt: text.title }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${text.title} | Dey2day`,
+      description,
+      images: image ? [image] : undefined,
     },
   };
 }
