@@ -81,6 +81,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
     .map((item) => (item.url.startsWith("/") ? absoluteUrl(item.url) : item.url));
   const categoryName = categoryLabel(product.category, locale);
 
+  const availability = product.isArchived
+    ? "https://schema.org/Discontinued"
+    : product.salePrice > 0
+      ? "https://schema.org/InStock"
+      : "https://schema.org/OutOfStock";
+
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -89,9 +95,21 @@ export default async function ProductPage({ params }: ProductPageProps) {
     url: absoluteUrl(localePath(locale, path)),
     ...(images.length > 0 ? { image: images } : {}),
     category: categoryName,
-    ...(product.sku ? { sku: product.sku } : {}),
+    ...(product.sku ? { sku: product.sku, productID: product.sku } : {}),
     brand: { "@type": "Brand", name: "Dey2day" },
     ...(product.bakingDate ? { releaseDate: product.bakingDate } : {}),
+    ...(product.salePrice > 0
+      ? {
+          offers: {
+            "@type": "Offer",
+            url: absoluteUrl(localePath(locale, path)),
+            price: product.salePrice * 10,
+            priceCurrency: "IRR",
+            availability,
+            itemCondition: "https://schema.org/NewCondition",
+          },
+        }
+      : {}),
   };
 
   const breadcrumbJson = breadcrumbJsonLd([

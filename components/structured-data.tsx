@@ -39,15 +39,14 @@ const SOCIAL_KEYS = [
 ] as const;
 
 export function bakeryJsonLd(settings: SiteSettings, description: string) {
+  const contacts = parseContacts(settings.contacts);
   const socials = SOCIAL_KEYS.map((key) => settings[key].trim()).filter(Boolean);
-  const phones = parseContacts(settings.contacts)
-    .map((contact) => contact.phone)
-    .filter(Boolean);
+  const phones = contacts.map((contact) => contact.phone).filter(Boolean);
   const emails = parseEmails(settings.emails);
 
   return {
     "@context": "https://schema.org",
-    "@type": "Bakery",
+    "@type": ["Organization", "Bakery"],
     "@id": `${SITE_URL}/#bakery`,
     name: settings.brandName,
     alternateName: "Dey2day",
@@ -61,6 +60,26 @@ export function bakeryJsonLd(settings: SiteSettings, description: string) {
         ? { telephone: phoneHref(settings.phone) }
         : {}),
     ...(emails.length > 0 ? { email: emails[0] } : {}),
+    ...(contacts.length > 0
+      ? {
+          contactPoint: contacts.map((contact) => ({
+            "@type": "ContactPoint",
+            telephone: phoneHref(contact.phone),
+            contactType: "customer service",
+            availableLanguage: ["fa", "en", "ar"],
+            ...(contact.whatsapp ? { url: contact.whatsapp } : {}),
+          })),
+        }
+      : settings.phone
+        ? {
+            contactPoint: {
+              "@type": "ContactPoint",
+              telephone: phoneHref(settings.phone),
+              contactType: "customer service",
+              availableLanguage: ["fa", "en", "ar"],
+            },
+          }
+        : {}),
     ...(settings.address
       ? {
           address: {
