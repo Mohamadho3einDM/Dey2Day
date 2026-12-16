@@ -6,6 +6,9 @@ import type {
   DebtorRow,
   ExpenseBreakdownRow,
   MonthlySalesRow,
+  NetIncomeGroup,
+  NetIncomeReport,
+  NetIncomeRow,
   ProductSalesRow,
 } from "./types";
 import { addDaysIso, todayIso } from "./utils";
@@ -318,6 +321,96 @@ export async function getCashflow(months = 6): Promise<CashflowRow[]> {
     });
   }
   return rows;
+}
+
+/** Saturday-based week start for an ISO date. */
+export function weekStartOf(iso: string): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  // getUTCDay: Sunday 0 … Saturday 6; the week starts on Saturday.
+  const offset = (date.getUTCDay() + 1) % 7;
+  return addDaysIso(iso, -offset);
+}
+
+function bucketKey(iso: string, group: NetIncomeGroup): string {
+  if (group === "month") return `${iso.slice(0, 7)}-01`;
+  if (group === "week") return weekStartOf(iso);
+  return iso;
+}
+
+/**
+ * Net-income report for a date range.
+ *
+ * Gross income (درآمد ناخالص) is the money received from customers
+ * (payments with direction 'in'). Net income (درآمد خالص) subtracts the
+ * recorded expenses and the money paid out (payments with direction 'out').
+ * Rows are grouped by day, week (Saturday start) or month, oldest first.
+ */
+export async function getNetIncomeReport(
+  from: string,
+  to: string,
+  group: NetIncomeGroup = "day",
+): Promise<NetIncomeReport> {
+  const db = await getDb();
+  const [{ results: payments }, { results: expenses }] = await Promise.all([
+    db
+      .prepare(
+        `SELECT paid_at AS date, direction, SUM(amount) AS total
+           FROM payments
+          WHERE paid_at >= ? AND paid_at <= ?
+          GROUP BY paid_at, direction`,
+      )
+      .bind(from, to)
+      .all<{ date: string; direction: string; total: number }>(),
+    db
+      .prepare(
+        `SELECT spent_at AS date, SUM(amount) AS total
+           FROM expenses
+          WHERE spent_at >= ? AND spent_at <= ?
+          GROUP BY spent_at`,
+      )
+      .bind(from, to)
+      .all<{ date: string; total: number }>(),
+  ]);
+
+  const buckets = new Map<string, NetIncomeRow>();
+  const touch = (key: string): NetIncomeRow => {
+    const found = buckets.get(key);
+    if (found) return found;
+    const row: NetIncomeRow = { key, receipts: 0, expenses: 0, paymentsOut: 0, net: 0 };
+    buckets.set(key, row);
+    return row;
+  };
+
+  for (const row of payments) {
+    const bucket = touch(bucketKey(row.date, group));
+    if (row.direction === "in") bucket.receipts += Number(row.total);
+    else bucket.paymentsOut += Number(row.total);
+  }
+  for (const row of expenses) {
+    touch(bucketKey(row.date, group)).expenses += Number(row.total);
+  }
+
+  const rows = [...buckets.values()]
+    .map((row) => ({
+      ...row,
+      net: row.receipts - row.expenses - row.paymentsOut,
+    }))
+    .sort((a, b) => a.key.localeCompare(b.key));
+
+  const receipts = rows.reduce((sum, row) => sum + row.receipts, 0);
+  const expenseTotal = rows.reduce((sum, row) => sum + row.expenses, 0);
+  const paymentsOut = rows.reduce((sum, row) => sum + row.paymentsOut, 0);
+
+  return {
+    from,
+    to,
+    group,
+    receipts,
+    expenses: expenseTotal,
+    paymentsOut,
+    net: receipts - expenseTotal - paymentsOut,
+    rows,
+  };
 }
 
 /** Jalali label for a YYYY-MM key, e.g. «آذر ۱۴۰۵». */

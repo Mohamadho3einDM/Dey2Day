@@ -564,3 +564,30 @@ export interface CashflowRow {
   income: number;
   outcome: number;
 }
+
+export type NetIncomeGroup = "day" | "week" | "month";
+
+/** One bucket of the net-income report (a day, a week or a month). */
+export interface NetIncomeRow {
+  /** ISO date of the bucket start (for month buckets, the first day). */
+  key: string;
+  /** Money received from customers (payments in). */
+  receipts: number;
+  /** Expenses recorded for purchases and costs. */
+  expenses: number;
+  /** Money paid out (payments out). */
+  paymentsOut: number;
+  /** receipts − expenses − paymentsOut. */
+  net: number;
+}
+
+export interface NetIncomeReport {
+  from: string;
+  to: string;
+  group: NetIncomeGroup;
+  receipts: number;
+  expenses: number;
+  paymentsOut: number;
+  net: number;
+  rows: NetIncomeRow[];
+}
