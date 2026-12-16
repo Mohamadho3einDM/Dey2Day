@@ -12,6 +12,16 @@ import {
   todayIso,
 } from "@/lib/accounting/utils";
 import { faNumber, formatFaDate } from "@/lib/format";
+import { AttendanceReportFilter } from "@/components/admin/attendance-report-filter";
+
+function normalizeSearch(value: string): string {
+  return value
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/[\u200c\s]+/g, " ")
+    .trim()
+    .toLowerCase();
+}
 
 export const dynamic = "force-dynamic";
 
@@ -86,8 +96,14 @@ export default async function AttendanceReportPage({
   if (!to || !isValidIsoDate(to)) to = today;
   if (from > to) [from, to] = [to, from];
 
+  const q = (pick("q") ?? "").trim();
+  const needle = normalizeSearch(q);
+
   const rows = await listAttendanceRange(from, to);
-  const selfRows = rows.filter((row) => row.kind === "self");
+  const allSelfRows = rows.filter((row) => row.kind === "self");
+  const selfRows = needle
+    ? allSelfRows.filter((row) => normalizeSearch(row.personName).includes(needle))
+    : allSelfRows;
   const guestRows = rows.filter((row) => row.kind === "guest");
   const employees = summarise(selfRows);
   const selfHours = employees.reduce((sum, item) => sum + item.hours, 0);
@@ -131,7 +147,9 @@ export default async function AttendanceReportPage({
             return (
               <Link
                 key={preset.label}
-                href={`/admin/attendance?from=${preset.from}&to=${preset.to}`}
+                href={`/admin/attendance?from=${preset.from}&to=${preset.to}${
+                  q ? `&q=${encodeURIComponent(q)}` : ""
+                }`}
                 className={`rounded-full border px-4 py-2 text-[0.78rem] transition ${
                   active
                     ? "border-plum bg-plum text-white"
@@ -143,19 +161,18 @@ export default async function AttendanceReportPage({
             );
           })}
         </div>
-        <form method="get" className="mt-4 flex flex-wrap items-end gap-3">
-          <label className="field">
-            <span className="label">از تاریخ</span>
-            <input type="date" name="from" defaultValue={from} className="input" dir="ltr" />
-          </label>
-          <label className="field">
-            <span className="label">تا تاریخ</span>
-            <input type="date" name="to" defaultValue={to} className="input" dir="ltr" />
-          </label>
-          <button type="submit" className="btn btn-primary btn-sm">
-            نمایش بازه
-          </button>
-        </form>
+        <AttendanceReportFilter from={from} to={to} q={q} />
+        {q && (
+          <p className="mt-3 text-[0.74rem] text-ink-soft">
+            نتیجهٔ جستجو برای «{q}»: {faNumber(selfRows.length)} ردیف از {faNumber(allSelfRows.length)} ردیف.{" "}
+            <Link
+              href={`/admin/attendance?from=${from}&to=${to}`}
+              className="text-plum hover:underline"
+            >
+              حذف جستجو
+            </Link>
+          </p>
+        )}
       </section>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -182,7 +199,9 @@ export default async function AttendanceReportPage({
         </div>
         {employees.length === 0 ? (
           <p className="px-5 py-10 text-center text-sm text-ink-soft">
-            در این بازه ترددی برای کارمندان ثبت نشده است.
+            {q
+              ? "برای این نام در بازهٔ انتخابی ترددی ثبت نشده است."
+              : "در این بازه ترددی برای کارمندان ثبت نشده است."}
           </p>
         ) : (
           <div className="overflow-x-auto">
