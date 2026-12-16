@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Permission } from "@/lib/permissions";
 
 interface NavLink {
@@ -314,6 +315,11 @@ function isActive(pathname: string, link: NavLink): boolean {
 export function AdminNav({ compact = false, allowed, isOwner }: AdminNavProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     setOpen(false);
@@ -400,7 +406,7 @@ export function AdminNav({ compact = false, allowed, isOwner }: AdminNavProps) {
           </svg>
         </button>
 
-        {open && (
+        {open && mounted && createPortal(
           <div
             id="admin-mobile-menu"
             className="fixed inset-0 z-[60] lg:hidden"
@@ -432,7 +438,8 @@ export function AdminNav({ compact = false, allowed, isOwner }: AdminNavProps) {
               </div>
               <div className="flex-1 overflow-y-auto p-4">{list(() => setOpen(false))}</div>
             </div>
-          </div>
+          </div>,
+          document.body,
         )}
       </>
     );
