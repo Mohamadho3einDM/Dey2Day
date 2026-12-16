@@ -37,6 +37,16 @@ function SeasonPieces({ theme }: { theme: SeasonalTheme }) {
       return <WinterPieces />;
     case "halloween":
       return <HalloweenPieces />;
+    case "festival":
+      return <FestivalPieces />;
+    case "blackfriday":
+      return <BlackFridayPieces />;
+    case "fathersday":
+      return <FathersDayPieces />;
+    case "mothersday":
+      return <MothersDayPieces />;
+    case "backtoschool":
+      return <BackToSchoolPieces />;
     default:
       return null;
   }
@@ -215,6 +225,113 @@ function HalloweenPieces() {
       </Piece>
       <Piece className="drift-b mobile-hide" style={{ top: "26vh", insetInlineEnd: "3rem", width: "5rem", opacity: 0.85 }}>
         <Candy uid="hw-d" />
+      </Piece>
+    </>
+  );
+}
+
+function FestivalPieces() {
+  return (
+    <>
+      <Piece className="drift-a mobile-hide" style={{ top: "8vh", insetInlineEnd: "-2rem", width: "8rem" }}>
+        <Balloon uid="fs-a" top="#e8457a" deep="#8a0e3c" />
+      </Piece>
+      <Piece className="drift-b" style={{ bottom: "9vh", insetInlineStart: "-1.5rem", width: "7.5rem", opacity: 0.94 }}>
+        <Gift uid="fs-b" box="#c2185b" deep="#7c0a38" ribbon="#f2c14e" />
+      </Piece>
+      <Piece className="drift-c mobile-hide" style={{ top: "46vh", insetInlineStart: "2rem", width: "5.4rem", opacity: 0.9 }}>
+        <Balloon uid="fs-c" top="#f2a33a" deep="#a85d0a" />
+      </Piece>
+      <Piece className="drift-b mobile-hide" style={{ top: "22vh", insetInlineStart: "4rem", width: "4rem", opacity: 0.85 }}>
+        <Star uid="fs-d" />
+      </Piece>
+      <Piece className="drift-a mobile-hide" style={{ top: "62vh", insetInlineEnd: "3rem", width: "5rem" }}>
+        <Gift uid="fs-e" box="#f2a33a" deep="#a85d0a" ribbon="#c2185b" />
+      </Piece>
+    </>
+  );
+}
+
+function BlackFridayPieces() {
+  return (
+    <>
+      <Piece className="drift-a mobile-hide" style={{ top: "9vh", insetInlineStart: "-2rem", width: "9rem" }}>
+        <PercentTag uid="bf-a" />
+      </Piece>
+      <Piece className="drift-b" style={{ bottom: "10vh", insetInlineEnd: "-1.5rem", width: "8rem", opacity: 0.94 }}>
+        <Gift uid="bf-b" box="#1d1d22" deep="#050507" ribbon="#f5c518" />
+      </Piece>
+      <Piece className="drift-c mobile-hide" style={{ top: "50vh", insetInlineStart: "2rem", width: "5rem", opacity: 0.92 }}>
+        <PercentTag uid="bf-c" small />
+      </Piece>
+      <Piece className="drift-b mobile-hide" style={{ top: "24vh", insetInlineEnd: "4rem", width: "3.8rem" }}>
+        <Star uid="bf-d" />
+      </Piece>
+      <Piece className="drift-a mobile-hide" style={{ top: "66vh", insetInlineEnd: "2.5rem", width: "4rem", opacity: 0.8 }}>
+        <Star uid="bf-e" />
+      </Piece>
+    </>
+  );
+}
+
+function FathersDayPieces() {
+  return (
+    <>
+      <Piece className="drift-a mobile-hide" style={{ top: "8vh", insetInlineEnd: "-1.5rem", width: "7.5rem" }}>
+        <Tie uid="fd-a" />
+      </Piece>
+      <Piece className="drift-b" style={{ bottom: "10vh", insetInlineStart: "-1.5rem", width: "8rem", opacity: 0.94 }}>
+        <Gift uid="fd-b" box="#1d4e89" deep="#0d2a4e" ribbon="#c98f3c" />
+      </Piece>
+      <Piece className="drift-c mobile-hide" style={{ top: "48vh", insetInlineStart: "2rem", width: "5rem", opacity: 0.9 }}>
+        <Tie uid="fd-c" small />
+      </Piece>
+      <Piece className="drift-b mobile-hide" style={{ top: "24vh", insetInlineStart: "3.5rem", width: "3.6rem" }}>
+        <Star uid="fd-d" />
+      </Piece>
+    </>
+  );
+}
+
+function MothersDayPieces() {
+  return (
+    <>
+      <Piece className="drift-a mobile-hide" style={{ top: "8vh", insetInlineStart: "-2rem", width: "8.5rem" }}>
+        <Blossom uid="md-a" />
+      </Piece>
+      <Piece className="drift-b" style={{ bottom: "10vh", insetInlineEnd: "-1.5rem", width: "7rem", opacity: 0.94 }}>
+        <Heart uid="md-b" />
+      </Piece>
+      <Piece className="drift-c mobile-hide" style={{ top: "48vh", insetInlineStart: "2rem", width: "5rem", opacity: 0.9 }}>
+        <Heart uid="md-c" />
+      </Piece>
+      <Piece className="drift-b mobile-hide" style={{ top: "22vh", insetInlineEnd: "3.5rem", width: "4.4rem" }}>
+        <Blossom uid="md-d" />
+      </Piece>
+      <Piece className="drift-a mobile-hide" style={{ top: "64vh", insetInlineEnd: "3rem", width: "5.5rem" }}>
+        <Gift uid="md-e" box="#d64b83" deep="#8c1e4c" ribbon="#f7d9e6" />
+      </Piece>
+    </>
+  );
+}
+
+function BackToSchoolPieces() {
+  return (
+    <>
+      <Piece className="drift-a mobile-hide" style={{ top: "8vh", insetInlineEnd: "-2rem", width: "9rem" }}>
+        <Pencil uid="bs-a" />
+      </Piece>
+      <Piece className="drift-b" style={{ bottom: "10vh", insetInlineStart: "-1.5rem", width: "8rem", opacity: 0.94 }}>
+        <Book uid="bs-b" />
+      </Piece>
+      <Piece className="drift-c mobile-hide" style={{ top: "48vh", insetInlineStart: "2rem", width: "5.6rem", opacity: 0.9 }}>
+        <Pencil uid="bs-c" />
+      </Piece>
+      <Piece className="drift-b mobile-hide" style={{ top: "22vh", insetInlineStart: "3.5rem", width: "4.4rem" }}>
+        <Book uid="bs-d" />
+      </Piece>
+      <Piece className="drift-a mobile-hide" style={{ top: "64vh", insetInlineEnd: "3rem", width: "4.4rem" }}>
+        <Star uid="bs-e" />
       </Piece>
     </>
   );
@@ -627,6 +744,150 @@ function Candy({ uid }: { uid: string }) {
       <ellipse cx="75" cy="52" rx="32" ry="23" fill={`url(#${uid}-body)`} />
       <path d="M58 40c10 8 24 8 34 0M56 64c10-8 24-8 34 0" stroke="#7b3fa0" strokeWidth="5" fill="none" strokeLinecap="round" opacity="0.55" />
       <ellipse cx="62" cy="41" rx="10" ry="6" fill="#ffffff" opacity="0.35" transform="rotate(-18 62 41)" />
+    </svg>
+  );
+}
+
+function Gift({ uid, box, deep, ribbon }: { uid: string; box: string; deep: string; ribbon: string }) {
+  return (
+    <svg viewBox="0 0 130 130" role="presentation">
+      <defs>
+        <linearGradient id={`${uid}-box`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={box} />
+          <stop offset="100%" stopColor={deep} />
+        </linearGradient>
+      </defs>
+      <ellipse cx="65" cy="122" rx="42" ry="7" fill="#000000" opacity="0.14" />
+      <rect x="18" y="56" width="94" height="62" rx="10" fill={`url(#${uid}-box)`} />
+      <rect x="12" y="42" width="106" height="22" rx="8" fill={`url(#${uid}-box)`} />
+      <rect x="57" y="42" width="16" height="76" fill={ribbon} />
+      <path d="M65 42c-8-18-28-20-28-6 0 8 14 8 28 6Zm0 0c8-18 28-20 28-6 0 8-14 8-28 6Z" fill={ribbon} />
+      <ellipse cx="36" cy="72" rx="9" ry="18" fill="#ffffff" opacity="0.18" />
+    </svg>
+  );
+}
+
+function Balloon({ uid, top, deep }: { uid: string; top: string; deep: string }) {
+  return (
+    <svg viewBox="0 0 90 150" role="presentation">
+      <defs>
+        <radialGradient id={`${uid}-skin`} cx="34%" cy="26%" r="80%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.85" />
+          <stop offset="28%" stopColor={top} />
+          <stop offset="100%" stopColor={deep} />
+        </radialGradient>
+      </defs>
+      <path d="M45 116c-2 14 6 18 2 30" stroke="#8a7a6a" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      <path d="M45 110l-5 10h10Z" fill={deep} />
+      <ellipse cx="45" cy="62" rx="38" ry="48" fill={`url(#${uid}-skin)`} />
+      <ellipse cx="32" cy="42" rx="9" ry="15" fill="#ffffff" opacity="0.45" transform="rotate(-20 32 42)" />
+    </svg>
+  );
+}
+
+function PercentTag({ uid, small }: { uid: string; small?: boolean }) {
+  return (
+    <svg viewBox="0 0 130 130" role="presentation">
+      <defs>
+        <linearGradient id={`${uid}-tag`} x1="0.2" y1="0" x2="0.8" y2="1">
+          <stop offset="0%" stopColor="#fff2b8" />
+          <stop offset="45%" stopColor="#f5c518" />
+          <stop offset="100%" stopColor="#a97c08" />
+        </linearGradient>
+      </defs>
+      <path d="M18 24h56l44 41-44 41H18a8 8 0 0 1-8-8V32a8 8 0 0 1 8-8Z" fill={`url(#${uid}-tag)`} stroke="#8f6806" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx="28" cy="65" r="6" fill="#2b2118" />
+      {!small && (
+        <g fill="#261c10" fontFamily="sans-serif" fontWeight="700" fontSize="34" textAnchor="middle">
+          <text x="68" y="77">%</text>
+        </g>
+      )}
+      <ellipse cx="48" cy="38" rx="20" ry="5" fill="#ffffff" opacity="0.35" transform="rotate(-12 48 38)" />
+    </svg>
+  );
+}
+
+function Tie({ uid, small }: { uid: string; small?: boolean }) {
+  return (
+    <svg viewBox="0 0 90 150" role="presentation">
+      <defs>
+        <linearGradient id={`${uid}-silk`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#3f86d6" />
+          <stop offset="55%" stopColor="#1d4e89" />
+          <stop offset="100%" stopColor="#0d2a4e" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="45" cy="142" rx="24" ry="5" fill="#0d2a4e" opacity="0.14" />
+      <path d="M30 14h30l-7 22H37Z" fill={`url(#${uid}-silk)`} stroke="#0d2a4e" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M37 36h16l10 66-18 30-18-30Z" fill={`url(#${uid}-silk)`} stroke="#0d2a4e" strokeWidth="2" strokeLinejoin="round" />
+      {!small && (
+        <g stroke="#c98f3c" strokeWidth="3" opacity="0.65" fill="none">
+          <path d="M38 58l14 14M38 86l14 14M52 58L38 72M52 86L38 100" />
+        </g>
+      )}
+      <path d="M44 44l-6 60" stroke="#ffffff" strokeWidth="3" opacity="0.25" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function Heart({ uid }: { uid: string }) {
+  return (
+    <svg viewBox="0 0 120 110" role="presentation">
+      <defs>
+        <radialGradient id={`${uid}-heart`} cx="36%" cy="28%" r="80%">
+          <stop offset="0%" stopColor="#ffd6e6" />
+          <stop offset="36%" stopColor="#f06a9c" />
+          <stop offset="100%" stopColor="#9c2458" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="60" cy="104" rx="30" ry="5" fill="#9c2458" opacity="0.14" />
+      <path d="M60 98C30 76 10 58 10 36 10 20 23 8 39 8c10 0 18 5 21 13 3-8 11-13 21-13 16 0 29 12 29 28 0 22-20 40-50 62Z" fill={`url(#${uid}-heart)`} />
+      <ellipse cx="36" cy="32" rx="9" ry="6" fill="#ffffff" opacity="0.45" transform="rotate(-24 36 32)" />
+    </svg>
+  );
+}
+
+function Pencil({ uid }: { uid: string }) {
+  return (
+    <svg viewBox="0 0 130 130" role="presentation">
+      <defs>
+        <linearGradient id={`${uid}-wood`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ffe2a8" />
+          <stop offset="100%" stopColor="#c98a3c" />
+        </linearGradient>
+        <linearGradient id={`${uid}-body`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffd166" />
+          <stop offset="50%" stopColor="#f0a63a" />
+          <stop offset="100%" stopColor="#b86e12" />
+        </linearGradient>
+      </defs>
+      <g transform="rotate(-38 65 65)">
+        <rect x="18" y="46" width="62" height="38" rx="4" fill={`url(#${uid}-body)`} />
+        <rect x="18" y="46" width="62" height="10" rx="4" fill="#ffffff" opacity="0.22" />
+        <rect x="80" y="46" width="14" height="38" fill="#c9c9cf" />
+        <rect x="94" y="46" width="12" height="38" rx="4" fill="#f58aa8" />
+        <path d="M18 46 2 65l16 19Z" fill={`url(#${uid}-wood)`} />
+        <path d="M10 59 2 65l8 6Z" fill="#2f2a26" />
+      </g>
+    </svg>
+  );
+}
+
+function Book({ uid }: { uid: string }) {
+  return (
+    <svg viewBox="0 0 130 120" role="presentation">
+      <defs>
+        <linearGradient id={`${uid}-cover`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#4b9c78" />
+          <stop offset="100%" stopColor="#1f5a3f" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="65" cy="112" rx="46" ry="6" fill="#1f5a3f" opacity="0.14" />
+      <rect x="14" y="20" width="102" height="82" rx="8" fill={`url(#${uid}-cover)`} />
+      <rect x="24" y="28" width="84" height="66" rx="5" fill="#fffdf4" />
+      <rect x="58" y="20" width="14" height="82" fill="#f0a63a" />
+      <path d="M34 44h16M34 56h16M34 68h16M84 44h14M84 56h14" stroke="#b9c9c0" strokeWidth="4" strokeLinecap="round" />
+      <ellipse cx="32" cy="34" rx="8" ry="4" fill="#ffffff" opacity="0.2" transform="rotate(-20 32 34)" />
     </svg>
   );
 }

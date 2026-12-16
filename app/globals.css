@@ -912,6 +912,196 @@
   box-shadow: 0 14px 30px -16px rgba(43, 20, 56, 0.7);
 }
 
+/* Festival — festive crimson, gold and confetti */
+[data-season="festival"] {
+  --color-cream: #fff7f2;
+  --color-shell: #fffdfa;
+  --color-ink: #2e1622;
+  --color-ink-soft: #75505f;
+  --color-plum: #c2185b;
+  --color-plum-deep: #7c0a38;
+  --color-plum-night: #3a0a22;
+  --color-lilac: #f2a33a;
+  --color-lilac-soft: #fde3cf;
+  --color-goose: #c98a1f;
+  --color-mint: #f6d9a8;
+  --color-blush: #f9c7d4;
+  --color-sand: #f0e0d0;
+  --shadow-soft: 0 30px 70px -45px rgba(124, 10, 56, 0.42);
+  --shadow-card: 0 18px 40px -30px rgba(124, 10, 56, 0.32);
+}
+
+[data-season="festival"] .season-wash {
+  background:
+    radial-gradient(54% 46% at 92% -4%, rgba(194, 24, 91, 0.18), transparent 70%),
+    radial-gradient(44% 38% at 0% 16%, rgba(242, 163, 58, 0.2), transparent 70%),
+    radial-gradient(64% 54% at 48% 108%, rgba(232, 69, 122, 0.14), transparent 74%);
+}
+
+[data-season="festival"] .hero-glow {
+  background:
+    radial-gradient(58% 58% at 72% 22%, rgba(232, 69, 122, 0.24), transparent 72%),
+    radial-gradient(46% 46% at 14% 78%, rgba(242, 163, 58, 0.28), transparent 72%),
+    radial-gradient(38% 38% at 92% 88%, rgba(194, 24, 91, 0.18), transparent 72%);
+}
+
+[data-season="festival"] .btn-primary {
+  background: linear-gradient(120deg, #7c0a38 0%, #c2185b 55%, #e8457a 100%);
+  box-shadow: 0 14px 30px -16px rgba(124, 10, 56, 0.72);
+}
+
+/* Black Friday — black, gold and bright tags */
+[data-season="blackfriday"] {
+  --color-cream: #f5f4f2;
+  --color-shell: #ffffff;
+  --color-ink: #15151a;
+  --color-ink-soft: #5a5a66;
+  --color-plum: #16161a;
+  --color-plum-deep: #0b0b0d;
+  --color-plum-night: #050506;
+  --color-lilac: #f5c518;
+  --color-lilac-soft: #f7efcf;
+  --color-goose: #a97c08;
+  --color-mint: #e4e2dc;
+  --color-blush: #ecd9a8;
+  --color-sand: #e7e4dc;
+  --shadow-soft: 0 30px 70px -45px rgba(11, 11, 13, 0.5);
+  --shadow-card: 0 18px 40px -30px rgba(11, 11, 13, 0.36);
+}
+
+[data-season="blackfriday"] .season-wash {
+  background:
+    radial-gradient(54% 46% at 92% -4%, rgba(22, 22, 26, 0.14), transparent 70%),
+    radial-gradient(44% 38% at 0% 16%, rgba(245, 197, 24, 0.2), transparent 70%),
+    radial-gradient(64% 54% at 48% 108%, rgba(22, 22, 26, 0.1), transparent 74%);
+}
+
+[data-season="blackfriday"] .hero-glow {
+  background:
+    radial-gradient(58% 58% at 72% 22%, rgba(245, 197, 24, 0.26), transparent 72%),
+    radial-gradient(46% 46% at 14% 78%, rgba(22, 22, 26, 0.16), transparent 72%),
+    radial-gradient(38% 38% at 92% 88%, rgba(245, 197, 24, 0.2), transparent 72%);
+}
+
+[data-season="blackfriday"] .btn-primary {
+  background: linear-gradient(120deg, #0b0b0d 0%, #26262e 60%, #4a4a55 100%);
+  box-shadow: 0 14px 30px -16px rgba(11, 11, 13, 0.72);
+}
+
+/* Father's Day — classic blue, tie and gold gift */
+[data-season="fathersday"] {
+  --color-cream: #f5f8fc;
+  --color-shell: #ffffff;
+  --color-ink: #132840;
+  --color-ink-soft: #4f6780;
+  --color-plum: #1d4e89;
+  --color-plum-deep: #0d2a4e;
+  --color-plum-night: #07182c;
+  --color-lilac: #c98f3c;
+  --color-lilac-soft: #f6e7d2;
+  --color-goose: #a8762a;
+  --color-mint: #d5e4f2;
+  --color-blush: #f0dcc4;
+  --color-sand: #e3e8ee;
+  --shadow-soft: 0 30px 70px -45px rgba(13, 42, 78, 0.44);
+  --shadow-card: 0 18px 40px -30px rgba(13, 42, 78, 0.32);
+}
+
+[data-season="fathersday"] .season-wash {
+  background:
+    radial-gradient(54% 46% at 92% -4%, rgba(29, 78, 137, 0.16), transparent 70%),
+    radial-gradient(44% 38% at 0% 16%, rgba(201, 143, 60, 0.18), transparent 70%),
+    radial-gradient(64% 54% at 48% 108%, rgba(29, 78, 137, 0.12), transparent 74%);
+}
+
+[data-season="fathersday"] .hero-glow {
+  background:
+    radial-gradient(58% 58% at 72% 22%, rgba(63, 134, 214, 0.24), transparent 72%),
+    radial-gradient(46% 46% at 14% 78%, rgba(201, 143, 60, 0.24), transparent 72%),
+    radial-gradient(38% 38% at 92% 88%, rgba(29, 78, 137, 0.18), transparent 72%);
+}
+
+[data-season="fathersday"] .btn-primary {
+  background: linear-gradient(120deg, #0d2a4e 0%, #1d4e89 55%, #3f86d6 100%);
+  box-shadow: 0 14px 30px -16px rgba(13, 42, 78, 0.72);
+}
+
+/* Mother's Day — soft pink, flowers and hearts */
+[data-season="mothersday"] {
+  --color-cream: #fff7fa;
+  --color-shell: #ffffff;
+  --color-ink: #331825;
+  --color-ink-soft: #7a5468;
+  --color-plum: #d64b83;
+  --color-plum-deep: #8c1e4c;
+  --color-plum-night: #4a1028;
+  --color-lilac: #f4b6cf;
+  --color-lilac-soft: #fde6ef;
+  --color-goose: #c0708f;
+  --color-mint: #f7dce6;
+  --color-blush: #f9c9da;
+  --color-sand: #f1e0e6;
+  --shadow-soft: 0 30px 70px -45px rgba(140, 30, 76, 0.4);
+  --shadow-card: 0 18px 40px -30px rgba(140, 30, 76, 0.3);
+}
+
+[data-season="mothersday"] .season-wash {
+  background:
+    radial-gradient(54% 46% at 92% -4%, rgba(214, 75, 131, 0.16), transparent 70%),
+    radial-gradient(44% 38% at 0% 16%, rgba(244, 182, 207, 0.22), transparent 70%),
+    radial-gradient(64% 54% at 48% 108%, rgba(214, 75, 131, 0.12), transparent 74%);
+}
+
+[data-season="mothersday"] .hero-glow {
+  background:
+    radial-gradient(58% 58% at 72% 22%, rgba(240, 106, 156, 0.24), transparent 72%),
+    radial-gradient(46% 46% at 14% 78%, rgba(244, 182, 207, 0.3), transparent 72%),
+    radial-gradient(38% 38% at 92% 88%, rgba(214, 75, 131, 0.16), transparent 72%);
+}
+
+[data-season="mothersday"] .btn-primary {
+  background: linear-gradient(120deg, #8c1e4c 0%, #d64b83 55%, #f07aa0 100%);
+  box-shadow: 0 14px 30px -16px rgba(140, 30, 76, 0.7);
+}
+
+/* Back to school — chalkboard green, pencil orange and notebook cream */
+[data-season="backtoschool"] {
+  --color-cream: #fbfaf3;
+  --color-shell: #fffef9;
+  --color-ink: #1c2b24;
+  --color-ink-soft: #55665c;
+  --color-plum: #2f7d5b;
+  --color-plum-deep: #164a34;
+  --color-plum-night: #0a2a1d;
+  --color-lilac: #f0a63a;
+  --color-lilac-soft: #fbeed3;
+  --color-goose: #b87a1c;
+  --color-mint: #d6e8d9;
+  --color-blush: #f5d2c2;
+  --color-sand: #ebe6d4;
+  --shadow-soft: 0 30px 70px -45px rgba(22, 74, 52, 0.42);
+  --shadow-card: 0 18px 40px -30px rgba(22, 74, 52, 0.3);
+}
+
+[data-season="backtoschool"] .season-wash {
+  background:
+    radial-gradient(54% 46% at 92% -4%, rgba(47, 125, 91, 0.16), transparent 70%),
+    radial-gradient(44% 38% at 0% 16%, rgba(240, 166, 58, 0.18), transparent 70%),
+    radial-gradient(64% 54% at 48% 108%, rgba(47, 125, 91, 0.12), transparent 74%);
+}
+
+[data-season="backtoschool"] .hero-glow {
+  background:
+    radial-gradient(58% 58% at 72% 22%, rgba(47, 125, 91, 0.22), transparent 72%),
+    radial-gradient(46% 46% at 14% 78%, rgba(240, 166, 58, 0.26), transparent 72%),
+    radial-gradient(38% 38% at 92% 88%, rgba(22, 74, 52, 0.18), transparent 72%);
+}
+
+[data-season="backtoschool"] .btn-primary {
+  background: linear-gradient(120deg, #164a34 0%, #2f7d5b 55%, #4b9c78 100%);
+  box-shadow: 0 14px 30px -16px rgba(22, 74, 52, 0.7);
+}
+
 /* Dark mode keeps the seasonal hues but lifts them for readable text. */
 .dark [data-season="yalda"] {
   --color-ink: #f7e9ee;
@@ -1015,6 +1205,71 @@
   --color-mint: #2c2418;
   --color-blush: #43213a;
   --color-sand: #2f2718;
+}
+
+.dark [data-season="festival"] {
+  --color-ink: #fdeef3;
+  --color-ink-soft: #cfa9b7;
+  --color-plum: #ff7aa8;
+  --color-plum-deep: #ffe3ec;
+  --color-lilac: #ffbf6e;
+  --color-lilac-soft: #3a1a28;
+  --color-goose: #f0c27a;
+  --color-mint: #3a2a18;
+  --color-blush: #4a1c2c;
+  --color-sand: #33241c;
+}
+
+.dark [data-season="blackfriday"] {
+  --color-ink: #f3f1ea;
+  --color-ink-soft: #b3aea0;
+  --color-plum: #f5c518;
+  --color-plum-deep: #fff4c9;
+  --color-lilac: #ffe07a;
+  --color-lilac-soft: #26231a;
+  --color-goose: #d9b75a;
+  --color-mint: #24221c;
+  --color-blush: #332a18;
+  --color-sand: #28261e;
+}
+
+.dark [data-season="fathersday"] {
+  --color-ink: #eaf2fb;
+  --color-ink-soft: #a9bfd6;
+  --color-plum: #7fb6f0;
+  --color-plum-deep: #e6f2ff;
+  --color-lilac: #e6b96a;
+  --color-lilac-soft: #16263a;
+  --color-goose: #d9b073;
+  --color-mint: #16283a;
+  --color-blush: #3a2a1a;
+  --color-sand: #232c38;
+}
+
+.dark [data-season="mothersday"] {
+  --color-ink: #fdeef4;
+  --color-ink-soft: #d0aebd;
+  --color-plum: #ff9cc2;
+  --color-plum-deep: #ffe6f0;
+  --color-lilac: #f7c4d9;
+  --color-lilac-soft: #34182a;
+  --color-goose: #e6a8c0;
+  --color-mint: #2a1e28;
+  --color-blush: #46202f;
+  --color-sand: #33242a;
+}
+
+.dark [data-season="backtoschool"] {
+  --color-ink: #eaf5ee;
+  --color-ink-soft: #a8c3b3;
+  --color-plum: #6ed0a0;
+  --color-plum-deep: #e6fff2;
+  --color-lilac: #f5c06a;
+  --color-lilac-soft: #162e24;
+  --color-goose: #e0b66a;
+  --color-mint: #1c3328;
+  --color-blush: #3a2a20;
+  --color-sand: #2b2a1e;
 }
 
 /* Falling particles (snow, pomegranate seeds, haft-sin items) sit above the

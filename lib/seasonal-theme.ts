@@ -16,6 +16,11 @@ export const SEASONAL_THEMES = [
   "yalda",
   "christmas",
   "nowruz",
+  "festival",
+  "blackfriday",
+  "fathersday",
+  "mothersday",
+  "backtoschool",
 ] as const;
 
 export type SeasonalTheme = (typeof SEASONAL_THEMES)[number];
@@ -84,6 +89,36 @@ export const SEASONAL_THEME_OPTIONS: SeasonalThemeOption[] = [
     label: "نوروز",
     hint: "فیروزهٔ سفرهٔ هفت‌سین، طلا و سبزهٔ نوروزی.",
     swatch: ["#0f7b74", "#c99a12", "#6b9e3f"],
+  },
+  {
+    id: "festival",
+    label: "جشنواره",
+    hint: "قرمز و طلاییِ جشن، بادکنک، کادو و کاغذ رنگی جشنواره.",
+    swatch: ["#c2185b", "#f2a33a", "#fff7f2"],
+  },
+  {
+    id: "blackfriday",
+    label: "بلک فرایدی",
+    hint: "مشکی و طلایی، برچسب تخفیف و ستاره‌های درخشان.",
+    swatch: ["#16161a", "#f5c518", "#f5f4f2"],
+  },
+  {
+    id: "fathersday",
+    label: "روز پدر",
+    hint: "آبی کلاسیک، کراوات و کادوی روز پدر.",
+    swatch: ["#1d4e89", "#c98f3c", "#f5f8fc"],
+  },
+  {
+    id: "mothersday",
+    label: "روز مادر",
+    hint: "صورتی لطیف، گل، قلب و کادوی روز مادر.",
+    swatch: ["#d64b83", "#f4b6cf", "#fff7fa"],
+  },
+  {
+    id: "backtoschool",
+    label: "شروع مدارس",
+    hint: "سبز تخته‌سیاه، مداد، دفتر مشق و سیب.",
+    swatch: ["#2f7d5b", "#f0a63a", "#fbfaf3"],
   },
 ];
 

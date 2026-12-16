@@ -28,7 +28,14 @@ type Kind =
   | "citrus"
   | "leaf"
   | "candy"
-  | "bat";
+  | "bat"
+  | "confetti"
+  | "gift"
+  | "tag"
+  | "tie"
+  | "heart"
+  | "pencil"
+  | "book";
 
 interface Particle {
   kind: Kind;
@@ -202,6 +209,13 @@ function densityFor(theme: SeasonalTheme, area: number) {
       return clamp(area / 30000, 24, 60);
     case "summer":
       return clamp(area / 70000, 10, 26);
+    case "festival":
+    case "mothersday":
+      return clamp(area / 26000, 26, 70);
+    case "blackfriday":
+    case "fathersday":
+    case "backtoschool":
+      return clamp(area / 30000, 20, 56);
     default:
       return clamp(area / 95000, 8, 18);
   }
@@ -223,6 +237,16 @@ function kindFor(theme: SeasonalTheme, index: number): Kind {
       return "leaf";
     case "halloween":
       return Math.random() < 0.3 ? "bat" : "candy";
+    case "festival":
+      return Math.random() < 0.28 ? "gift" : "confetti";
+    case "blackfriday":
+      return Math.random() < 0.24 ? "tag" : "confetti";
+    case "fathersday":
+      return Math.random() < 0.3 ? "gift" : "tie";
+    case "mothersday":
+      return Math.random() < 0.5 ? "heart" : "petal";
+    case "backtoschool":
+      return Math.random() < 0.55 ? "pencil" : "book";
     default:
       return ITEMS[index % ITEMS.length];
   }
@@ -277,6 +301,20 @@ function sizeFor(kind: Kind) {
       return 20 + Math.random() * 10;
     case "bat":
       return 16 + Math.random() * 10;
+    case "confetti":
+      return 10 + Math.random() * 8;
+    case "gift":
+      return 24 + Math.random() * 14;
+    case "tag":
+      return 22 + Math.random() * 12;
+    case "tie":
+      return 22 + Math.random() * 12;
+    case "heart":
+      return 16 + Math.random() * 10;
+    case "pencil":
+      return 22 + Math.random() * 12;
+    case "book":
+      return 22 + Math.random() * 12;
     default:
       return 20 + Math.random() * 18;
   }
@@ -304,6 +342,16 @@ function speedFor(kind: Kind) {
       return 16 + Math.random() * 16;
     case "bat":
       return 18 + Math.random() * 18;
+    case "confetti":
+      return 22 + Math.random() * 18;
+    case "gift":
+    case "heart":
+      return 14 + Math.random() * 10;
+    case "tag":
+    case "tie":
+    case "pencil":
+    case "book":
+      return 18 + Math.random() * 12;
     default:
       return 14 + Math.random() * 22;
   }
@@ -313,6 +361,7 @@ function spinFor(kind: Kind) {
   if (kind === "seed") return (Math.random() - 0.5) * 3.2;
   if (kind === "snow" || kind === "mote") return 0;
   if (kind === "leaf") return (Math.random() - 0.5) * 1.8;
+  if (kind === "confetti") return (Math.random() - 0.5) * 3.2;
   return (Math.random() - 0.5) * 1.1;
 }
 
@@ -361,6 +410,16 @@ function buildSprites(theme: SeasonalTheme): Partial<Record<Kind, HTMLCanvasElem
       return { leaf: mapleLeaf() };
     case "halloween":
       return { candy: wrappedCandy(), bat: fruitBat() };
+    case "festival":
+      return { confetti: festivalConfetti(), gift: giftBox("#c2185b", "#7c0a38", "#f2c14e") };
+    case "blackfriday":
+      return { confetti: goldConfetti(), tag: percentTag() };
+    case "fathersday":
+      return { tie: neckTie(), gift: giftBox("#1d4e89", "#0d2a4e", "#c98f3c") };
+    case "mothersday":
+      return { heart: heartSprite(), petal: springPetal() };
+    case "backtoschool":
+      return { pencil: pencilSprite(), book: bookSprite() };
     default:
       return {
         egg: paintedEgg(),
@@ -891,6 +950,227 @@ function wrappedCandy() {
     c.ellipse(48, 40, 10, 6, -0.35, 0, Math.PI * 2);
     c.fillStyle = "rgba(255,255,255,0.35)";
     c.fill();
+  });
+}
+
+function festivalConfetti() {
+  return makeSprite((c) => {
+    const colors = ["#e8457a", "#f2a33a", "#f2c14e", "#5aa9e6", "#8f5bd6"];
+    c.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+    c.beginPath();
+    c.moveTo(30, 44);
+    c.quadraticCurveTo(60, 32, 92, 46);
+    c.quadraticCurveTo(94, 62, 88, 74);
+    c.quadraticCurveTo(58, 62, 30, 78);
+    c.quadraticCurveTo(26, 60, 30, 44);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "rgba(255,255,255,0.28)";
+    c.beginPath();
+    c.ellipse(52, 52, 12, 4, -0.2, 0, Math.PI * 2);
+    c.fill();
+  });
+}
+
+function goldConfetti() {
+  return makeSprite((c) => {
+    const gold = c.createLinearGradient(30, 30, 92, 90);
+    gold.addColorStop(0, "#fff3b8");
+    gold.addColorStop(0.5, "#f5c518");
+    gold.addColorStop(1, "#a97c08");
+    c.fillStyle = gold;
+    c.beginPath();
+    c.moveTo(32, 46);
+    c.lineTo(86, 40);
+    c.lineTo(92, 82);
+    c.lineTo(38, 88);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "rgba(255,255,255,0.3)";
+    c.fillRect(44, 52, 26, 4);
+  });
+}
+
+function giftBox(box: string, deep: string, ribbon: string) {
+  return makeSprite((c) => {
+    const body = c.createLinearGradient(24, 46, 96, 104);
+    body.addColorStop(0, box);
+    body.addColorStop(1, deep);
+    c.fillStyle = body;
+    c.beginPath();
+    c.roundRect(24, 50, 72, 52, 8);
+    c.fill();
+    c.beginPath();
+    c.roundRect(20, 38, 80, 18, 6);
+    c.fill();
+    c.fillStyle = ribbon;
+    c.fillRect(54, 38, 12, 64);
+    c.beginPath();
+    c.moveTo(60, 38);
+    c.bezierCurveTo(52, 20, 30, 22, 34, 34);
+    c.bezierCurveTo(38, 42, 52, 38, 60, 38);
+    c.fill();
+    c.beginPath();
+    c.moveTo(60, 38);
+    c.bezierCurveTo(68, 20, 90, 22, 86, 34);
+    c.bezierCurveTo(82, 42, 68, 38, 60, 38);
+    c.fill();
+    c.fillStyle = "rgba(255,255,255,0.2)";
+    c.beginPath();
+    c.ellipse(38, 64, 5, 12, 0, 0, Math.PI * 2);
+    c.fill();
+  });
+}
+
+function percentTag() {
+  return makeSprite((c) => {
+    const gold = c.createLinearGradient(20, 26, 100, 94);
+    gold.addColorStop(0, "#fff2b8");
+    gold.addColorStop(0.45, "#f5c518");
+    gold.addColorStop(1, "#a97c08");
+    c.fillStyle = gold;
+    c.beginPath();
+    c.moveTo(18, 26);
+    c.lineTo(70, 26);
+    c.lineTo(106, 60);
+    c.lineTo(70, 94);
+    c.lineTo(18, 94);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "#2b2118";
+    c.beginPath();
+    c.arc(30, 60, 6, 0, Math.PI * 2);
+    c.fill();
+    c.font = "bold 34px sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("%", 66, 62);
+  });
+}
+
+function neckTie() {
+  return makeSprite((c) => {
+    const silk = c.createLinearGradient(32, 16, 88, 110);
+    silk.addColorStop(0, "#3f86d6");
+    silk.addColorStop(0.55, "#1d4e89");
+    silk.addColorStop(1, "#0d2a4e");
+    c.fillStyle = silk;
+    c.beginPath();
+    c.moveTo(40, 16);
+    c.lineTo(80, 16);
+    c.lineTo(70, 40);
+    c.lineTo(50, 40);
+    c.closePath();
+    c.fill();
+    c.beginPath();
+    c.moveTo(50, 40);
+    c.lineTo(70, 40);
+    c.lineTo(82, 84);
+    c.lineTo(60, 110);
+    c.lineTo(38, 84);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = "rgba(201,143,60,0.7)";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(48, 58);
+    c.lineTo(72, 82);
+    c.moveTo(72, 58);
+    c.lineTo(48, 82);
+    c.stroke();
+  });
+}
+
+function heartSprite() {
+  return makeSprite((c) => {
+    const skin = c.createRadialGradient(46, 40, 4, 62, 68, 48);
+    skin.addColorStop(0, "#ffd6e6");
+    skin.addColorStop(0.36, "#f06a9c");
+    skin.addColorStop(1, "#9c2458");
+    c.fillStyle = skin;
+    c.beginPath();
+    c.moveTo(60, 102);
+    c.bezierCurveTo(28, 78, 12, 60, 12, 40);
+    c.bezierCurveTo(12, 24, 24, 14, 38, 14);
+    c.bezierCurveTo(47, 14, 55, 19, 60, 28);
+    c.bezierCurveTo(65, 19, 73, 14, 82, 14);
+    c.bezierCurveTo(96, 14, 108, 24, 108, 40);
+    c.bezierCurveTo(108, 60, 92, 78, 60, 102);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "rgba(255,255,255,0.4)";
+    c.beginPath();
+    c.ellipse(38, 36, 8, 6, -0.4, 0, Math.PI * 2);
+    c.fill();
+  });
+}
+
+function pencilSprite() {
+  return makeSprite((c) => {
+    c.save();
+    c.translate(60, 60);
+    c.rotate(-0.6);
+    c.translate(-60, -60);
+    const body = c.createLinearGradient(0, 44, 0, 76);
+    body.addColorStop(0, "#ffd166");
+    body.addColorStop(0.5, "#f0a63a");
+    body.addColorStop(1, "#b86e12");
+    c.fillStyle = body;
+    c.beginPath();
+    c.roundRect(20, 44, 60, 32, 4);
+    c.fill();
+    c.fillStyle = "#c9c9cf";
+    c.fillRect(80, 44, 12, 32);
+    c.fillStyle = "#f58aa8";
+    c.beginPath();
+    c.roundRect(92, 44, 14, 32, 5);
+    c.fill();
+    c.fillStyle = "#ffe2a8";
+    c.beginPath();
+    c.moveTo(20, 44);
+    c.lineTo(4, 60);
+    c.lineTo(20, 76);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "#2f2a26";
+    c.beginPath();
+    c.moveTo(12, 54);
+    c.lineTo(4, 60);
+    c.lineTo(12, 66);
+    c.closePath();
+    c.fill();
+    c.restore();
+  });
+}
+
+function bookSprite() {
+  return makeSprite((c) => {
+    const cover = c.createLinearGradient(20, 20, 100, 100);
+    cover.addColorStop(0, "#4b9c78");
+    cover.addColorStop(1, "#1f5a3f");
+    c.fillStyle = cover;
+    c.beginPath();
+    c.roundRect(16, 24, 88, 72, 8);
+    c.fill();
+    c.fillStyle = "#fffdf4";
+    c.beginPath();
+    c.roundRect(26, 32, 72, 56, 5);
+    c.fill();
+    c.fillStyle = "#f0a63a";
+    c.fillRect(54, 24, 12, 72);
+    c.strokeStyle = "#b9c9c0";
+    c.lineWidth = 4;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(34, 46);
+    c.lineTo(48, 46);
+    c.moveTo(34, 58);
+    c.lineTo(48, 58);
+    c.moveTo(78, 46);
+    c.lineTo(90, 46);
+    c.moveTo(78, 58);
+    c.lineTo(90, 58);
+    c.stroke();
   });
 }
 
