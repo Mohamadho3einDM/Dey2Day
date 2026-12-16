@@ -39,6 +39,9 @@ export async function generateMetadata(): Promise<Metadata> {
     description: meta.description,
     applicationName: "Dey2day",
     keywords: meta.keywords,
+    verification: {
+      google: "6qO6Pgu7u_SPiitw3uSY5YgxyYrVZ0oo6SMKXOO2CDs",
+    },
     icons: {
       icon: "/favicon.svg",
       apple: "/brand/dey-logo-256.webp",
