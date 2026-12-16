@@ -3,15 +3,17 @@ import { requirePage } from "@/lib/admin-access";
 import { listExpenseCategories, listExpenses } from "@/lib/accounting/expenses";
 import { listActiveSourceCards, visibleCardIds } from "@/lib/accounting/source-cards";
 import { todayIso } from "@/lib/accounting/utils";
+import { listWarehouseItems } from "@/lib/accounting/warehouse";
 
 export const dynamic = "force-dynamic";
 
 export default async function ExpensesPage() {
   const session = await requirePage("expenses");
-  const [expenses, categories, cards] = await Promise.all([
+  const [expenses, categories, cards, warehouseItems] = await Promise.all([
     listExpenses({ limit: 100 }),
     listExpenseCategories(),
     listActiveSourceCards().then((all) => visibleCardIds(all, session)),
+    listWarehouseItems(),
   ]);
 
   return (
@@ -23,7 +25,18 @@ export default async function ExpensesPage() {
       </p>
 
       <div className="mt-6">
-        <ExpensesManager expenses={expenses} categories={categories} cards={cards} today={todayIso()} />
+        <ExpensesManager
+          expenses={expenses}
+          categories={categories}
+          cards={cards}
+          today={todayIso()}
+          warehouseItems={warehouseItems.map((item) => ({
+            id: item.id,
+            name: item.name,
+            unit: item.unit,
+            stock: item.stock,
+          }))}
+        />
       </div>
     </div>
   );

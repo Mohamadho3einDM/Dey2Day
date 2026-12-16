@@ -251,6 +251,8 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     transfer_card_to VARCHAR(64) NOT NULL DEFAULT '',
     attachment_url   VARCHAR(255) NOT NULL DEFAULT '',
     attachment_name  VARCHAR(191) NOT NULL DEFAULT '',
+    warehouse_item_id VARCHAR(64) NULL,
+    warehouse_qty    DOUBLE NOT NULL DEFAULT 0,
     note       TEXT NOT NULL,
     created_by      VARCHAR(64) NOT NULL DEFAULT '',
     created_by_name VARCHAR(191) NOT NULL DEFAULT '',
@@ -400,6 +402,9 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE expenses ADD COLUMN source_card_name VARCHAR(191) NOT NULL DEFAULT ''",
   "ALTER TABLE payments ADD COLUMN source_card_id VARCHAR(64) NULL",
   "ALTER TABLE payments ADD COLUMN source_card_name VARCHAR(191) NOT NULL DEFAULT ''",
+  // A purchase can add its quantity straight to a warehouse item.
+  "ALTER TABLE expenses ADD COLUMN warehouse_item_id VARCHAR(64) NULL",
+  "ALTER TABLE expenses ADD COLUMN warehouse_qty DOUBLE NOT NULL DEFAULT 0",
 ];
 
 export const PRODUCT_COLUMN_UPGRADES: string[] = [

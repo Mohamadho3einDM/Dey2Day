@@ -50,6 +50,7 @@ export default async function AccountingDashboardPage() {
     { href: "/admin/accounting/orders", label: "ثبت سفارش" },
     { href: "/admin/accounting/payments", label: "ثبت دریافت" },
     { href: "/admin/accounting/expenses", label: "ثبت هزینه" },
+    { href: "/admin/accounting/warehouse", label: "انبار" },
     { href: "/admin/accounting/reports", label: "گزارش‌ها" },
   ];
 

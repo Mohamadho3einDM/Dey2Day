@@ -8,6 +8,7 @@ import { removeCardTransactionOn } from "./source-cards";
 import { nextSequenceNumber } from "./schema";
 import type { Invoice, InvoiceInput, InvoiceItem, InvoiceStatus, Payment } from "./types";
 import { listPayments } from "./payments";
+import { applyInvoiceStockOn, restoreInvoiceStockOn } from "./warehouse";
 
 interface InvoiceRow {
   id: string;
@@ -377,6 +378,20 @@ async function createInvoiceTx(
       ...itemStatements(tx, id, input),
     ]);
 
+    // A final invoice takes its linked warehouse items out of stock.
+    if (status === "issued") {
+      await applyInvoiceStockOn(
+        tx,
+        {
+          invoiceId: id,
+          invoiceNumber: number,
+          issueDate: input.issueDate,
+          items: input.items,
+        },
+        actor,
+      );
+    }
+
     if (input.paid > 0 && status === "issued") {
       const payment = await createPaymentOn(tx, {
         direction: "in",
@@ -553,6 +568,20 @@ export async function updateDraftInvoice(
       ...itemStatements(tx, id, input),
     ]);
 
+    // A draft never touched stock; when it becomes final, stock goes out now.
+    if (input.status === "issued") {
+      await applyInvoiceStockOn(
+        tx,
+        {
+          invoiceId: id,
+          invoiceNumber: locked.number,
+          issueDate: input.issueDate,
+          items: input.items,
+        },
+        actor,
+      );
+    }
+
     if (input.status === "issued" && input.paid > 0) {
       const payment = await createPaymentOn(tx, {
         direction: "in",
@@ -595,7 +624,7 @@ export async function updateDraftInvoice(
   });
 }
 
-export async function cancelInvoice(id: string): Promise<Invoice | null> {
+export async function cancelInvoice(id: string, actor?: Actor): Promise<Invoice | null> {
   const db = await getDb();
   const existing = await getInvoice(id);
   if (!existing) return null;
@@ -605,18 +634,24 @@ export async function cancelInvoice(id: string): Promise<Invoice | null> {
       .prepare("UPDATE invoices SET status = 'canceled', updated_at = ? WHERE id = ?")
       .bind(new Date().toISOString(), id)
       .run();
+    // Canceling puts the items of this invoice back into stock (once).
+    await restoreInvoiceStockOn(
+      tx,
+      { invoiceId: id, label: `لغو فاکتور شماره ${existing.number}` },
+      actor,
+    );
   });
 
   return getInvoice(id);
 }
 
-export async function deleteInvoice(id: string): Promise<boolean> {
+export async function deleteInvoice(id: string, actor?: Actor): Promise<boolean> {
   const db = await getDb();
   return db.withTransaction(async (tx) => {
     const locked = await tx
-      .prepare("SELECT status FROM invoices WHERE id = ? FOR UPDATE")
+      .prepare("SELECT id, number, status FROM invoices WHERE id = ? FOR UPDATE")
       .bind(id)
-      .first<{ status: string }>();
+      .first<{ id: string; number: number; status: string }>();
     if (!locked) return false;
 
     const { first: paidRow } = { first: await tx
@@ -637,9 +672,18 @@ export async function deleteInvoice(id: string): Promise<boolean> {
         await removeCardTransactionOn(tx, linked.source_card_id, linked.payment_id, "payment");
       }
     }
+    // A deleted final invoice puts its items back into stock before it goes.
+    if (locked.status !== "draft" && locked.status !== "canceled") {
+      await restoreInvoiceStockOn(
+        tx,
+        { invoiceId: id, label: `حذف فاکتور شماره ${locked.number}` },
+        actor,
+      );
+    }
     await tx.batch([
       tx.prepare("DELETE FROM payment_allocations WHERE invoice_id = ?").bind(id),
       tx.prepare("DELETE FROM payments WHERE invoice_id = ?").bind(id),
+      tx.prepare("DELETE FROM invoice_items WHERE invoice_id = ?").bind(id),
       tx.prepare("DELETE FROM invoices WHERE id = ?").bind(id),
     ]);
     return true;

@@ -303,6 +303,10 @@ export interface Expense extends ChequeDetails {
   attachmentUrl: string;
   attachmentName: string;
   note: string;
+  /** Warehouse item this purchase added to stock; empty when none. */
+  warehouseItemId: string;
+  /** Quantity added to that warehouse item; 0 when none. */
+  warehouseQty: number;
   /** Name of the panel user who recorded this expense. */
   createdByName: string;
   createdAt: string;
@@ -329,6 +333,81 @@ export interface ExpenseInput extends ChequeDetails {
   attachmentUrl: string;
   attachmentName: string;
   note: string;
+  /** Warehouse item this purchase adds to stock; empty when none. */
+  warehouseItemId: string;
+  /** Quantity added to that item; 0 when none. */
+  warehouseQty: number;
+}
+
+export type WarehouseDirection = "in" | "out";
+export type WarehouseMovementKind =
+  | "purchase"
+  | "sale"
+  | "manual_in"
+  | "manual_out"
+  | "sale_return"
+  | "purchase_return";
+
+/** One item kept in the warehouse. Stock is the sum of its movements. */
+export interface WarehouseItem {
+  id: string;
+  name: string;
+  unit: string;
+  note: string;
+  isActive: boolean;
+  /** Total quantity that came in. */
+  incoming: number;
+  /** Total quantity that went out. */
+  outgoing: number;
+  /** Current stock: incoming − outgoing. */
+  stock: number;
+  createdByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WarehouseItemInput {
+  name: string;
+  unit: string;
+  note: string;
+  isActive: boolean;
+}
+
+/** One row of the stock ledger: an incoming or outgoing movement. */
+export interface WarehouseMovement {
+  id: string;
+  itemId: string;
+  itemName: string;
+  direction: WarehouseDirection;
+  quantity: number;
+  unit: string;
+  kind: WarehouseMovementKind;
+  /** Business day of the movement (YYYY-MM-DD). */
+  occurredAt: string;
+  note: string;
+  refType: "" | "invoice" | "expense";
+  refId: string;
+  refLabel: string;
+  createdByName: string;
+  /** Exact time the row was saved (ISO timestamp). */
+  createdAt: string;
+}
+
+export interface WarehouseMovementInput {
+  itemId: string;
+  direction: WarehouseDirection;
+  quantity: number;
+  occurredAt: string;
+  note: string;
+}
+
+/** How much of a warehouse item one unit of a product uses up. */
+export interface WarehouseProductLink {
+  id: string;
+  itemId: string;
+  productId: string;
+  productTitle: string;
+  qtyPerUnit: number;
 }
 
 /** One line of a custom order, e.g. «۱۰ عدد کوکی» or «۱ کیک دو طبقه». */

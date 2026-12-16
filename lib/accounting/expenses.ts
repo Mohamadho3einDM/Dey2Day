@@ -9,6 +9,11 @@ import {
   removeCardTransactionOn,
 } from "./source-cards";
 import type { Expense, ExpenseInput } from "./types";
+import {
+  applyPurchaseStockOn,
+  restorePurchaseStockOn,
+  warehouseItemExistsOn,
+} from "./warehouse";
 
 interface ExpenseRow {
   id: string;
@@ -32,6 +37,8 @@ interface ExpenseRow {
   transfer_card_to: string;
   attachment_url: string;
   attachment_name: string;
+  warehouse_item_id: string | null;
+  warehouse_qty: number | null;
   note: string;
   created_by_name: string;
   created_at: string;
@@ -60,6 +67,8 @@ function mapExpense(row: ExpenseRow): Expense {
     transferCardTo: row.transfer_card_to ?? "",
     attachmentUrl: row.attachment_url ?? "",
     attachmentName: row.attachment_name ?? "",
+    warehouseItemId: row.warehouse_item_id ?? "",
+    warehouseQty: Number(row.warehouse_qty ?? 0) || 0,
     note: row.note,
     createdByName: row.created_by_name ?? "",
     createdAt: row.created_at,
@@ -161,6 +170,16 @@ export async function createExpense(
       cardName = card.name;
     }
 
+    // A purchase adds its quantity to stock only when that item really exists.
+    let warehouseItemId: string | null = null;
+    let warehouseQty = 0;
+    if (input.warehouseItemId && input.warehouseQty > 0) {
+      if (await warehouseItemExistsOn(tx, input.warehouseItemId)) {
+        warehouseItemId = input.warehouseItemId;
+        warehouseQty = input.warehouseQty;
+      }
+    }
+
     await tx
       .prepare(
         `INSERT INTO expenses
@@ -168,8 +187,9 @@ export async function createExpense(
             source_card_id, source_card_name,
             cheque_number, cheque_bank, cheque_owner, cheque_national_id, cheque_date,
             transfer_card_to, attachment_url, attachment_name, note,
+            warehouse_item_id, warehouse_qty,
             created_by, created_by_name, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -194,11 +214,28 @@ export async function createExpense(
         input.attachmentUrl,
         input.attachmentName,
         input.note,
+        warehouseItemId,
+        warehouseQty,
         actor?.id ?? "",
         actor?.name ?? "",
         new Date().toISOString(),
       )
       .run();
+
+    // A purchase enters the warehouse in the same transaction as its expense.
+    if (warehouseItemId && warehouseQty > 0) {
+      await applyPurchaseStockOn(
+        tx,
+        {
+          expenseId: id,
+          itemId: warehouseItemId,
+          quantity: warehouseQty,
+          spentAt: input.spentAt,
+          title: input.title,
+        },
+        actor,
+      );
+    }
 
     // One withdrawal in that card's ledger, together with the expense.
     if (cardId) {
@@ -225,18 +262,27 @@ export async function createExpense(
   return mapExpense(row);
 }
 
-export async function deleteExpense(id: string): Promise<boolean> {
+export async function deleteExpense(id: string, actor?: Actor): Promise<boolean> {
   const db = await getDb();
   return db.withTransaction(async (tx) => {
     const row = await tx
       .prepare(
-        "SELECT source_card_id FROM expenses WHERE id = ? FOR UPDATE",
+        "SELECT title, source_card_id, warehouse_item_id, warehouse_qty FROM expenses WHERE id = ? FOR UPDATE",
       )
       .bind(id)
-      .first<{ source_card_id: string | null }>();
+      .first<{
+        title: string;
+        source_card_id: string | null;
+        warehouse_item_id: string | null;
+        warehouse_qty: number | null;
+      }>();
     if (!row) return false;
     if (row.source_card_id) {
       await removeCardTransactionOn(tx, row.source_card_id, id, "expense");
+    }
+    // A deleted purchase leaves the warehouse again, with its own ledger row.
+    if (row.warehouse_item_id && Number(row.warehouse_qty ?? 0) > 0) {
+      await restorePurchaseStockOn(tx, { expenseId: id, title: row.title }, actor);
     }
     const result = await tx.prepare("DELETE FROM expenses WHERE id = ?").bind(id).run();
     return Number(result.meta.changes ?? 0) > 0;

@@ -70,7 +70,7 @@ export async function DELETE(request: Request) {
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "شناسهٔ هزینه لازم است." }, { status: 400 });
 
-  const removed = await deleteExpense(id);
+  const removed = await deleteExpense(id, actorOf(access.session));
   if (!removed) return NextResponse.json({ error: "هزینه پیدا نشد." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

@@ -32,7 +32,7 @@ export async function PATCH(request: Request, { params }: Params) {
   if (!body) return NextResponse.json({ error: "داده‌های ارسالی معتبر نیست." }, { status: 400 });
 
   if (body.action === "cancel") {
-    const invoice = await cancelInvoice(id);
+    const invoice = await cancelInvoice(id, actorOf(access.session));
     if (!invoice) return NextResponse.json({ error: "فاکتور پیدا نشد." }, { status: 404 });
     return NextResponse.json({ invoice });
   }
@@ -50,7 +50,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   if (!access.ok) return access.response;
 
   const { id } = await params;
-  const removed = await deleteInvoice(id);
+  const removed = await deleteInvoice(id, actorOf(access.session));
   if (!removed) {
     return NextResponse.json(
       { error: "فقط پیش‌نویس بدون پرداخت حذف می‌شود؛ سایر فاکتورها را لغو کنید." },

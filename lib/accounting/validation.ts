@@ -8,6 +8,8 @@ import type {
   InvoiceItemInput,
   PaymentInput,
   SourceCardInput,
+  WarehouseItemInput,
+  WarehouseMovementInput,
 } from "./types";
 import type { CardTransferDetails, ChequeDetails } from "./types";
 import {
@@ -346,8 +348,85 @@ export function validateExpenseInput(raw: unknown): Parsed<ExpenseInput> {
       attachmentUrl,
       attachmentName: attachmentUrl ? clampText(data.attachmentName, 120) : "",
       note: clampText(data.note, 500),
+      warehouseItemId: sourceCardId(data.warehouseItemId),
+      warehouseQty: Math.max(0, parseQuantity(data.warehouseQty)),
     },
   };
+}
+
+export function validateWarehouseItemInput(raw: unknown): Parsed<WarehouseItemInput> {
+  const data = body(raw);
+  if (!data) return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
+
+  const name = clampText(data.name, 120);
+  if (name.length < 2) return { ok: false, error: "نام کالا را وارد کنید." };
+  const unit = clampText(data.unit, 24) || "عدد";
+  return {
+    ok: true,
+    value: {
+      name,
+      unit,
+      note: clampText(data.note, 500),
+      isActive: data.isActive !== false,
+    },
+  };
+}
+
+export function validateWarehouseMovementInput(raw: unknown): Parsed<WarehouseMovementInput> {
+  const data = body(raw);
+  if (!data) return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
+
+  const itemId = sourceCardId(data.itemId);
+  if (!itemId) return { ok: false, error: "کالای انبار را انتخاب کنید." };
+
+  const direction = data.direction === "out" ? "out" : data.direction === "in" ? "in" : null;
+  if (!direction) return { ok: false, error: "نوع گردش (ورود یا خروج) را انتخاب کنید." };
+
+  const quantity = parseQuantity(data.quantity);
+  if (!(quantity > 0) || quantity > 1_000_000_000) {
+    return { ok: false, error: "مقدار باید بزرگ‌تر از صفر باشد." };
+  }
+
+  const date = isoDate(data.occurredAt, "تاریخ گردش");
+  if (!date.ok) return date;
+
+  return {
+    ok: true,
+    value: {
+      itemId,
+      direction,
+      quantity,
+      occurredAt: date.value,
+      note: clampText(data.note, 500),
+    },
+  };
+}
+
+export function validateWarehouseLinksInput(
+  raw: unknown,
+): Parsed<{ itemId: string; links: { productId: string; qtyPerUnit: number }[] }> {
+  const data = body(raw);
+  if (!data) return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
+
+  const itemId = sourceCardId(data.itemId);
+  if (!itemId) return { ok: false, error: "کالای انبار را انتخاب کنید." };
+
+  const rows = Array.isArray(data.links) ? data.links : [];
+  const links: { productId: string; qtyPerUnit: number }[] = [];
+  const seen = new Set<string>();
+  for (const row of rows.slice(0, 60)) {
+    const entry = body(row);
+    if (!entry) continue;
+    const productId = typeof entry.productId === "string" ? entry.productId.trim().slice(0, 64) : "";
+    if (!productId || seen.has(productId)) continue;
+    const qtyPerUnit = parseQuantity(entry.qtyPerUnit);
+    if (!(qtyPerUnit > 0) || qtyPerUnit > 1_000_000) {
+      return { ok: false, error: "مقدار مصرف برای هر واحد محصول باید بزرگ‌تر از صفر باشد." };
+    }
+    seen.add(productId);
+    links.push({ productId, qtyPerUnit });
+  }
+  return { ok: true, value: { itemId, links } };
 }
 
 function parseOrderItems(raw: unknown, data: Record<string, unknown>): Parsed<CakeOrderItem[]> {

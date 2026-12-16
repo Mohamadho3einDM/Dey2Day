@@ -20,13 +20,22 @@ import {
   EXPENSE_SOURCE_LABELS,
   PAYMENT_METHOD_LABELS,
   formatMoney,
+  formatQuantity,
 } from "@/lib/accounting/utils";
+
+interface WarehouseOption {
+  id: string;
+  name: string;
+  unit: string;
+  stock: number;
+}
 
 interface ExpensesManagerProps {
   expenses: Expense[];
   categories: string[];
   cards?: SourceCard[];
   today: string;
+  warehouseItems?: WarehouseOption[];
 }
 
 /** Thousands separators for the amount box. */
@@ -34,9 +43,17 @@ function moneyText(value: string): string {
   return value ? Number(value).toLocaleString("en-US") : "";
 }
 
-export function ExpensesManager({ expenses, categories, cards = [], today }: ExpensesManagerProps) {
+export function ExpensesManager({
+  expenses,
+  categories,
+  cards = [],
+  today,
+  warehouseItems = [],
+}: ExpensesManagerProps) {
   const router = useRouter();
   const [title, setTitle] = useState("");
+  const [warehouseItemId, setWarehouseItemId] = useState("");
+  const [warehouseQty, setWarehouseQty] = useState("");
   const [category, setCategory] = useState(categories[0] ?? "سایر");
   const [amount, setAmount] = useState("");
   const [quantity, setQuantity] = useState("1");
@@ -148,6 +165,8 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
 
   const resetForm = () => {
     setTitle("");
+    setWarehouseItemId("");
+    setWarehouseQty("");
     setAmount("");
     setQuantity("1");
     setWeightNote("");
@@ -224,6 +243,8 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
           attachmentUrl,
           attachmentName,
           note,
+          warehouseItemId,
+          warehouseQty,
         }),
       });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -413,6 +434,48 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
               placeholder="مثلاً ۵ کیلو"
             />
           </div>
+
+          <div className="field">
+            <label htmlFor="e-warehouse-item" className="label">
+              افزودن به انبار (اختیاری)
+            </label>
+            <select
+              id="e-warehouse-item"
+              value={warehouseItemId}
+              onChange={(event) => setWarehouseItemId(event.target.value)}
+              className="select"
+            >
+              <option value="">— بدون ورود به انبار —</option>
+              {warehouseItems.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({item.unit}) — موجودی: {faNumber(item.stock)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[0.66rem] leading-5 text-ink-soft/70">
+              اگر این خرید کالای انبار است، کالا را انتخاب کنید تا مقدارش به موجودی اضافه شود.
+            </p>
+          </div>
+
+          {warehouseItemId && (
+            <div className="field">
+              <label htmlFor="e-warehouse-qty" className="label">
+                مقدار واردشده به انبار
+              </label>
+              <input
+                id="e-warehouse-qty"
+                value={warehouseQty}
+                onChange={(event) => setWarehouseQty(event.target.value)}
+                className="input"
+                dir="ltr"
+                inputMode="decimal"
+                placeholder="مثلاً ۱۰۰"
+              />
+              <p className="mt-1 text-[0.66rem] leading-5 text-ink-soft/70">
+                واحد: {warehouseItems.find((item) => item.id === warehouseItemId)?.unit ?? "عدد"}
+              </p>
+            </div>
+          )}
 
           <div className="field">
             <label htmlFor="e-source" className="label">
@@ -693,6 +756,12 @@ export function ExpensesManager({ expenses, categories, cards = [], today }: Exp
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-ink">{expense.title}</p>
+                      {expense.warehouseItemId && expense.warehouseQty > 0 && (
+                        <p className="mt-0.5 text-[0.68rem] text-emerald-700">
+                          ورود به انبار: {formatQuantity(expense.warehouseQty)}{" "}
+                          {warehouseItems.find((item) => item.id === expense.warehouseItemId)?.name ?? ""}
+                        </p>
+                      )}
                       {expense.note && (
                         <p className="mt-0.5 text-[0.68rem] text-ink-soft/70">{expense.note}</p>
                       )}

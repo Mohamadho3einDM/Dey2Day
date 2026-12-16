@@ -165,6 +165,19 @@ const GROUPS: NavGroup[] = [
         ),
       },
       {
+        href: "/admin/accounting/warehouse",
+        label: "انبار",
+        exact: false,
+        permission: "warehouse",
+        icon: (
+          <>
+            <path d="M3 9.5 12 4l9 5.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" />
+            <path d="M8 21v-7h8v7" />
+            <path d="M8 10h8" />
+          </>
+        ),
+      },
+      {
         href: "/admin/accounting/reports",
         label: "گزارش‌ها",
         exact: false,
