@@ -136,7 +136,7 @@ export function ProductGallery({ items, title, locale = "fa" }: ProductGalleryPr
                 }`}
               >
                 {item.type === "image" ? (
-                  <Image src={item.url} alt="" fill sizes="96px" className="object-cover" />
+                  <Image src={item.url} alt={t(locale, "gallery.imageAlt", { title, n: itemIndex + 1 })} fill sizes="96px" className="object-cover" />
                 ) : (
                   <span className="grid h-full w-full place-items-center bg-plum-night text-cream">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

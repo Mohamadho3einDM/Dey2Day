@@ -31,6 +31,10 @@ const fa = {
 
   "home.metaTitle": "قنادی دی — آرشیو زندهٔ دستورها",
   "home.metaDesc": "آرشیو زندهٔ قنادی دی: هر کیک و شیرینی با تاریخ پخت، مواد اولیه و داستانش؛ از دستورهای زنده تا آرشیوی‌ها.",
+  "notFound.title": "صفحه پیدا نشد",
+  "notFound.desc": "صفحه‌ای که دنبالش بودید وجود ندارد یا جابه‌جا شده است.",
+  "notFound.ctaCatalog": "رفتن به کاتالوگ",
+  "notFound.ctaHome": "صفحهٔ اصلی",
   "home.heroTagline": "دِی‌تودی",
   "home.ctaArchive": "ورق‌زدن آرشیو",
   "home.ctaStory": "داستان بیکری",
@@ -288,6 +292,10 @@ const en: Record<MessageKey, string> = {
 
   "home.metaTitle": "Dey Bakery — living recipe archive",
   "home.metaDesc": "The living archive of Dey Bakery: every cake and pastry with its baking date, ingredients and story, from living recipes to the archive.",
+  "notFound.title": "Page not found",
+  "notFound.desc": "The page you are looking for does not exist or has moved.",
+  "notFound.ctaCatalog": "Go to catalog",
+  "notFound.ctaHome": "Home",
   "home.heroTagline": "Dey2day",
   "home.ctaArchive": "Browse the archive",
   "home.ctaStory": "Bakery story",
@@ -542,6 +550,10 @@ const ar: Record<MessageKey, string> = {
 
   "home.metaTitle": "حلويات دي — أرشيف الوصفات الحيّ",
   "home.metaDesc": "الأرشيف الحيّ لحلويات دي: كل كيك وحلوى بتاريخ خبزه ومكوّناته وقصته، من الوصفات الحيّة إلى المؤرشفة.",
+  "notFound.title": "الصفحة غير موجودة",
+  "notFound.desc": "الصفحة التي تبحث عنها غير موجودة أو تم نقلها.",
+  "notFound.ctaCatalog": "الذهاب إلى الكتالوغ",
+  "notFound.ctaHome": "الصفحة الرئيسية",
   "home.heroTagline": "دِي تو دِي",
   "home.ctaArchive": "تصفّح الأرشيف",
   "home.ctaStory": "قصة المخبز",

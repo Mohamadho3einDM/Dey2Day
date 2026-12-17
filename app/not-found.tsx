@@ -1,33 +1,25 @@
-import type { Metadata } from "next";
 import Link from "next/link";
-import { BrandWordmark } from "@/components/brand-wordmark";
-import { t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
-
-export const metadata: Metadata = {
-  title: { absolute: "404 | Dey2day" },
-  robots: { index: false, follow: true },
-};
+import { localePath, t } from "@/lib/i18n";
 
 export default async function NotFound() {
   const locale = await getLocale();
 
   return (
-    <main className="relative grid min-h-dvh place-items-center overflow-hidden px-6 py-20">
-      <div className="hero-glow pointer-events-none absolute inset-0" />
-      <div className="relative text-center">
-        <Link href="/" className="font-display text-2xl tracking-tight text-plum-deep">
-          <BrandWordmark />
+    <main className="wrap flex min-h-[60vh] flex-col items-center justify-center gap-6 py-20 text-center">
+      <p className="font-display text-6xl text-plum/30">404</p>
+      <h1 className="text-2xl font-semibold text-plum-deep">
+        {t(locale, "notFound.title")}
+      </h1>
+      <p className="max-w-md text-sm leading-7 text-ink-soft">
+        {t(locale, "notFound.desc")}
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <Link href={localePath(locale, "/catalog")} className="btn btn-primary">
+          {t(locale, "notFound.ctaCatalog")}
         </Link>
-        <p className="mt-12 font-display text-[7rem] leading-none text-plum/15">404</p>
-        <h1 className="mt-2 text-2xl font-semibold text-plum-deep">
-          {t(locale, "notfound.title")}
-        </h1>
-        <p className="mx-auto mt-3 max-w-sm text-sm leading-7 text-ink-soft">
-          {t(locale, "notfound.desc")}
-        </p>
-        <Link href="/catalog" className="btn btn-primary mt-8">
-          {t(locale, "notfound.cta")}
+        <Link href={localePath(locale, "/")} className="btn btn-ghost">
+          {t(locale, "notFound.ctaHome")}
         </Link>
       </div>
     </main>
