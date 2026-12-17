@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { LOCALES, localePath } from "@/lib/i18n";
 import { getCategories, listProducts } from "@/lib/products";
+import { JOURNAL_POSTS } from "@/lib/journal";
 import { absoluteUrl, alternateLanguages } from "@/lib/site-url";
 
 // Reads products from the database on each request, so it is never built
@@ -49,5 +50,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
   );
 
-  return [...pages, ...productUrls];
+  const journalUrls: MetadataRoute.Sitemap = JOURNAL_POSTS.flatMap((post) =>
+    entry(`/journal/${post.slug}`, {
+      lastModified: post.publishedAt,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    }),
+  );
+
+  return [...pages, ...productUrls, ...journalUrls];
 }

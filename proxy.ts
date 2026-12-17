@@ -46,7 +46,9 @@ function isSitePath(pathname: string): boolean {
     pathname.startsWith("/cookito/") ||
     pathname === "/privacy" ||
     pathname === "/products" ||
-    pathname.startsWith("/products/")
+    pathname.startsWith("/products/") ||
+    pathname === "/journal" ||
+    pathname.startsWith("/journal/")
   );
 }
 

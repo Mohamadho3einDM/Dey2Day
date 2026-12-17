@@ -110,6 +110,11 @@ export function SiteFooter({
                   {t(locale, "footer.allProducts")}
                 </Link>
               </li>
+              <li>
+                <Link href={localePath(locale, "/journal")} className="transition hover:text-lilac">
+                  {t(locale, "journal.title")}
+                </Link>
+              </li>
               {categories.map((category) => (
                 <li key={category}>
                   <Link
