@@ -198,6 +198,12 @@ export function itemListJsonLd(
       position: index + 1,
       url: absoluteUrl(localePath(locale, `/products/${product.slug}`)),
       name: product.title,
+      image:
+        product.media?.[0]?.url
+          ? product.media[0].url.startsWith("http")
+            ? product.media[0].url
+            : absoluteUrl(product.media[0].url)
+          : undefined,
     })),
   };
 }

@@ -94,6 +94,7 @@ export default async function RootLayout({
     <html lang={meta.htmlLang} dir={meta.dir} className={`${vazirmatn.variable} ${playfair.variable}`}>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <link rel="alternate" type="application/rss+xml" title="ژورنال دی تو دی" href={`${SITE_URL}/feed.xml`} />
       </head>
       <body>{children}</body>
     </html>

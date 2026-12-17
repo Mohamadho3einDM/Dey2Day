@@ -27,7 +27,7 @@ export async function GET() {
       <title>${escapeXml(post.title.fa)}</title>
       <link>${link}</link>
       <guid isPermaLink="true">${link}</guid>
-      <pubDate>${new Date(post.publishedAt).toUTCString()}</pubDate>
+      <pubDate>${new Date(post.publishedAt || Date.now()).toUTCString()}</pubDate>
       <description>${escapeXml(post.excerpt.fa)}</description>${
         cover
           ? `\n      <enclosure url="${escapeXml(cover)}" type="image/jpeg" />`
@@ -40,7 +40,7 @@ export async function GET() {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Dey2day Journal</title>
+    <title>ژورنال دی تو دی</title>
     <link>${SITE_URL}</link>
     <description>${escapeXml("یادداشت‌ها و داستان‌های آشپزخانهٔ قنادی دی.")}</description>
     <language>fa-IR</language>
