@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { HeroShowcase } from "@/components/hero-showcase";
 import { PartyPacks } from "@/components/party-packs";
@@ -22,15 +23,26 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const path = "/";
+  const title = t(locale, "home.metaTitle");
+  const description = t(locale, "home.metaDesc");
   const image = "/brand/dey-logo.webp";
   return {
+    title,
+    description,
     alternates: pageAlternates(locale, path),
     openGraph: {
+      title,
+      description,
       url: absoluteUrl(localePath(locale, path)),
+      type: "website",
+      siteName: "Dey2day",
+      locale: locale === "fa" ? "fa_IR" : locale === "ar" ? "ar_EG" : "en_US",
       images: [{ url: image, width: 1254, height: 1254, alt: "Dey2day" }],
     },
     twitter: {
       card: "summary_large_image",
+      title,
+      description,
       images: [image],
     },
   };
@@ -244,14 +256,15 @@ export default async function HomePage() {
             <div className="relative">
               <div className="absolute -bottom-4 -start-4 h-full w-full rounded-[30px] border border-plum/15" />
               <Tilt
-                className="relative rounded-[30px] shadow-[var(--shadow-soft)]"
+                className="relative aspect-[4/3] rounded-[30px] shadow-[var(--shadow-soft)]"
                 max={8}
               >
-                <img
+                <Image
                   src={settings.atelierImage || "/images/atelier.jpg"}
                   alt={settings.atelierImageAlt}
-                  className="aspect-4/3 w-full rounded-[30px] object-cover"
-                  loading="lazy"
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="rounded-[30px] object-cover"
                 />
               </Tilt>
               {settings.atelierCaption && (

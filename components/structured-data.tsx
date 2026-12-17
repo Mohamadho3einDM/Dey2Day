@@ -1,7 +1,9 @@
-import { t, type Locale } from "@/lib/i18n";
+import { t, type Locale, localePath } from "@/lib/i18n";
 import type { SiteSettings } from "@/lib/site-settings";
 import { parseContacts, parseEmails, parseFaqItems } from "@/lib/site-settings";
 import { absoluteUrl, SITE_URL } from "@/lib/site-url";
+import type { JournalPost } from "@/lib/journal";
+import type { Product } from "@/lib/types";
 
 /**
  * Google's structured-data blocks (schema.org). Each block is an inline
@@ -141,5 +143,53 @@ export function breadcrumbLabels(locale: Locale) {
     home: t(locale, "breadcrumb.home"),
     archive: t(locale, "breadcrumb.archive"),
     cookito: t(locale, "nav.cookito"),
+  };
+}
+
+export function articleJsonLd(post: JournalPost, locale: Locale, path: string) {
+  const coverUrl = post.cover.startsWith("http")
+    ? post.cover
+    : absoluteUrl(post.cover);
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: post.title[locale],
+    description: post.excerpt[locale],
+    datePublished: post.publishedAt,
+    dateModified: post.publishedAt,
+    image: [coverUrl],
+    author: { "@type": "Organization", name: "Dey2day", url: SITE_URL },
+    publisher: {
+      "@type": "Organization",
+      name: "Dey2day",
+      logo: {
+        "@type": "ImageObject",
+        url: absoluteUrl("/brand/dey-logo-512.webp"),
+      },
+    },
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": absoluteUrl(localePath(locale, path)),
+    },
+    inLanguage: locale === "fa" ? "fa" : locale === "ar" ? "ar" : "en",
+  };
+}
+
+export function itemListJsonLd(
+  products: Product[],
+  locale: Locale,
+  path: string,
+) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    url: absoluteUrl(localePath(locale, path)),
+    numberOfItems: products.length,
+    itemListElement: products.map((product, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      url: absoluteUrl(localePath(locale, `/products/${product.slug}`)),
+      name: product.title,
+    })),
   };
 }

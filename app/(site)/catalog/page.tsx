@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { CatalogFilters } from "@/components/catalog-filters";
 import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
-import { breadcrumbJsonLd, breadcrumbLabels, JsonLd } from "@/components/structured-data";
+import { breadcrumbJsonLd, breadcrumbLabels, JsonLd, itemListJsonLd } from "@/components/structured-data";
 import { formatNumber } from "@/lib/format";
 import { localePath, t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
@@ -75,6 +75,9 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
           { name: crumbs.archive, path: localePath(locale, "/catalog") },
         ])}
       />
+      {products.length > 0 ? (
+        <JsonLd data={itemListJsonLd(products, locale, "/catalog")} />
+      ) : null}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-gradient-to-b from-lilac-soft/70 via-cream to-transparent" />
 
       <div className="wrap relative pt-10 md:pt-14">

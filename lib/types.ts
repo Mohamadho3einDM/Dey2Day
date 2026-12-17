@@ -35,6 +35,22 @@ export interface MediaInput {
   url: string;
 }
 
+export interface JournalInput {
+  title: string;
+  slug: string;
+  publishedAt: string;
+  cover: string;
+  titleFa: string;
+  titleEn: string;
+  titleAr: string;
+  excerptFa: string;
+  excerptEn: string;
+  excerptAr: string;
+  bodyFa: string;
+  bodyEn: string;
+  bodyAr: string;
+}
+
 export interface ProductInput {
   title: string;
   slug: string;

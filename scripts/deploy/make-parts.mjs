@@ -21,12 +21,11 @@ if (!existsSync(buildIdFile)) {
 }
 console.log("BUILD_ID:", readFileSync(buildIdFile, "utf8").trim());
 
-const roots = [
-  ".next/server",
-  ".next/static",
-  ".next/app-path-routes-manifest.json",
-  ".next/BUILD_ID",
-];
+const topLevelFiles = readdirSync(".next", { withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) => `.next/${entry.name}`.replaceAll("\\", "/"));
+
+const roots = [".next/server", ".next/static", ...topLevelFiles];
 
 function walk(dir, acc = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -38,7 +37,7 @@ function walk(dir, acc = []) {
 }
 
 const files = roots.flatMap((root) =>
-  root.endsWith(".json") || root.endsWith("BUILD_ID") ? [root] : walk(root),
+  statSync(root).isDirectory() ? walk(root) : [root],
 );
 console.log("files:", files.length);
 

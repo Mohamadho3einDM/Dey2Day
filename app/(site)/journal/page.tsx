@@ -4,7 +4,7 @@ import Image from "next/image";
 import { JsonLd, breadcrumbJsonLd, breadcrumbLabels } from "@/components/structured-data";
 import { localePath, t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
-import { JOURNAL_POSTS } from "@/lib/journal";
+import { listJournalPosts } from "@/lib/journal";
 import { absoluteUrl, pageAlternates } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function JournalPage() {
   const locale = await getLocale();
   const crumbs = breadcrumbLabels(locale);
-  const posts = JOURNAL_POSTS;
+  const posts = await listJournalPosts();
 
   return (
     <div className="relative">

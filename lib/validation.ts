@@ -1,4 +1,4 @@
-import type { MediaInput, MediaType, ProductInput } from "./types";
+import type { JournalInput, MediaInput, MediaType, ProductInput } from "./types";
 import { sanitizeRichText } from "./sanitize";
 import { parseMoney } from "./accounting/utils";
 
@@ -150,6 +150,72 @@ export function validateProductInput(raw: unknown): ValidationResult {
       unit: asString(body.unit, 160).trim() || "عدد",
       sku: asString(body.sku, 40).trim(),
       media,
+    },
+  };
+}
+
+
+export type JournalValidationResult =
+  | { ok: true; value: JournalInput }
+  | { ok: false; error: string };
+
+export function validateJournalInput(raw: unknown): JournalValidationResult {
+  if (!raw || typeof raw !== "object") {
+    return { ok: false, error: "داده‌های ارسالی معتبر نیست." };
+  }
+
+  const body = raw as Record<string, unknown>;
+  const asText = (value: unknown, max = 8000) =>
+    typeof value === "string" ? value.slice(0, max) : "";
+
+  const titleFa = asText(body.titleFa, 160).trim();
+  if (titleFa.length < 2) {
+    return { ok: false, error: "عنوان فارسی ژورنال را وارد کنید." };
+  }
+
+  const titleEn = asText(body.titleEn, 160).trim() || titleFa;
+  const titleAr = asText(body.titleAr, 160).trim() || titleFa;
+
+  const slug = slugify(asText(body.slug, 120)) || slugify(titleFa) || "journal-" + Date.now();
+
+  const publishedAtRaw = asText(body.publishedAt, 10).trim();
+  if (publishedAtRaw && !/^d{4}-d{2}-d{2}$/.test(publishedAtRaw)) {
+    return { ok: false, error: "تاریخ انتشار باید به شکل ۲۰۲۶-۰۱-۱۲ باشد." };
+  }
+  const publishedAt = publishedAtRaw || new Date().toISOString().slice(0, 10);
+
+  const cover = asText(body.cover, 500).trim();
+  if (cover && !isMediaUrl(cover)) {
+    return { ok: false, error: "نشانی تصویر کاور باید با / یا http(s):// شروع شود." };
+  }
+
+  const excerptFa = asText(body.excerptFa, 500).trim();
+  const excerptEn = asText(body.excerptEn, 500).trim() || excerptFa;
+  const excerptAr = asText(body.excerptAr, 500).trim() || excerptFa;
+
+  const bodyFa = asText(body.bodyFa, 20000).trim();
+  if (bodyFa.length < 2) {
+    return { ok: false, error: "متن فارسی ژورنال را وارد کنید." };
+  }
+  const bodyEn = asText(body.bodyEn, 20000).trim() || bodyFa;
+  const bodyAr = asText(body.bodyAr, 20000).trim() || bodyFa;
+
+  return {
+    ok: true,
+    value: {
+      title: titleFa,
+      slug,
+      publishedAt,
+      cover: cover || "/images/violet-cake.jpg",
+      titleFa,
+      titleEn,
+      titleAr,
+      excerptFa,
+      excerptEn,
+      excerptAr,
+      bodyFa,
+      bodyEn,
+      bodyAr,
     },
   };
 }

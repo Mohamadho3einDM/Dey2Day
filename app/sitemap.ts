@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { LOCALES, localePath } from "@/lib/i18n";
 import { getCategories, listProducts } from "@/lib/products";
-import { JOURNAL_POSTS } from "@/lib/journal";
+import { listJournalPosts } from "@/lib/journal";
 import { absoluteUrl, alternateLanguages } from "@/lib/site-url";
 
 // Reads products from the database on each request, so it is never built
@@ -36,6 +36,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ),
     ...entry("/cookito", { changeFrequency: "monthly", priority: 0.6 }),
     ...entry("/privacy", { changeFrequency: "yearly", priority: 0.2 }),
+    ...entry("/journal", { changeFrequency: "weekly", priority: 0.7 }),
   ];
 
   const productUrls: MetadataRoute.Sitemap = products.flatMap((product) =>
@@ -50,13 +51,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
   );
 
-  const journalUrls: MetadataRoute.Sitemap = JOURNAL_POSTS.flatMap((post) =>
-    entry(`/journal/${post.slug}`, {
+  const journalPosts = await listJournalPosts().catch(() => []);
+  const journalUrls: MetadataRoute.Sitemap = journalPosts.flatMap((post) => {
+    const coverUrl = post.cover
+      ? post.cover.startsWith("http")
+        ? post.cover
+        : absoluteUrl(post.cover)
+      : "";
+    return entry(`/journal/${post.slug}`, {
       lastModified: post.publishedAt,
       changeFrequency: "monthly",
       priority: 0.6,
-    }),
-  );
+      images: coverUrl ? [coverUrl] : [],
+    });
+  });
 
   return [...pages, ...productUrls, ...journalUrls];
 }

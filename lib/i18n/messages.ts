@@ -29,6 +29,8 @@ const fa = {
   "footer.admin": "پنل مدیریت",
   "footer.rights": "© ۱۴۰۵ Dey2day — همهٔ حقوق برای {brand} محفوظ است.",
 
+  "home.metaTitle": "قنادی دی — آرشیو زندهٔ دستورها",
+  "home.metaDesc": "آرشیو زندهٔ قنادی دی: هر کیک و شیرینی با تاریخ پخت، مواد اولیه و داستانش؛ از دستورهای زنده تا آرشیوی‌ها.",
   "home.heroTagline": "دِی‌تودی",
   "home.ctaArchive": "ورق‌زدن آرشیو",
   "home.ctaStory": "داستان بیکری",
@@ -284,6 +286,8 @@ const en: Record<MessageKey, string> = {
   "footer.admin": "Admin panel",
   "footer.rights": "© 2026 Dey2day — all rights reserved for {brand}.",
 
+  "home.metaTitle": "Dey Bakery — living recipe archive",
+  "home.metaDesc": "The living archive of Dey Bakery: every cake and pastry with its baking date, ingredients and story, from living recipes to the archive.",
   "home.heroTagline": "Dey2day",
   "home.ctaArchive": "Browse the archive",
   "home.ctaStory": "Bakery story",
@@ -536,6 +540,8 @@ const ar: Record<MessageKey, string> = {
   "footer.admin": "لوحة التحكم",
   "footer.rights": "© ٢٠٢٦ Dey2day — جميع الحقوق محفوظة لـ {brand}.",
 
+  "home.metaTitle": "حلويات دي — أرشيف الوصفات الحيّ",
+  "home.metaDesc": "الأرشيف الحيّ لحلويات دي: كل كيك وحلوى بتاريخ خبزه ومكوّناته وقصته، من الوصفات الحيّة إلى المؤرشفة.",
   "home.heroTagline": "دِي تو دِي",
   "home.ctaArchive": "تصفّح الأرشيف",
   "home.ctaStory": "قصة المخبز",

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { JsonLd, breadcrumbJsonLd, breadcrumbLabels } from "@/components/structured-data";
+import { JsonLd, breadcrumbJsonLd, breadcrumbLabels, articleJsonLd } from "@/components/structured-data";
 import { localePath, t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { getJournalPost } from "@/lib/journal";
@@ -16,7 +16,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const post = getJournalPost(slug);
+  const post = await getJournalPost(slug);
   if (!post) notFound();
   const locale = await getLocale();
   const path = `/journal/${slug}`;
@@ -51,7 +51,7 @@ interface JournalPostPageProps {
 
 export default async function JournalPostPage({ params }: JournalPostPageProps) {
   const { slug } = await params;
-  const post = getJournalPost(slug);
+  const post = await getJournalPost(slug);
   if (!post) notFound();
   const locale = await getLocale();
   const crumbs = breadcrumbLabels(locale);
@@ -65,6 +65,7 @@ export default async function JournalPostPage({ params }: JournalPostPageProps) 
           { name: post.title[locale], path: localePath(locale, `/journal/${slug}`) },
         ])}
       />
+      <JsonLd data={articleJsonLd(post, locale, `/journal/${slug}`)} />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-gradient-to-b from-lilac-soft/70 via-cream to-transparent" />
 
       <article className="wrap relative pt-10 md:pt-14">
