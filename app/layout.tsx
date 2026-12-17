@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Playfair_Display, Vazirmatn } from "next/font/google";
 import { headers } from "next/headers";
 import { getLocale } from "@/lib/locale";
 import { LOCALE_META, type Locale } from "@/lib/i18n";
@@ -7,6 +8,17 @@ import "./globals.css";
 
 /** Applies the saved (or system) theme before first paint to avoid a flash. */
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("dey-theme");var d=t?t==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches;if(d){document.documentElement.classList.add("dark");}}catch(e){}})();`;
+
+const vazirmatn = Vazirmatn({
+  subsets: ["arabic", "latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
 
 const META: Record<Locale, { title: string; description: string; keywords: string[] }> = {
   fa: {
@@ -79,15 +91,9 @@ export default async function RootLayout({
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    <html lang={meta.htmlLang} dir={meta.dir}>
+    <html lang={meta.htmlLang} dir={meta.dir} className={`${vazirmatn.variable} ${playfair.variable}`}>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Vazirmatn:wght@100..900&display=swap"
-          rel="stylesheet"
-        />
       </head>
       <body>{children}</body>
     </html>

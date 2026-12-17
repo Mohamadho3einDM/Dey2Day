@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Tilt } from "@/components/tilt";
 import { formatNumber } from "@/lib/format";
+import Image from "next/image";
 import { t, type Locale } from "@/lib/i18n";
 import { getVideoEmbed } from "@/lib/media";
 import type { MediaItem } from "@/lib/types";
@@ -80,10 +81,12 @@ export function ProductGallery({ items, title, locale = "fa" }: ProductGalleryPr
           </div>
         ) : (
           <Tilt className="h-full w-full rounded-[32px]" max={7} scale={1.01}>
-            <img
+            <Image
               src={current.url}
               alt={t(locale, "gallery.imageAlt", { title, n: safeIndex + 1 })}
-              className="h-full w-full object-cover"
+              fill
+              sizes="(max-width: 768px) 100vw, 60vw"
+              className="object-cover"
             />
           </Tilt>
         )}
@@ -133,7 +136,7 @@ export function ProductGallery({ items, title, locale = "fa" }: ProductGalleryPr
                 }`}
               >
                 {item.type === "image" ? (
-                  <img src={item.url} alt="" className="h-full w-full object-cover" />
+                  <Image src={item.url} alt="" fill sizes="96px" className="object-cover" />
                 ) : (
                   <span className="grid h-full w-full place-items-center bg-plum-night text-cream">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

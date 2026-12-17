@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Tilt } from "@/components/tilt";
 import { formatDate } from "@/lib/format";
@@ -24,11 +25,13 @@ export function ProductCard({ product, eager = false, locale = "fa" }: ProductCa
       <Tilt className="rounded-[26px]" max={9}>
         <div className="relative aspect-4/5 overflow-hidden rounded-[26px] border border-plum/8 bg-lilac-soft shadow-[0_20px_45px_-38px_rgba(74,18,70,0.5)]">
         {cover ? (
-          <img
+          <Image
             src={cover.url}
             alt={text.title}
-            loading={eager ? "eager" : "lazy"}
-            className="h-full w-full object-cover transition duration-[900ms] ease-out group-hover:scale-[1.06]"
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            priority={eager}
+            className="object-cover transition duration-[900ms] ease-out group-hover:scale-[1.06]"
           />
         ) : (
           <div className="grid h-full w-full place-items-center bg-gradient-to-br from-lilac-soft via-blush/60 to-mint/50">

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatNumber } from "@/lib/format";
+import Image from "next/image";
 import { t, type Locale } from "@/lib/i18n";
 import type { PartyPack } from "@/lib/site-settings";
 
@@ -105,11 +106,13 @@ export function PartyPackSlider({ packs, fallbackImage, locale = "fa" }: PartyPa
               className="group relative w-[86%] shrink-0 snap-center overflow-hidden rounded-[26px] border border-plum/10 bg-white/80 text-start transition duration-500 hover:-translate-y-1 hover:shadow-[0_28px_50px_-34px_rgba(74,18,70,0.55)] sm:w-[52%] lg:w-[32%]"
             >
               <div className="relative aspect-4/3 overflow-hidden bg-lilac-soft">
-                <img
+                <Image
                   src={cover}
                   alt=""
-                  loading={packIndex === 0 ? "eager" : "lazy"}
-                  className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]"
+                  fill
+                  sizes="(max-width: 640px) 86vw, (max-width: 1024px) 52vw, 32vw"
+                  priority={packIndex === 0}
+                  className="object-cover transition duration-700 group-hover:scale-[1.04]"
                 />
                 <div
                   className="pointer-events-none absolute inset-0 bg-gradient-to-t from-plum-night/60 via-plum-night/5 to-transparent"
@@ -340,12 +343,14 @@ function PackArchive({ pack, fallbackImage, locale, onClose }: PackArchiveProps)
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-3 sm:px-5">
-          <div className="relative overflow-hidden rounded-2xl bg-plum-night">
-            <img
+          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-plum-night">
+            <Image
               key={current}
               src={current}
               alt={t(locale, "gallery.imageAlt", { title, n: photoIndex + 1 })}
-              className="aspect-4/3 w-full object-cover"
+              fill
+              sizes="(max-width: 768px) 100vw, 768px"
+              className="object-cover"
             />
 
             {photos.length > 1 && (
@@ -414,7 +419,7 @@ function PackArchive({ pack, fallbackImage, locale, onClose }: PackArchiveProps)
                         : "border-transparent opacity-65 hover:opacity-100"
                     }`}
                   >
-                    <img src={photo} alt="" className="h-full w-full object-cover" />
+                    <Image src={photo} alt="" fill sizes="80px" className="object-cover" />
                   </button>
                 );
               })}

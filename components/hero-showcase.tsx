@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { t, type Locale } from "@/lib/i18n";
 import type { HeroSlide } from "@/lib/site-settings";
@@ -34,14 +35,16 @@ export function HeroShowcase({ slides, locale = "fa" }: { slides: HeroSlide[]; l
         <div className="absolute -inset-3 arch border border-plum/12" aria-hidden="true" />
         <div className="arch hero-frame relative aspect-4/5 overflow-hidden border border-white/70 bg-lilac-soft">
           {slides.map((slide, slideIndex) => (
-            <img
+            <Image
               key={`${slideIndex}-${slide.url}`}
               src={slide.url}
               alt={slide.title || t(locale, "hero.alt")}
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1400ms] ease-out ${
+              fill
+              sizes="(max-width: 768px) 100vw, 420px"
+              priority={slideIndex === 0}
+              className={`absolute inset-0 object-cover transition-opacity duration-[1400ms] ease-out ${
                 slideIndex === index ? "opacity-100" : "opacity-0"
               }`}
-              loading={slideIndex === 0 ? "eager" : "lazy"}
             />
           ))}
           <span className="hero-sheen" aria-hidden="true" />

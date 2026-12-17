@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "**" }],
+  },
   poweredByHeader: false,
   outputFileTracingRoot: process.cwd(),
   // The site runs as a plain Node server on a shared host, so the build
