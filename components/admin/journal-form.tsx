@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { JournalPost } from "@/lib/journal";
+import { JalaliDatePicker } from "./jalali-date-picker";
 
 interface JournalFormProps {
   post?: JournalPost;
@@ -175,13 +176,11 @@ export function JournalForm({ post }: JournalFormProps) {
             </div>
             <div className="field">
               <label className="label">تاریخ انتشار</label>
-              <input
-                className="input"
-                dir="ltr"
-                placeholder="2026-01-12"
-                value={publishedAt}
-                onChange={(e) => setPublishedAt(e.target.value)}
-              />
+              <JalaliDatePicker value={publishedAt} onChange={setPublishedAt} />
+              <p className="text-[0.68rem] text-ink-soft/70">
+                تاریخ شمسی انتخاب کنید؛ همان تاریخ ذخیره و در سایت هم شمسی نمایش داده
+                می‌شود.
+              </p>
             </div>
             <div className="field sm:col-span-2">
               <label className="label">تصویر کاور</label>

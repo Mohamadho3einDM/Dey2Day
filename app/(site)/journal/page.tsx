@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { JsonLd, breadcrumbJsonLd, breadcrumbLabels, journalItemListJsonLd } from "@/components/structured-data";
 import { localePath, t } from "@/lib/i18n";
+import { formatDate } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
 import { listJournalPosts } from "@/lib/journal";
 import { absoluteUrl, pageAlternates } from "@/lib/site-url";
@@ -90,7 +91,7 @@ export default async function JournalPage() {
                 />
               </div>
               <div className="p-5">
-                <p className="text-xs text-ink-soft/70">{post.publishedAt}</p>
+                <p className="text-xs text-ink-soft/70">{formatDate(post.publishedAt, locale)}</p>
                 <h2 className="mt-2 text-lg font-semibold text-plum-deep group-hover:text-plum">
                   {post.title[locale]}
                 </h2>

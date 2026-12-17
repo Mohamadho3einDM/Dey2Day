@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DeleteJournalButton } from "@/components/admin/delete-journal-button";
 import { requirePage } from "@/lib/admin-access";
 import { listJournalPosts } from "@/lib/journal";
+import { formatJalaliDate } from "@/lib/jalali";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export default async function AdminJournalPage() {
           >
             <div>
               <p className="font-medium text-plum-deep">{post.title.fa}</p>
-              <p className="mt-1 text-xs text-ink-soft/70">{post.publishedAt} — {post.slug}</p>
+              <p className="mt-1 text-xs text-ink-soft/70">{formatJalaliDate(post.publishedAt)} — {post.slug}</p>
             </div>
             <div className="flex items-center gap-3">
               <Link href={`/admin/journal/${post.id}`} className="text-xs text-plum transition hover:text-plum-deep">

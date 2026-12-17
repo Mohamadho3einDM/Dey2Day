@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { JsonLd, breadcrumbJsonLd, breadcrumbLabels, articleJsonLd } from "@/components/structured-data";
 import { localePath, t } from "@/lib/i18n";
+import { formatDate } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
 import { getJournalPost } from "@/lib/journal";
 import { absoluteUrl, pageAlternates } from "@/lib/site-url";
@@ -86,7 +87,7 @@ export default async function JournalPostPage({ params }: JournalPostPageProps) 
           <h1 className="mt-4 text-[2.1rem] leading-tight text-plum-deep md:text-[3rem]">
             {post.title[locale]}
           </h1>
-          <p className="mt-4 text-sm text-ink-soft/70">{post.publishedAt}</p>
+          <p className="mt-4 text-sm text-ink-soft/70">{formatDate(post.publishedAt, locale)}</p>
         </header>
 
         <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-[32px] border border-plum/10 bg-lilac-soft">
