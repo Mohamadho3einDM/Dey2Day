@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductGallery } from "@/components/product-gallery";
+import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
 import { breadcrumbJsonLd, JsonLd } from "@/components/structured-data";
 import { formatDate, formatNumber } from "@/lib/format";
@@ -10,7 +11,7 @@ import { categoryLabel } from "@/lib/i18n/category-label";
 import { localizedProductText } from "@/lib/i18n/catalog-data";
 import { SEED_PRODUCTS } from "@/lib/seed-data";
 import { getLocale } from "@/lib/locale";
-import { getProductBySlug } from "@/lib/products";
+import { getProductBySlug, listProducts } from "@/lib/products";
 import { richTextToPlain } from "@/lib/sanitize";
 import { absoluteUrl, pageAlternates } from "@/lib/site-url";
 
@@ -80,6 +81,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
     .filter((item) => item.type === "image")
     .map((item) => (item.url.startsWith("/") ? absoluteUrl(item.url) : item.url));
   const categoryName = categoryLabel(product.category, locale);
+
+  const relatedProducts = (await listProducts({ category: product.category, status: "active" }))
+    .filter((item) => item.id !== product.id)
+    .slice(0, 4);
 
   const availability = product.isArchived
     ? "https://schema.org/Discontinued"
@@ -361,6 +366,28 @@ export default async function ProductPage({ params }: ProductPageProps) {
           </Link>
         </div>
       </section>
+
+      {relatedProducts.length > 0 && (
+        <section className="wrap mt-16 md:mt-24 pb-10">
+          <Reveal>
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <p className="eyebrow">{t(locale, "product.otherInCategory", { category: categoryName })}</p>
+                <h2 className="mt-4 text-[1.7rem] leading-tight text-plum-deep md:text-[2.2rem]">
+                  {t(locale, "product.otherInCategory", { category: categoryName })}
+                </h2>
+              </div>
+            </div>
+            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {relatedProducts.map((item, index) => (
+                <Reveal key={item.id} delay={Math.min(index, 3) * 80}>
+                  <ProductCard product={item} locale={locale} />
+                </Reveal>
+              ))}
+            </div>
+          </Reveal>
+        </section>
+      )}
     </article>
   );
 }

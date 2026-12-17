@@ -6,7 +6,7 @@ import { JsonLd, breadcrumbJsonLd, breadcrumbLabels, articleJsonLd } from "@/com
 import { localePath, t } from "@/lib/i18n";
 import { formatDate } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
-import { getJournalPost } from "@/lib/journal";
+import { getJournalPost, listJournalPosts } from "@/lib/journal";
 import { absoluteUrl, pageAlternates } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +57,9 @@ export default async function JournalPostPage({ params }: JournalPostPageProps) 
   if (!post) notFound();
   const locale = await getLocale();
   const crumbs = breadcrumbLabels(locale);
+  const relatedPosts = (await listJournalPosts())
+    .filter((item) => item.slug !== post.slug)
+    .slice(0, 3);
 
   return (
     <div className="relative">
@@ -114,6 +117,50 @@ export default async function JournalPostPage({ params }: JournalPostPageProps) 
           </Link>
         </div>
       </article>
+
+      {relatedPosts.length > 0 && (
+        <section className="wrap mt-12 md:mt-16 pb-10">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="eyebrow">{t(locale, "journal.title")}</p>
+              <h2 className="mt-4 text-[1.7rem] leading-tight text-plum-deep md:text-[2.2rem]">
+                {t(locale, "journal.title")}
+              </h2>
+            </div>
+            <Link href={localePath(locale, "/journal")} className="text-sm text-plum transition hover:text-plum-deep">
+              {t(locale, "journal.back")}
+            </Link>
+          </div>
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {relatedPosts.map((item) => (
+              <Link
+                key={item.slug}
+                href={localePath(locale, `/journal/${item.slug}`)}
+                className="group overflow-hidden rounded-[26px] border border-plum/10 bg-white/70 shadow-[0_20px_40px_-38px_rgba(74,18,70,0.5)] transition hover:-translate-y-1"
+              >
+                <div className="relative aspect-[4/3] overflow-hidden bg-lilac-soft">
+                  <Image
+                    src={item.cover}
+                    alt={item.title[locale]}
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover transition duration-700 group-hover:scale-[1.04]"
+                  />
+                </div>
+                <div className="p-5">
+                  <p className="text-xs text-ink-soft/70">{formatDate(item.publishedAt, locale)}</p>
+                  <h3 className="mt-2 text-lg font-semibold text-plum-deep group-hover:text-plum">
+                    {item.title[locale]}
+                  </h3>
+                  <p className="mt-2 line-clamp-2 text-sm leading-7 text-ink-soft">
+                    {item.excerpt[locale]}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
