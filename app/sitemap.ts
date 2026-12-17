@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { LOCALES, localePath } from "@/lib/i18n";
-import { listProducts } from "@/lib/products";
+import { getCategories, listProducts } from "@/lib/products";
 import { absoluteUrl, alternateLanguages } from "@/lib/site-url";
 
 // Reads products from the database on each request, so it is never built
@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const products = await listProducts().catch(() => []);
+  const categories = await getCategories().catch(() => []);
 
   const entry = (
     path: string,
@@ -26,6 +27,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages: MetadataRoute.Sitemap = [
     ...entry("/", { changeFrequency: "daily", priority: 1 }),
     ...entry("/catalog", { changeFrequency: "daily", priority: 0.9 }),
+    ...categories.flatMap((category) =>
+      entry(`/catalog/${category.category}`, {
+        changeFrequency: "weekly",
+        priority: 0.7,
+      }),
+    ),
     ...entry("/cookito", { changeFrequency: "monthly", priority: 0.6 }),
     ...entry("/privacy", { changeFrequency: "yearly", priority: 0.2 }),
   ];

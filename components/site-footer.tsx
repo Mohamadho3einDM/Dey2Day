@@ -113,7 +113,7 @@ export function SiteFooter({
               {categories.map((category) => (
                 <li key={category}>
                   <Link
-                    href={localePath(locale, `/catalog?category=${encodeURIComponent(category)}`)}
+                    href={localePath(locale, `/catalog/${category}`)}
                     className="transition hover:text-lilac"
                   >
                     {categoryLabel(category, locale)}
