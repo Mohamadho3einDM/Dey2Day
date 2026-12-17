@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { JsonLd, breadcrumbJsonLd, breadcrumbLabels } from "@/components/structured-data";
+import { JsonLd, breadcrumbJsonLd, breadcrumbLabels, journalItemListJsonLd } from "@/components/structured-data";
 import { localePath, t } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { listJournalPosts } from "@/lib/journal";
@@ -49,6 +49,9 @@ export default async function JournalPage() {
           { name: t(locale, "journal.title"), path: localePath(locale, "/journal") },
         ])}
       />
+      {posts.length > 0 ? (
+        <JsonLd data={journalItemListJsonLd(posts, locale, "/journal")} />
+      ) : null}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-gradient-to-b from-lilac-soft/70 via-cream to-transparent" />
 
       <div className="wrap relative pt-10 md:pt-14">

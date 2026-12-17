@@ -105,6 +105,14 @@ export function websiteJsonLd(name: string, description: string) {
     alternateName: "Dey2day",
     url: SITE_URL,
     description,
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${SITE_URL}/catalog?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
   };
 }
 
@@ -190,6 +198,26 @@ export function itemListJsonLd(
       position: index + 1,
       url: absoluteUrl(localePath(locale, `/products/${product.slug}`)),
       name: product.title,
+    })),
+  };
+}
+
+export function journalItemListJsonLd(
+  posts: JournalPost[],
+  locale: Locale,
+  path: string,
+) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    url: absoluteUrl(localePath(locale, path)),
+    numberOfItems: posts.length,
+    itemListElement: posts.map((post, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      url: absoluteUrl(localePath(locale, `/journal/${post.slug}`)),
+      name: post.title[locale],
+      image: post.cover.startsWith("http") ? post.cover : absoluteUrl(post.cover),
     })),
   };
 }

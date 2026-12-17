@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
-import { breadcrumbJsonLd, breadcrumbLabels, JsonLd } from "@/components/structured-data";
+import { breadcrumbJsonLd, breadcrumbLabels, JsonLd, itemListJsonLd } from "@/components/structured-data";
 import { formatNumber } from "@/lib/format";
 import { localePath, t } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/i18n/category-label";
@@ -77,6 +77,9 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           { name: label, path: localePath(locale, `/catalog/${category}`) },
         ])}
       />
+      {products.length > 0 ? (
+        <JsonLd data={itemListJsonLd(products, locale, `/catalog/${category}`)} />
+      ) : null}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-gradient-to-b from-lilac-soft/70 via-cream to-transparent" />
 
       <div className="wrap relative pt-10 md:pt-14">

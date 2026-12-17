@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { localizeSettings, localePath, t } from "@/lib/i18n";
+import { breadcrumbJsonLd, JsonLd } from "@/components/structured-data";
 import { getLocale } from "@/lib/locale";
 import { getSettings } from "@/lib/settings";
 import { absoluteUrl, pageAlternates } from "@/lib/site-url";
@@ -54,6 +55,12 @@ export default async function PrivacyPage() {
 
   return (
     <div className="relative">
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: t(locale, "breadcrumb.home"), path: localePath(locale, "/") },
+          { name: t(locale, "privacy.title"), path: localePath(locale, "/privacy") },
+        ])}
+      />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-gradient-to-b from-lilac-soft/70 via-cream to-transparent" />
 
       <div className="wrap relative pt-10 md:pt-14">
