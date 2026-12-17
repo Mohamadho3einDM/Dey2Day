@@ -179,7 +179,7 @@ export function validateJournalInput(raw: unknown): JournalValidationResult {
   const slug = slugify(asText(body.slug, 120)) || slugify(titleFa) || "journal-" + Date.now();
 
   const publishedAtRaw = asText(body.publishedAt, 10).trim();
-  if (publishedAtRaw && !/^d{4}-d{2}-d{2}$/.test(publishedAtRaw)) {
+  if (publishedAtRaw && !/^\d{4}-\d{2}-\d{2}$/.test(publishedAtRaw)) {
     return { ok: false, error: "تاریخ انتشار باید به شکل ۲۰۲۶-۰۱-۱۲ باشد." };
   }
   const publishedAt = publishedAtRaw || new Date().toISOString().slice(0, 10);
