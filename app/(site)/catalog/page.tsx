@@ -19,7 +19,15 @@ export async function generateMetadata(): Promise<Metadata> {
   const path = "/catalog";
   const title = t(locale, "catalog.metaTitle");
   const description = t(locale, "catalog.metaDesc");
-  const image = "/brand/dey-logo.webp";
+  const products = await listProducts({});
+  const firstCover = products
+    .map((product) => product.media.find((item) => item.type === "image")?.url)
+    .find(Boolean);
+  const image = firstCover
+    ? firstCover.startsWith("/")
+      ? absoluteUrl(firstCover)
+      : firstCover
+    : "/brand/dey-logo.webp";
   return {
     title,
     description,

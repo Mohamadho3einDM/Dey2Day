@@ -23,6 +23,7 @@ export async function generateMetadata({
   const path = `/journal/${slug}`;
   const title = post.title[locale];
   const description = post.excerpt[locale];
+  const cover = post.cover.startsWith("http") ? post.cover : absoluteUrl(post.cover);
 
   return {
     title,
@@ -35,13 +36,13 @@ export async function generateMetadata({
       type: "article",
       siteName: "Dey2day",
       locale: locale === "fa" ? "fa_IR" : locale === "ar" ? "ar_EG" : "en_US",
-      images: [{ url: post.cover, width: 1200, height: 630, alt: post.title[locale] }],
+      images: [{ url: cover, width: 1200, height: 630, alt: post.title[locale] }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [post.cover],
+      images: [cover],
     },
   };
 }

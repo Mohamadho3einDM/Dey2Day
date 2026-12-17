@@ -44,13 +44,13 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
       type: "article",
       siteName: "Dey2day",
       locale: locale === "fa" ? "fa_IR" : locale === "ar" ? "ar_EG" : "en_US",
-      images: image ? [{ url: image, alt: text.title }] : undefined,
+      images: [{ url: image ?? absoluteUrl("/brand/dey-logo.webp"), alt: text.title }],
     },
     twitter: {
       card: "summary_large_image",
       title: `${text.title} | Dey2day`,
       description,
-      images: image ? [image] : undefined,
+      images: [image ?? absoluteUrl("/brand/dey-logo.webp")],
     },
   };
 }
