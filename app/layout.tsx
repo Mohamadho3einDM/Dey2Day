@@ -13,11 +13,15 @@ const vazirmatn = Vazirmatn({
   subsets: ["arabic", "latin"],
   variable: "--font-sans",
   display: "swap",
+  preload: true,
+  adjustFontFallback: true,
 });
 const playfair = Playfair_Display({
   subsets: ["latin"],
   variable: "--font-display",
   display: "swap",
+  preload: true,
+  adjustFontFallback: true,
 });
 
 const META: Record<Locale, { title: string; description: string; keywords: string[] }> = {

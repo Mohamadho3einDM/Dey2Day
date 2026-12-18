@@ -608,7 +608,7 @@ export function ProductForm({ product, categories }: ProductFormProps) {
                   <div className="flex flex-wrap items-start gap-3">
                     <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-plum/10 bg-lilac-soft/70">
                       {item.type === "image" && item.url ? (
-                        <img src={item.url} alt="" className="h-full w-full object-cover" />
+                        <img src={item.url} alt="پیش‌نمایش رسانه" className="h-full w-full object-cover" />
                       ) : (
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" className="text-plum/50" aria-hidden="true">
                           <path d="M8 5v14l11-7z" />

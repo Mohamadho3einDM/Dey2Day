@@ -17,33 +17,22 @@ export const dynamic = "force-dynamic";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 
-async function requireOwner() {
-  const access = await guard();
-  if (!access.ok) return { access, error: access.response };
-  if (access.session.role !== "owner") {
-    return {
-      access,
-      error: NextResponse.json(
-        { error: "چک‌نویس فقط برای مدیران سایت است." },
-        { status: 403, headers: NO_STORE },
-      ),
-    };
-  }
-  return { access, error: null };
+function ownerKeyOf(session: { userId: string | null; name: string }): string {
+  return session.userId ? `u:${session.userId}` : `p:${session.name}`;
 }
 
-/** List newest first. */
+/** List newest first, only the signed-in user's own notes. */
 export async function GET() {
-  const { error } = await requireOwner();
-  if (error) return error;
-  const notes = await listScratchNotes(500);
+  const access = await guard();
+  if (!access.ok) return access.response;
+  const notes = await listScratchNotes(ownerKeyOf(access.session), 500);
   return NextResponse.json({ notes }, { headers: NO_STORE });
 }
 
 /** Save one quick note (text, image names, voice name). */
 export async function POST(request: Request) {
-  const { access, error } = await requireOwner();
-  if (error) return error;
+  const access = await guard();
+  if (!access.ok) return access.response;
 
   let body: { text?: string; images?: string[]; audioName?: string } = {};
   try {
@@ -59,6 +48,7 @@ export async function POST(request: Request) {
       audioName: typeof body.audioName === "string" ? body.audioName : "",
     },
     actorOf(access.session).name,
+    ownerKeyOf(access.session),
   );
   if (!note) {
     return NextResponse.json(
@@ -71,8 +61,8 @@ export async function POST(request: Request) {
 
 /** Delete one note (action=delete) or clear the whole pad (action=clear). */
 export async function PATCH(request: Request) {
-  const { error } = await requireOwner();
-  if (error) return error;
+  const access = await guard();
+  if (!access.ok) return access.response;
 
   let body: { id?: string; action?: string } = {};
   try {
@@ -82,7 +72,7 @@ export async function PATCH(request: Request) {
   }
 
   if (body.action === "clear") {
-    const { notes, files } = await clearScratchNotes();
+    const { notes, files } = await clearScratchNotes(ownerKeyOf(access.session));
     for (const name of files) await deleteUploadFile(name);
     return NextResponse.json({ ok: true, deleted: notes }, { headers: NO_STORE });
   }
@@ -91,7 +81,7 @@ export async function PATCH(request: Request) {
   if (!id) {
     return NextResponse.json({ error: "یادداشت پیدا نشد." }, { status: 400, headers: NO_STORE });
   }
-  const note = await deleteScratchNote(id);
+  const note = await deleteScratchNote(id, ownerKeyOf(access.session));
   if (!note) {
     return NextResponse.json({ error: "یادداشت پیدا نشد." }, { status: 404, headers: NO_STORE });
   }

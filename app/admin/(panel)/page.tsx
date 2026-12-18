@@ -144,7 +144,7 @@ export default async function AdminDashboardPage() {
                             {cover ? (
                               <img
                                 src={cover.url}
-                                alt=""
+                                alt={product.title}
                                 className="h-full w-full object-cover"
                               />
                             ) : (

@@ -118,7 +118,7 @@ export default async function HomePage() {
                   <path d="m11 6-6 6 6 6" />
                 </svg>
               </Link>
-              <Link href="#atelier" className="btn btn-ghost">
+              <Link href={localePath(locale, "/about")} className="btn btn-ghost">
                 {t(locale, "home.ctaStory")}
               </Link>
             </div>

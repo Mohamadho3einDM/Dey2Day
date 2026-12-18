@@ -265,6 +265,21 @@ const fa = {
   "cookito.apiInvalid": "شماره تماس و دست‌کم یک تاپینگ لازم است.",
   "cookito.apiDuplicate": "این شماره تماس در قرعه‌کشی جاری قبلاً ثبت شده است. هر شماره فقط یک‌بار می‌تواند شرکت کند.",
   "cookito.apiRateLimited": "تعداد ثبت کوکی شما زیاد شده است. کمی بعد دوباره تلاش کنید.",
+
+  "about.metaTitle": "دربارهٔ قنادی دی",
+  "about.metaDesc": "داستان قنادی دی، آشپزخانه و بنیان‌گذار آن.",
+  "about.eyebrow": "About",
+  "about.title": "دربارهٔ قنادی دی",
+  "about.intro": "داستان بیکری دی و آشپزخانه‌ای که دستورها را نگه می‌دارد.",
+  "contact.metaTitle": "تماس با ما",
+  "contact.metaDesc": "راه‌های تماس با قنادی دی: تلفن، واتساپ، ایمیل و آدرس.",
+  "contact.eyebrow": "Contact",
+  "contact.title": "تماس با ما",
+  "contact.intro": "برای سفارش، پرسش یا هماهنگی با قنادی دی در تماس باشید.",
+  "faq.metaTitle": "سوالات متداول",
+  "faq.metaDesc": "پاسخ پرسش‌های پرتکرار دربارهٔ سفارش، پرداخت، تحویل و ارسال.",
+  "faq.eyebrow": "FAQ",
+  "faq.intro": "پاسخ پرسش‌هایی که بیشتر از ما می‌پرسند.",
 } as const;
 
 export type MessageKey = keyof typeof fa;
@@ -525,6 +540,21 @@ const en: Record<MessageKey, string> = {
   "cookito.apiInvalid": "A phone number and at least one topping are required.",
   "cookito.apiDuplicate": "This phone number has already entered the current draw. Each number can take part only once.",
   "cookito.apiRateLimited": "You have submitted too many cookies. Please try again a little later.",
+
+  "about.metaTitle": "About Dey Bakery",
+  "about.metaDesc": "The story of Dey Bakery, its kitchen and its founder.",
+  "about.eyebrow": "About",
+  "about.title": "About Dey Bakery",
+  "about.intro": "The story of Dey Bakery and the kitchen that keeps the recipes.",
+  "contact.metaTitle": "Contact us",
+  "contact.metaDesc": "How to reach Dey Bakery: phone, WhatsApp, email and address.",
+  "contact.eyebrow": "Contact",
+  "contact.title": "Contact us",
+  "contact.intro": "For orders, questions or coordination, get in touch with Dey Bakery.",
+  "faq.metaTitle": "Frequently asked questions",
+  "faq.metaDesc": "Answers to common questions about ordering, payment, delivery and shipping.",
+  "faq.eyebrow": "FAQ",
+  "faq.intro": "Answers to the questions we hear most often.",
 };
 
 const ar: Record<MessageKey, string> = {
@@ -783,6 +813,21 @@ const ar: Record<MessageKey, string> = {
   "cookito.apiInvalid": "رقم الهاتف ومكوّن واحد على الأقلّ مطلوبان.",
   "cookito.apiDuplicate": "سُجّل رقم الهاتف هذا مسبقًا في السحب الحالي. يمكن لكل رقم المشاركة مرة واحدة فقط.",
   "cookito.apiRateLimited": "لقد أرسلت عددًا كبيرًا جدًّا من الكوكيز. حاول مجددًا بعد قليل.",
+
+  "about.metaTitle": "عن حلويات دي",
+  "about.metaDesc": "قصة حلويات دي، مطبخها ومؤسسها.",
+  "about.eyebrow": "About",
+  "about.title": "عن حلويات دي",
+  "about.intro": "قصة حلويات دي والمطبخ الذي يحفظ الوصفات.",
+  "contact.metaTitle": "اتصل بنا",
+  "contact.metaDesc": "طرق التواصل مع حلويات دي: الهاتف، واتساب، البريد الإلكتروني والعنوان.",
+  "contact.eyebrow": "Contact",
+  "contact.title": "اتصل بنا",
+  "contact.intro": "للطلب، الأسئلة أو التنسيق، تواصل مع حلويات دي.",
+  "faq.metaTitle": "الأسئلة الشائعة",
+  "faq.metaDesc": "إجابات على الأسئلة المتكررة حول الطلب، الدفع، التسليم والشحن.",
+  "faq.eyebrow": "FAQ",
+  "faq.intro": "إجابات على الأسئلة التي نسمعها أكثر.",
 };
 
 export const MESSAGES = { fa, en, ar };

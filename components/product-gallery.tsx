@@ -86,6 +86,7 @@ export function ProductGallery({ items, title, locale = "fa" }: ProductGalleryPr
               alt={t(locale, "gallery.imageAlt", { title, n: safeIndex + 1 })}
               fill
               sizes="(max-width: 768px) 100vw, 60vw"
+              priority={safeIndex === 0}
               className="object-cover"
             />
           </Tilt>

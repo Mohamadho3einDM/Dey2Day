@@ -46,9 +46,6 @@ function hasAudioSignature(bytes: Uint8Array, extension: string): boolean {
 export async function POST(request: Request) {
   const access = await guard();
   if (!access.ok) return access.response;
-  if (access.session.role !== "owner") {
-    return NextResponse.json({ error: "چک‌نویس فقط برای مدیران سایت است." }, { status: 403 });
-  }
 
   const form = await request.formData().catch(() => null);
   if (!form) {

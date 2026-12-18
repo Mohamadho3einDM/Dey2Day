@@ -223,7 +223,6 @@ const GROUPS: NavGroup[] = [
         href: "/admin/scratch",
         label: "چک‌نویس",
         exact: false,
-        ownerOnly: true,
         icon: (
           <>
             <path d="M12 20h9" />

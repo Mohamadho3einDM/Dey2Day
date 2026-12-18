@@ -51,7 +51,7 @@ export function ImageField({ value, onChange, fallback }: ImageFieldProps) {
       <div className="flex flex-wrap items-start gap-3">
         <div className="h-24 w-40 shrink-0 overflow-hidden rounded-xl border border-plum/10 bg-lilac-soft/70">
           {preview ? (
-            <img src={preview} alt="" className="h-full w-full object-cover" />
+            <img src={preview} alt="پیش‌نمایش تصویر" className="h-full w-full object-cover" />
           ) : null}
         </div>
 

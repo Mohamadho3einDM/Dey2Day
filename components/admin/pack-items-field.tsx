@@ -238,7 +238,7 @@ export function PackItemsField({ value, onChange }: PackItemsFieldProps) {
                     key={`${photoIndex}-${photo}`}
                     className="group relative h-16 w-24 overflow-hidden rounded-lg border border-plum/10 bg-lilac-soft/60"
                   >
-                    <img src={photo} alt="" className="h-full w-full object-cover" />
+                    <img src={photo} alt="پیش‌نمایش عکس پک" className="h-full w-full object-cover" />
                     {photoIndex === 0 && (
                       <span className="absolute bottom-0 inset-x-0 bg-plum-night/70 py-0.5 text-center text-[0.55rem] text-cream">
                         کاور

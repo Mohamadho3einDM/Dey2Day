@@ -168,7 +168,7 @@ export function sanitizeRichText(html: string): string {
     if (token.name === "img") {
       const src = safeUrl(token.attrs.get("src") ?? "");
       const alt = token.attrs.get("alt") ?? "";
-      out += `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy">`;
+      out += `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy" decoding="async">`;
       continue;
     }
     out += `<${token.name}>`;

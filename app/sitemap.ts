@@ -36,6 +36,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ),
     ...entry("/cookito", { changeFrequency: "monthly", priority: 0.6 }),
     ...entry("/privacy", { changeFrequency: "yearly", priority: 0.2 }),
+    ...entry("/about", { changeFrequency: "monthly", priority: 0.5 }),
+    ...entry("/faq", { changeFrequency: "monthly", priority: 0.5 }),
+    ...entry("/contact", { changeFrequency: "monthly", priority: 0.6 }),
     ...entry("/journal", { changeFrequency: "weekly", priority: 0.7 }),
   ];
 

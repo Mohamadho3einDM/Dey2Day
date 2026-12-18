@@ -1,12 +1,13 @@
 import { ScratchPad } from "@/components/admin/scratch-pad";
-import { requireOwnerPage } from "@/lib/admin-access";
+import { requirePage } from "@/lib/admin-access";
 import { listScratchNotes } from "@/lib/scratch";
 
 export const dynamic = "force-dynamic";
 
-/** «چک‌نویس»: quick day notes for managers. Owner role only. */
+/** «چک‌نویس»: quick day notes, private to each signed-in user. */
 export default async function ScratchPage() {
-  await requireOwnerPage();
-  const notes = await listScratchNotes(500);
+  const session = await requirePage();
+  const ownerKey = session.userId ? `u:${session.userId}` : `p:${session.name}`;
+  const notes = await listScratchNotes(ownerKey, 500);
   return <ScratchPad initial={notes} />;
 }

@@ -67,15 +67,18 @@ function toNote(row: {
   };
 }
 
-/** Newest notes first (the day's pad, latest on top). */
-export async function listScratchNotes(limit = 500): Promise<ScratchNote[]> {
+/** Newest notes first (the day's pad, latest on top), scoped to one owner. */
+export async function listScratchNotes(
+  ownerKey: string,
+  limit = 500,
+): Promise<ScratchNote[]> {
   const db = await getDb();
   const { results } = await db
     .prepare(
       `SELECT id, text, images_json, audio_name, audio_url, created_by, created_at
-         FROM scratch_notes ORDER BY created_at DESC LIMIT ?`,
+         FROM scratch_notes WHERE owner_key = ? ORDER BY created_at DESC LIMIT ?`,
     )
-    .bind(limit)
+    .bind(ownerKey, limit)
     .all<{
       id: string;
       text: string;
@@ -98,6 +101,7 @@ export interface ScratchInput {
 export async function createScratchNote(
   input: ScratchInput,
   createdBy: string,
+  ownerKey: string,
 ): Promise<ScratchNote | null> {
   const text = clampText(input.text, 2000);
   const images = cleanScratchFiles(input.images);
@@ -111,8 +115,8 @@ export async function createScratchNote(
   await db
     .prepare(
       `INSERT INTO scratch_notes
-         (id, text, images_json, audio_name, audio_url, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         (id, text, images_json, audio_name, audio_url, created_by, owner_key, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       id,
@@ -121,6 +125,7 @@ export async function createScratchNote(
       audioName,
       audioName ? `/scratch-audio/${audioName}` : "",
       clampText(createdBy, 120),
+      clampText(ownerKey, 191),
       createdAt,
     )
     .run();
@@ -137,43 +142,73 @@ export async function createScratchNote(
 }
 
 /** Deletes one note and returns its file names, so the caller can remove them from disk. */
-export async function deleteScratchNote(id: string): Promise<ScratchNote | null> {
+export async function deleteScratchNote(
+  id: string,
+  ownerKey?: string,
+): Promise<ScratchNote | null> {
   const db = await getDb();
-  const row = await db
-    .prepare(
-      `SELECT id, text, images_json, audio_name, audio_url, created_by, created_at
-         FROM scratch_notes WHERE id = ?`,
-    )
-    .bind(id)
-    .first<{
-      id: string;
-      text: string;
-      images_json: string;
-      audio_name: string;
-      audio_url: string;
-      created_by: string;
-      created_at: string;
-    }>();
+  const selectSql = ownerKey
+    ? `SELECT id, text, images_json, audio_name, audio_url, created_by, created_at
+         FROM scratch_notes WHERE id = ? AND owner_key = ?`
+    : `SELECT id, text, images_json, audio_name, audio_url, created_by, created_at
+         FROM scratch_notes WHERE id = ?`;
+  const row = ownerKey
+    ? await db
+        .prepare(selectSql)
+        .bind(id, ownerKey)
+        .first<{
+          id: string;
+          text: string;
+          images_json: string;
+          audio_name: string;
+          audio_url: string;
+          created_by: string;
+          created_at: string;
+        }>()
+    : await db
+        .prepare(selectSql)
+        .bind(id)
+        .first<{
+          id: string;
+          text: string;
+          images_json: string;
+          audio_name: string;
+          audio_url: string;
+          created_by: string;
+          created_at: string;
+        }>();
   if (!row) return null;
-  const result = await db
-    .prepare("DELETE FROM scratch_notes WHERE id = ?")
-    .bind(id)
-    .run();
+  const deleteSql = ownerKey
+    ? "DELETE FROM scratch_notes WHERE id = ? AND owner_key = ?"
+    : "DELETE FROM scratch_notes WHERE id = ?";
+  const result = ownerKey
+    ? await db.prepare(deleteSql).bind(id, ownerKey).run()
+    : await db.prepare(deleteSql).bind(id).run();
   if (result.meta.changes === 0) return null;
   return toNote(row);
 }
 
-/** «تمیز کردن صفحه»: deletes every note and returns all file names to remove from disk. */
-export async function clearScratchNotes(): Promise<{ notes: number; files: string[] }> {
+/** «تمیز کردن صفحه»: deletes every note of one owner and returns all file names to remove from disk. */
+export async function clearScratchNotes(
+  ownerKey?: string,
+): Promise<{ notes: number; files: string[] }> {
   const db = await getDb();
-  const { results } = await db
-    .prepare("SELECT images_json, audio_name FROM scratch_notes")
-    .all<{ images_json: string; audio_name: string }>();
+  const selectSql = ownerKey
+    ? "SELECT images_json, audio_name FROM scratch_notes WHERE owner_key = ?"
+    : "SELECT images_json, audio_name FROM scratch_notes";
+  const { results } = ownerKey
+    ? await db.prepare(selectSql).bind(ownerKey).all<{ images_json: string; audio_name: string }>()
+    : await db.prepare(selectSql).all<{ images_json: string; audio_name: string }>();
   const files = new Set<string>();
   for (const row of results) {
     for (const name of parseImages(row.images_json)) files.add(name);
     if (row.audio_name && isSafeFileName(row.audio_name)) files.add(row.audio_name);
   }
-  const result = await db.prepare("DELETE FROM scratch_notes").run();
+  const deleteSql = ownerKey
+    ? "DELETE FROM scratch_notes WHERE owner_key = ?"
+    : "DELETE FROM scratch_notes";
+  const result = ownerKey
+    ? await db.prepare(deleteSql).bind(ownerKey).run()
+    : await db.prepare(deleteSql).run();
   return { notes: result.meta.changes, files: [...files] };
 }

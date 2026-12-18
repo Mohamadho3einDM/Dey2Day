@@ -19,7 +19,7 @@ export function SiteHeader({ brandName, locale }: { brandName: string; locale: L
     { base: "/catalog", href: localePath(locale, "/catalog"), label: t(locale, "nav.archive") },
     { base: "/journal", href: localePath(locale, "/journal"), label: t(locale, "journal.title") },
     { base: "/cookito", href: localePath(locale, "/cookito"), label: t(locale, "nav.cookito") },
-    { base: "/#atelier", href: localePath(locale, "/#atelier"), label: t(locale, "nav.about") },
+    { base: "/about", href: localePath(locale, "/about"), label: t(locale, "nav.about") },
   ];
 
   useEffect(() => {

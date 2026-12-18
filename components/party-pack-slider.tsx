@@ -108,7 +108,7 @@ export function PartyPackSlider({ packs, fallbackImage, locale = "fa" }: PartyPa
               <div className="relative aspect-4/3 overflow-hidden bg-lilac-soft">
                 <Image
                   src={cover}
-                  alt=""
+                  alt={title}
                   fill
                   sizes="(max-width: 640px) 86vw, (max-width: 1024px) 52vw, 32vw"
                   priority={packIndex === 0}
@@ -419,7 +419,7 @@ function PackArchive({ pack, fallbackImage, locale, onClose }: PackArchiveProps)
                         : "border-transparent opacity-65 hover:opacity-100"
                     }`}
                   >
-                    <Image src={photo} alt="" fill sizes="80px" className="object-cover" />
+                    <Image src={photo} alt={t(locale, "gallery.imageAlt", { title, n: photoIndexValue + 1 })} fill sizes="80px" className="object-cover" />
                   </button>
                 );
               })}

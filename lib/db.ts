@@ -13,7 +13,7 @@ import {
 import { getEnv } from "./cloudflare";
 import { FEEDBACK_STATEMENTS } from "./feedback-table";
 import { COOKITO_COLUMN_UPGRADES, COOKITO_STATEMENTS } from "./cookito-table";
-import { SCRATCH_STATEMENTS } from "./scratch-table";
+import { SCRATCH_COLUMN_UPGRADES, SCRATCH_STATEMENTS } from "./scratch-table";
 import { WAREHOUSE_STATEMENTS } from "./accounting/warehouse-schema";
 import { ATTENDANCE_STATEMENTS } from "./attendance-table";
 import { SCHEMA_STATEMENTS } from "./schema";
@@ -212,6 +212,31 @@ async function bootstrap(): Promise<MySqlDatabase> {
     }
   }
   await DB.batch(SCRATCH_STATEMENTS.map((sql) => DB.prepare(sql)));
+  for (const sql of SCRATCH_COLUMN_UPGRADES) {
+    try {
+      await DB.prepare(sql).run();
+    } catch {
+      // The column or index already exists on this database.
+    }
+  }
+  // Give older notes an owner so per-user isolation keeps working.
+  try {
+    await DB.prepare(
+      "UPDATE scratch_notes SET owner_key = CONCAT('p:', created_by) WHERE owner_key = '' OR owner_key IS NULL",
+    ).run();
+    const { results: users } = await DB.prepare(
+      "SELECT id, name FROM admin_users",
+    ).all<{ id: string; name: string }>();
+    for (const user of users) {
+      await DB.prepare(
+        "UPDATE scratch_notes SET owner_key = ? WHERE owner_key = ?",
+      )
+        .bind(`u:${user.id}`, `p:${user.name}`)
+        .run();
+    }
+  } catch {
+    // Backfill is best-effort; an empty table or missing column is fine.
+  }
   // FKs, CHECKs, the unique customer code and the number sequences. Safe to
   // run on every boot: each step checks first, so nothing is rebuilt twice.
   await upgradeAccountingIntegrity(DB);

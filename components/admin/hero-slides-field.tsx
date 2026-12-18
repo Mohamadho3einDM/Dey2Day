@@ -142,7 +142,7 @@ export function HeroSlidesField({ value, onChange }: HeroSlidesFieldProps) {
           <div className="flex flex-wrap items-start gap-3">
             <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-plum/10 bg-lilac-soft/70">
               {slide.url ? (
-                <img src={slide.url} alt="" className="h-full w-full object-cover" />
+                <img src={slide.url} alt="پیش‌نمایش اسلاید" className="h-full w-full object-cover" />
               ) : null}
             </div>
 

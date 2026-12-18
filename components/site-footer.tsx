@@ -174,6 +174,21 @@ export function SiteFooter({
                 </li>
               ))}
               <li>
+                <Link href={localePath(locale, "/about")} className="transition hover:text-lilac">
+                  {t(locale, "nav.about")}
+                </Link>
+              </li>
+              <li>
+                <Link href={localePath(locale, "/faq")} className="transition hover:text-lilac">
+                  {t(locale, "faq.title")}
+                </Link>
+              </li>
+              <li>
+                <Link href={localePath(locale, "/contact")} className="transition hover:text-lilac">
+                  {t(locale, "contact.title")}
+                </Link>
+              </li>
+              <li>
                 <Link href={localePath(locale, "/privacy")} className="transition hover:text-lilac">
                   {t(locale, "footer.privacy")}
                 </Link>
