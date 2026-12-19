@@ -415,6 +415,7 @@ export const PRODUCT_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE products ADD COLUMN sku VARCHAR(64) NOT NULL DEFAULT ''",
   // Deleting a product only hides it; invoice lines keep their snapshot.
   "ALTER TABLE products ADD COLUMN is_deleted TINYINT(1) NOT NULL DEFAULT 0",
+  "ALTER TABLE products ADD COLUMN unit_prices TEXT NULL",
 ];
 
 /** Starting expense buckets; the owner can add more from the expenses page. */

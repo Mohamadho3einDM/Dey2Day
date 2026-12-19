@@ -446,6 +446,7 @@ function parseOrderItems(raw: unknown, data: Record<string, unknown>): Parsed<Ca
           layers: data.layers,
           flavor: data.flavor,
           weightGrams: data.weightGrams,
+          unit: "عدد",
           unitPrice: data.agreedPrice,
         },
       ];
@@ -478,6 +479,7 @@ function parseOrderItems(raw: unknown, data: Record<string, unknown>): Parsed<Ca
         typeof entry.productId === "string" && entry.productId ? entry.productId : null,
       category,
       title,
+      unit: clampText(entry.unit, 24) || "عدد",
       quantity,
       layers: Math.round(parseQuantity(entry.layers)),
       flavor: clampText(entry.flavor, 120),

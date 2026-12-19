@@ -132,6 +132,34 @@ export function validateProductInput(raw: unknown): ValidationResult {
     media.push({ type, url });
   }
 
+  const unit = asString(body.unit, 160).trim() || "عدد";
+  const units = unit.split(",").map((item) => item.trim()).filter(Boolean);
+
+  const rawPrices = body.unitPrices && typeof body.unitPrices === "object" && !Array.isArray(body.unitPrices)
+    ? (body.unitPrices as Record<string, unknown>)
+    : {};
+  const unitPrices: Record<string, number> = {};
+  for (const [key, value] of Object.entries(rawPrices)) {
+    const cleanKey = key.trim();
+    if (!cleanKey) continue;
+    const price = parseMoney(value);
+    if (price >= 0) unitPrices[cleanKey] = price;
+  }
+  // Keep one fallback price per selected unit that has no explicit price.
+  for (const item of units) {
+    if (unitPrices[item] === undefined) unitPrices[item] = 0;
+  }
+
+  let salePrice = parseMoney(body.salePrice);
+  if (salePrice <= 0) {
+    const firstUnit = units[0];
+    if (firstUnit && unitPrices[firstUnit] && unitPrices[firstUnit] > 0) salePrice = unitPrices[firstUnit];
+    else {
+      const values = Object.values(unitPrices).filter((value) => value > 0);
+      if (values.length > 0) salePrice = values[0];
+    }
+  }
+
   const slug = slugify(asString(body.slug, 120)) || slugify(title) || `product-${Date.now()}`;
 
   return {
@@ -146,8 +174,9 @@ export function validateProductInput(raw: unknown): ValidationResult {
       ingredients: asString(body.ingredients, 5000),
       isArchived: asBoolean(body.isArchived),
       isFeatured: asBoolean(body.isFeatured),
-      salePrice: parseMoney(body.salePrice),
-      unit: asString(body.unit, 160).trim() || "عدد",
+      salePrice,
+      unitPrices,
+      unit,
       sku: asString(body.sku, 40).trim(),
       media,
     },

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { faNumber, formatFaDate } from "@/lib/format";
+import { faNumber, formatFaDate, splitUnits } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
 import type { CakeOrder, Customer, SellableProduct } from "@/lib/accounting/types";
 import {
@@ -30,6 +30,7 @@ interface FormItem {
   category: string;
   productId: string;
   title: string;
+  unit: string;
   quantity: string;
   unitPrice: string;
   layers: string;
@@ -53,6 +54,7 @@ function blankItem(): FormItem {
     category: "",
     productId: "",
     title: "",
+    unit: "عدد",
     quantity: "1",
     unitPrice: "",
     layers: "1",
@@ -64,6 +66,16 @@ function blankItem(): FormItem {
 /** Only cake lines ask for tiers. */
 function isCake(category: string): boolean {
   return category.trim() === "کیک";
+}
+
+function priceFor(product: SellableProduct, unit: string): number {
+  const prices = product.unitPrices ?? {};
+  if (prices[unit] && prices[unit] > 0) return prices[unit];
+  return product.salePrice;
+}
+
+function unitsFor(product: SellableProduct | undefined): string[] {
+  return product ? splitUnits(product.unit) : [];
 }
 
 function lineTotal(item: FormItem): number {
@@ -130,19 +142,22 @@ export function OrdersManager({
   };
 
   const changeCategory = (key: string, category: string) => {
-    patchItem(key, { category, productId: "", title: "", unitPrice: "" });
+    patchItem(key, { category, productId: "", title: "", unit: "عدد", unitPrice: "" });
   };
 
   const changeProduct = (key: string, productId: string) => {
     if (productId === CUSTOM_PRODUCT) {
-      patchItem(key, { productId: CUSTOM_PRODUCT, title: "", unitPrice: "" });
+      patchItem(key, { productId: CUSTOM_PRODUCT, title: "", unit: "عدد", unitPrice: "" });
       return;
     }
     const product = products.find((entry) => entry.id === productId);
+    const initialUnit = product ? splitUnits(product.unit)[0] ?? "عدد" : "عدد";
+    const initialPrice = product ? priceFor(product, initialUnit) : 0;
     patchItem(key, {
       productId,
       title: product?.title ?? "",
-      unitPrice: product ? String(product.salePrice) : "",
+      unit: initialUnit,
+      unitPrice: initialPrice > 0 ? String(initialPrice) : "",
     });
   };
 
@@ -183,6 +198,7 @@ export function OrdersManager({
               item.productId && item.productId !== CUSTOM_PRODUCT ? item.productId : null,
             category: item.category,
             title: item.title,
+            unit: item.unit,
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             layers: isCake(item.category) ? item.layers : 0,
@@ -544,6 +560,46 @@ export function OrdersManager({
                           required
                         />
                       )}
+                    </div>
+
+                    <div className="field">
+                      <label className="label">واحد</label>
+                      {(() => {
+                        const product = products.find((entry) => entry.id === item.productId);
+                        const list = unitsFor(product);
+                        if (list.length > 1) {
+                          return (
+                            <select
+                              value={item.unit}
+                              onChange={(event) => {
+                                const nextUnit = event.target.value;
+                                const nextPrice = product ? priceFor(product, nextUnit) : 0;
+                                patchItem(item.key, {
+                                  unit: nextUnit,
+                                  unitPrice: nextPrice > 0 ? String(nextPrice) : item.unitPrice,
+                                });
+                              }}
+                              className="select"
+                            >
+                              {list.map((unit) => (
+                                <option key={unit} value={unit}>
+                                  {unit}
+                                </option>
+                              ))}
+                            </select>
+                          );
+                        }
+                        return (
+                          <input
+                            value={item.unit}
+                            onChange={(event) =>
+                              patchItem(item.key, { unit: event.target.value })
+                            }
+                            className="input"
+                            placeholder="عدد"
+                          />
+                        );
+                      })()}
                     </div>
 
                     <div className="field">

@@ -24,6 +24,7 @@ interface ProductRow {
   is_featured: number;
   sale_price: number;
   unit: string;
+  unit_prices: string | null;
   sku: string;
   created_at: string;
   updated_at: string;
@@ -35,6 +36,22 @@ interface MediaRow {
   type: "image" | "video";
   url: string;
   sort_order: number;
+}
+
+function parseUnitPrices(raw: string | null | undefined): Record<string, number> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<string, number> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      const n = Number(value);
+      if (Number.isFinite(n) && n >= 0) out[key] = Math.round(n);
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 function mapMedia(row: MediaRow): MediaItem {
@@ -61,6 +78,7 @@ function mapProduct(row: ProductRow, media: MediaItem[]): Product {
     isDeleted: Boolean(row.is_deleted),
     isFeatured: Boolean(row.is_featured),
     salePrice: Number(row.sale_price ?? 0),
+    unitPrices: parseUnitPrices(row.unit_prices),
     unit: row.unit || "عدد",
     sku: row.sku || "",
     createdAt: row.created_at,
@@ -274,9 +292,9 @@ export async function createProduct(input: ProductInput): Promise<Product> {
         .prepare(
           `INSERT INTO products
              (id, slug, title, description, category, baking_date, baking_history,
-              ingredients, is_archived, is_featured, sale_price, unit, sku,
+              ingredients, is_archived, is_featured, sale_price, unit_prices, unit, sku,
               created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           id,
@@ -290,6 +308,7 @@ export async function createProduct(input: ProductInput): Promise<Product> {
           input.isArchived ? 1 : 0,
           input.isFeatured ? 1 : 0,
           input.salePrice,
+          JSON.stringify(input.unitPrices ?? {}),
           input.unit,
           input.sku,
           now,
@@ -323,7 +342,7 @@ export async function updateProduct(id: string, input: ProductInput): Promise<Pr
           `UPDATE products SET
              slug = ?, title = ?, description = ?, category = ?, baking_date = ?,
              baking_history = ?, ingredients = ?, is_archived = ?, is_featured = ?,
-             sale_price = ?, unit = ?, sku = ?, updated_at = ?
+             sale_price = ?, unit_prices = ?, unit = ?, sku = ?, updated_at = ?
            WHERE id = ?`,
         )
         .bind(
@@ -337,6 +356,7 @@ export async function updateProduct(id: string, input: ProductInput): Promise<Pr
           input.isArchived ? 1 : 0,
           input.isFeatured ? 1 : 0,
           input.salePrice,
+          JSON.stringify(input.unitPrices ?? {}),
           input.unit,
           input.sku,
           now,

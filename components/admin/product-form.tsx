@@ -107,12 +107,24 @@ export function ProductForm({ product, categories }: ProductFormProps) {
   const [bakingHistory, setBakingHistory] = useState(product?.bakingHistory ?? "");
   const [isArchived, setIsArchived] = useState(product?.isArchived ?? false);
   const [isFeatured, setIsFeatured] = useState(product?.isFeatured ?? false);
-  const [salePrice, setSalePrice] = useState(
-    product && product.salePrice > 0 ? groupDigits(String(product.salePrice)) : "",
-  );
   const [units, setUnits] = useState<string[]>(() => {
     const initial = splitUnits(product?.unit);
     return initial.length > 0 ? initial : ["عدد"];
+  });
+  const [unitPrices, setUnitPrices] = useState<Record<string, string>>(() => {
+    const initialUnits = splitUnits(product?.unit);
+    const list = initialUnits.length > 0 ? initialUnits : ["عدد"];
+    const prices: Record<string, string> = {};
+    for (const unit of list) {
+      const value = product?.unitPrices?.[unit];
+      prices[unit] =
+        value && value > 0
+          ? groupDigits(String(value))
+          : product && product.salePrice > 0
+            ? groupDigits(String(product.salePrice))
+            : "";
+    }
+    return prices;
   });
   const [sku, setSku] = useState(product?.sku ?? "");
   const [media, setMedia] = useState<MediaDraft[]>(
@@ -140,9 +152,20 @@ export function ProductForm({ product, categories }: ProductFormProps) {
 
   const toggleUnit = (item: string) => {
     setUnits((current) => {
-      if (!current.includes(item)) return [...current, item];
+      if (!current.includes(item)) {
+        setUnitPrices((prices) => ({
+          ...prices,
+          [item]: prices[item] ?? "",
+        }));
+        return [...current, item];
+      }
       // Keep at least one unit on every product.
       if (current.length === 1) return current;
+      setUnitPrices((prices) => {
+        const next = { ...prices };
+        delete next[item];
+        return next;
+      });
       return current.filter((entry) => entry !== item);
     });
   };
@@ -207,8 +230,9 @@ export function ProductForm({ product, categories }: ProductFormProps) {
       setError("دسته‌بندی محصول را وارد کنید.");
       return;
     }
-    if (!isArchived && parseMoney(salePrice) <= 0) {
-      setError("قیمت فروش را وارد کنید. محصول فعال بدون قیمت در فاکتور استفاده نمی‌شود.");
+    const hasPrice = units.some((unit) => parseMoney(unitPrices[unit] ?? "") > 0);
+    if (!isArchived && !hasPrice) {
+      setError("قیمت فروش را برای حداقل یک واحد وارد کنید. محصول فعال بدون قیمت در فاکتور استفاده نمی‌شود.");
       return;
     }
 
@@ -223,7 +247,16 @@ export function ProductForm({ product, categories }: ProductFormProps) {
       bakingHistory,
       isArchived,
       isFeatured,
-      salePrice,
+      salePrice: (() => {
+        for (const unit of units) {
+          const price = parseMoney(unitPrices[unit] ?? "");
+          if (price > 0) return price;
+        }
+        return 0;
+      })(),
+      unitPrices: Object.fromEntries(
+        units.map((unit) => [unit, parseMoney(unitPrices[unit] ?? "")]),
+      ),
       unit: joinUnits(units),
       sku,
       media: media
@@ -418,25 +451,6 @@ export function ProductForm({ product, categories }: ProductFormProps) {
                 </p>
               </div>
 
-              <div className="field">
-                <label htmlFor="sale-price" className="label">
-                  قیمت فروش (تومان) <span className="font-normal text-ink-soft/60">(الزامی)</span>
-                </label>
-                <input
-                  id="sale-price"
-                  value={salePrice}
-                  onChange={(event) => setSalePrice(groupDigits(event.target.value))}
-                  className="input"
-                  inputMode="numeric"
-                  dir="ltr"
-                  placeholder="850,000"
-                  required={!isArchived}
-                />
-                <p className="text-[0.68rem] leading-5 text-ink-soft/70">
-                  فرم فاکتور همین قیمت را خودکار پر می‌کند؛ مبلغ هر فاکتور جداگانه ذخیره
-                  می‌شود. محصول آرشیوی می‌تواند بدون قیمت بماند.
-                </p>
-              </div>
 
               <div className="field sm:col-span-2">
                 <span className="label">واحد فروش</span>
@@ -464,6 +478,28 @@ export function ProductForm({ product, categories }: ProductFormProps) {
                   می‌توانید چند واحد را هم‌زمان انتخاب کنید؛ مثلاً «عدد» و «باکس۸تایی» و
                   «باکس ۱۶تایی». حداقل یک واحد باید انتخاب شود.
                 </p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {units.map((unit) => (
+                    <div key={unit} className="field">
+                      <label className="label">
+                        قیمت برای «{unit}» (تومان)
+                      </label>
+                      <input
+                        value={unitPrices[unit] ?? ""}
+                        onChange={(event) =>
+                          setUnitPrices((prices) => ({
+                            ...prices,
+                            [unit]: groupDigits(event.target.value),
+                          }))
+                        }
+                        className="input"
+                        inputMode="numeric"
+                        dir="ltr"
+                        placeholder="850,000"
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div className="field sm:col-span-2">

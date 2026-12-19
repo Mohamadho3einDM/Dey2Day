@@ -110,17 +110,25 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
     return product ? splitUnits(product.unit) : [];
   };
 
+  const priceFor = (product: SellableProduct, unit: string): number => {
+    const prices = product.unitPrices ?? {};
+    if (prices[unit] && prices[unit] > 0) return prices[unit];
+    return product.salePrice;
+  };
+
   const pickProduct = (key: string, productId: string) => {
     const product = products.find((entry) => entry.id === productId);
     if (!product) {
       updateItem(key, { productId: "", title: "", unitPrice: "" });
       return;
     }
+    const initialUnit = splitUnits(product.unit)[0] ?? "عدد";
+    const initialPrice = priceFor(product, initialUnit);
     updateItem(key, {
       productId,
       title: product.title,
-      unit: splitUnits(product.unit)[0] ?? "عدد",
-      unitPrice: product.salePrice > 0 ? String(product.salePrice) : "",
+      unit: initialUnit,
+      unitPrice: initialPrice > 0 ? String(initialPrice) : "",
     });
   };
 
@@ -547,7 +555,15 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
                   {unitsFor(row.productId).length > 1 ? (
                     <select
                       value={row.unit}
-                      onChange={(event) => updateItem(row.key, { unit: event.target.value })}
+                      onChange={(event) => {
+                        const nextUnit = event.target.value;
+                        const product = products.find((entry) => entry.id === row.productId);
+                        const nextPrice = product ? priceFor(product, nextUnit) : 0;
+                        updateItem(row.key, {
+                          unit: nextUnit,
+                          unitPrice: nextPrice > 0 ? String(nextPrice) : row.unitPrice,
+                        });
+                      }}
                       className="select py-2 text-[0.82rem] md:col-span-1"
                       aria-label="واحد"
                     >

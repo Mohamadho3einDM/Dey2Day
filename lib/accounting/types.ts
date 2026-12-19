@@ -427,6 +427,8 @@ export interface CakeOrderItem {
   /** Product category the line came from; empty for a product outside the menu. */
   category: string;
   title: string;
+  /** Selling unit chosen for this line, e.g. «عدد» or «باکس۸تایی». */
+  unit: string;
   quantity: number;
   /** Cake tiers; 0 when the line is not a cake. */
   layers: number;
@@ -509,6 +511,8 @@ export interface SellableProduct {
   category: string;
   unit: string;
   salePrice: number;
+  /** Price for each selling unit; falls back to salePrice when empty. */
+  unitPrices: Record<string, number>;
   sku: string;
 }
 

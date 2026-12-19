@@ -23,6 +23,8 @@ export interface Product {
   isFeatured: boolean;
   /** Selling price in whole Toman; 0 means «not for sale». */
   salePrice: number;
+  /** Price for each selling unit, e.g. {"عدد": 1000, "باکس۸تایی": 7000}. */
+  unitPrices: Record<string, number>;
   unit: string;
   sku: string;
   createdAt: string;
@@ -62,6 +64,8 @@ export interface ProductInput {
   isArchived: boolean;
   isFeatured: boolean;
   salePrice: number;
+  /** Price for each selling unit, e.g. {"عدد": 1000, "باکس۸تایی": 7000}. */
+  unitPrices?: Record<string, number>;
   unit: string;
   sku: string;
   media: MediaInput[];
