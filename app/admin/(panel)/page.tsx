@@ -7,11 +7,14 @@ import { faNumber, formatFaDate } from "@/lib/format";
 import { getArchiveStats, listProducts } from "@/lib/products";
 import { hasPermission } from "@/lib/auth";
 import { requirePage } from "@/lib/admin-access";
+import { listOrders } from "@/lib/accounting/orders";
+import { todayIso, addDaysIso } from "@/lib/accounting/utils";
 
 export default async function AdminDashboardPage() {
   await connection();
   const session = await requirePage();
   const canProducts = hasPermission(session, "products");
+  const canOrders = hasPermission(session, "orders");
   const isOwner = session.role === "owner";
   const products = canProducts
     ? await listProducts({
@@ -21,6 +24,23 @@ export default async function AdminDashboardPage() {
       })
     : [];
   const stats = canProducts ? await getArchiveStats() : null;
+
+  const upcomingOrders = canOrders
+    ? await listOrders({ status: "open", from: todayIso(), to: addDaysIso(todayIso(), 6) })
+    : [];
+  const upcomingSummary = (() => {
+    const map = new Map<string, number>();
+    for (const order of upcomingOrders) {
+      for (const item of order.items) {
+        const title = item.title?.trim() || "بدون عنوان";
+        map.set(title, (map.get(title) ?? 0) + (Number(item.quantity) || 1));
+      }
+    }
+    return [...map.entries()]
+      .map(([title, quantity]) => ({ title, quantity }))
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, 8);
+  })();
 
   const cards = stats ? [
     {
@@ -109,6 +129,44 @@ export default async function AdminDashboardPage() {
           </div>
         ))}
       </div>
+      )}
+
+      {canOrders && (
+      <section className="mt-7 overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-plum/8 px-5 py-4">
+          <h2 className="text-sm font-semibold text-plum-deep">گزارش تحویل (۷ روز آینده)</h2>
+          <Link href="/admin/delivery" className="text-[0.7rem] text-plum hover:underline">
+            مشاهدهٔ کامل
+          </Link>
+        </div>
+        <div className="grid gap-4 p-5 sm:grid-cols-2">
+          <div>
+            <p className="text-[0.72rem] text-ink-soft">
+              {upcomingOrders.length} سفارش باز — {faNumber(
+                upcomingSummary.reduce((sum, item) => sum + item.quantity, 0),
+              )}{" "}
+              آیتم
+            </p>
+            {upcomingSummary.length > 0 ? (
+              <ul className="mt-3 divide-y divide-plum/6">
+                {upcomingSummary.map((item) => (
+                  <li key={item.title} className="flex items-center justify-between gap-3 py-2 text-[0.78rem]">
+                    <span className="text-ink">{item.title}</span>
+                    <span className="font-semibold text-plum-deep">{faNumber(item.quantity)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-[0.78rem] text-ink-soft">در ۷ روز آینده سفارشی ثبت نشده است.</p>
+            )}
+          </div>
+          <div className="flex items-end justify-end">
+            <Link href="/admin/delivery" className="btn btn-primary btn-sm">
+              برنامه‌ریزی تحویل
+            </Link>
+          </div>
+        </div>
+      </section>
       )}
 
       {canProducts && (

@@ -46,6 +46,7 @@ async function login() {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ user: USER, pass: PASS }),
     redirect: "manual",
+    signal: AbortSignal.timeout(45000),
   });
   saveCookies(res);
   const token = JSON.parse(await res.text()).security_token || "";
@@ -81,6 +82,7 @@ if (!token) throw new Error("login failed");
 async function api(mod, func, params = {}) {
   const r = await fetch(`${HOST}${token}execute/${mod}/${func}?${new URLSearchParams(params)}`, {
     headers: { cookie: cookieHeader() },
+    signal: AbortSignal.timeout(45000),
   });
   const t = await r.text();
   try {
@@ -141,7 +143,7 @@ for (const part of parts) {
     form.append("file-1", new Blob([readFileSync(part)], { type: "application/gzip" }), name);
     const up = await fetch(
       `${HOST}${token}execute/Fileman/upload_files?dir=%2Fhome%2Fdeytoday&overwrite=1`,
-      { method: "POST", headers: { cookie: cookieHeader() }, body: form },
+      { method: "POST", headers: { cookie: cookieHeader() }, body: form, signal: AbortSignal.timeout(60000) },
     );
     const text = await up.text();
     if (!(up.status === 200 && text.includes('"succeeded":1'))) {
@@ -167,7 +169,7 @@ for (const part of parts) {
     `&doubledecode=1`;
   const extracted = await retry(`extract ${name}`, async () => {
     const ex = await (
-      await fetch(`${HOST}${token}json-api/cpanel?${q}`, { headers: { cookie: cookieHeader() } })
+      await fetch(`${HOST}${token}json-api/cpanel?${q}`, { headers: { cookie: cookieHeader() }, signal: AbortSignal.timeout(60000) })
     ).text();
     if (ex.includes('"event":{"result":1}')) return true;
     console.log(ex.slice(0, 200));
@@ -178,7 +180,8 @@ for (const part of parts) {
     failed.push(name);
     continue;
   }
-  writeFileSync(DONE_FILE, `${[...done, name].join("\n")}\n`);
+  done.add(name);
+  writeFileSync(DONE_FILE, `${[...done].join("\n")}\n`);
 }
 
 console.log("failed parts:", failed.join(" ") || "none");

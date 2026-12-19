@@ -142,6 +142,19 @@ const GROUPS: NavGroup[] = [
         ),
       },
       {
+        href: "/admin/delivery",
+        label: "گزارش تحویل",
+        exact: false,
+        permission: "orders",
+        icon: (
+          <>
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+            <path d="M9 15l2 2 4-4" />
+          </>
+        ),
+      },
+      {
         href: "/admin/accounting/payments",
         label: "دریافت و پرداخت",
         exact: false,
