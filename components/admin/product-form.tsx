@@ -24,12 +24,9 @@ interface MediaDraft {
 /** Selling units the panel offers as one-click chips. */
 const UNIT_OPTIONS = [
   "عدد",
-  "باکس کوچک",
-  "باکس بزرگ",
+  "باکس۸تایی",
+  "باکس ۱۶تایی",
   "کیلوگرم",
-  "جعبه",
-  "بسته",
-  "شانه",
 ];
 
 const NEW_CATEGORY = "__new__";
@@ -464,8 +461,8 @@ export function ProductForm({ product, categories }: ProductFormProps) {
                   })}
                 </div>
                 <p className="text-[0.68rem] leading-5 text-ink-soft/70">
-                  می‌توانید چند واحد را هم‌زمان انتخاب کنید؛ مثلاً «عدد» و «باکس کوچک» و
-                  «باکس بزرگ». حداقل یک واحد باید انتخاب شود.
+                  می‌توانید چند واحد را هم‌زمان انتخاب کنید؛ مثلاً «عدد» و «باکس۸تایی» و
+                  «باکس ۱۶تایی». حداقل یک واحد باید انتخاب شود.
                 </p>
               </div>
 
