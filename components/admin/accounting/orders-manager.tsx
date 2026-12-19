@@ -63,7 +63,7 @@ function blankItem(): FormItem {
 
 /** Only cake lines ask for tiers. */
 function isCake(category: string): boolean {
-  return category.includes("کیک");
+  return category.trim() === "کیک";
 }
 
 function lineTotal(item: FormItem): number {
