@@ -116,6 +116,11 @@ export function OrdersManager({
   const grandTotal = total + taxAmount;
   /** The cake text only makes sense when at least one line is a cake. */
   const hasCake = items.some((item) => isCake(item.category));
+  /** Newest registrations first so a just-saved order appears at the top. */
+  const sortedOrders = [...orders].sort(
+    (a, b) =>
+      (b.createdAt || "").localeCompare(a.createdAt || "") || b.number - a.number,
+  );
   const selectedCustomer = customers.find((entry) => entry.id === customerId) ?? null;
 
   const patchItem = (key: string, patch: Partial<FormItem>) => {
@@ -807,7 +812,7 @@ export function OrdersManager({
           <p className="px-6 py-12 text-center text-sm text-ink-soft">سفارشی ثبت نشده است.</p>
         ) : (
           <ul className="divide-y divide-plum/6">
-            {orders.map((order) => (
+            {sortedOrders.map((order) => (
               <li key={order.id} className="px-5 py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
