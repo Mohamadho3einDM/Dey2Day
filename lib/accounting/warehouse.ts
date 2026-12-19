@@ -252,54 +252,50 @@ export async function createWarehouseItem(
   actor?: Actor,
 ): Promise<WarehouseResult<WarehouseItem>> {
   const db = await getDb();
-  return db.withTransaction(async (tx) => {
-    const itemsTable = TABLES[input.storage].items;
-    const existing = await tx
-      .prepare(`SELECT id FROM ${itemsTable} WHERE name = ? LIMIT 1`)
-      .bind(input.name)
-      .first<{ id: string }>();
-    if (existing) {
-      return { ok: false, error: "کالایی با این نام در این انبار ثبت شده است.", status: 409 };
-    }
-    const id = crypto.randomUUID();
-    const now = new Date().toISOString();
-    await tx
-      .prepare(
-        `INSERT INTO ${itemsTable}
-           (id, name, unit, note, is_active, created_by, created_by_name, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        id,
-        input.name,
-        input.unit,
-        input.note,
-        input.isActive ? 1 : 0,
-        actor?.id ?? "",
-        actor?.name ?? "",
-        now,
-        now,
-      )
-      .run();
-    if (input.initialQuantity > 0) {
-      await recordStockMovementOn(
-        tx,
-        {
-          itemId: id,
-          direction: "in",
-          quantity: input.initialQuantity,
-          unit: input.unit,
-          kind: "manual_in",
-          occurredAt: todayIso(),
-          note: "موجودی اولیه",
-        },
-        actor,
-      );
-    }
-    const item = (await listWarehouseItems()).find((row) => row.id === id);
-    if (!item) throw new Error("کالای انبار ثبت شد اما بازیابی نشد.");
-    return { ok: true, value: item };
-  });
+  const itemsTable = TABLES[input.storage].items;
+  const existing = await db
+    .prepare(`SELECT id FROM ${itemsTable} WHERE name = ? LIMIT 1`)
+    .bind(input.name)
+    .first<{ id: string }>();
+  if (existing) {
+    return { ok: false, error: "کالایی با این نام در این انبار ثبت شده است.", status: 409 };
+  }
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO ${itemsTable}
+         (id, name, unit, note, is_active, created_by, created_by_name, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      id,
+      input.name,
+      input.unit,
+      input.note,
+      input.isActive ? 1 : 0,
+      actor?.id ?? "",
+      actor?.name ?? "",
+      now,
+      now,
+    )
+    .run();
+  if (input.initialQuantity > 0) {
+    await createManualMovement(
+      {
+        itemId: id,
+        direction: "in",
+        quantity: input.initialQuantity,
+        unit: input.unit,
+        occurredAt: todayIso(),
+        note: "موجودی اولیه",
+      },
+      actor,
+    );
+  }
+  const item = (await listWarehouseItems()).find((row) => row.id === id);
+  if (!item) throw new Error("کالای انبار ثبت شد اما بازیابی نشد.");
+  return { ok: true, value: item };
 }
 
 export async function updateWarehouseItem(
