@@ -546,13 +546,27 @@ export async function setItemProductLinks(
   });
 }
 
+/** How many base units one selling unit equals (عدد=1, باکس۸تایی=8, ...). */
+export function unitMultiplier(unit: string): number {
+  const trimmed = String(unit ?? "").trim();
+  if (trimmed === "باکس۸تایی") return 8;
+  if (trimmed === "باکس ۱۶تایی") return 16;
+  if (trimmed === "باکس16تایی") return 16;
+  const match = trimmed.match(/(?:باکس|box)\s*(\d+)/i);
+  if (match) {
+    const n = Number(match[1]);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return 1;
+}
+
 /**
  * Takes items out of stock for a final invoice.
  *
  * For every invoice line with a product, each linked warehouse item goes out
- * by `line quantity × qty per unit`. Lines without a product, and products
- * without links, change nothing. A missing item is skipped, so an invoice is
- * never blocked by the warehouse.
+ * by `line quantity × selling-unit conversion × qty per unit`. Lines without
+ * a product, and products without links, change nothing. A missing item is
+ * skipped, so an invoice is never blocked by the warehouse.
  */
 export async function applyInvoiceStockOn(
   tx: MySqlDatabase,
@@ -560,7 +574,7 @@ export async function applyInvoiceStockOn(
     invoiceId: string;
     invoiceNumber: number;
     issueDate: string;
-    items: { productId?: string | null; title: string; quantity: number }[];
+    items: { productId?: string | null; title: string; unit: string; quantity: number }[];
   },
   actor?: Actor,
 ): Promise<void> {
@@ -588,11 +602,20 @@ export async function applyInvoiceStockOn(
   }
   if (links.length === 0) return;
 
+  // Read each product's base unit so the selling unit can be converted.
+  const { results: productRows } = await tx
+    .prepare(`SELECT id, COALESCE(unit, 'عدد') AS unit FROM products WHERE id IN (${placeholders})`)
+    .bind(...productIds)
+    .all<{ id: string; unit: string }>();
+  const productUnitById = new Map(productRows.map((row) => [row.id, row.unit]));
+
   for (const item of params.items) {
     if (!item.productId) continue;
     const itemLinks = links.filter((link) => link.product_id === item.productId);
+    const productUnit = productUnitById.get(item.productId) ?? "عدد";
+    const conversion = unitMultiplier(item.unit) / unitMultiplier(productUnit);
     for (const link of itemLinks) {
-      const quantity = Number(item.quantity) * Number(link.qty_per_unit);
+      const quantity = Number(item.quantity) * conversion * Number(link.qty_per_unit);
       if (!(quantity > 0)) continue;
       await recordStockMovementOn(
         tx,
@@ -752,7 +775,7 @@ export async function applyOrderStockOn(
     orderId: string;
     orderNumber: number;
     issueDate: string;
-    items: { productId?: string | null; title: string; quantity: number }[];
+    items: { productId?: string | null; title: string; unit?: string; quantity: number }[];
   },
   actor?: Actor,
 ): Promise<void> {
@@ -780,11 +803,19 @@ export async function applyOrderStockOn(
   }
   if (links.length === 0) return;
 
+  const { results: productRows } = await tx
+    .prepare(`SELECT id, COALESCE(unit, 'عدد') AS unit FROM products WHERE id IN (${placeholders})`)
+    .bind(...productIds)
+    .all<{ id: string; unit: string }>();
+  const productUnitById = new Map(productRows.map((row) => [row.id, row.unit]));
+
   for (const item of params.items) {
     if (!item.productId) continue;
     const itemLinks = links.filter((link) => link.product_id === item.productId);
+    const productUnit = productUnitById.get(item.productId) ?? "عدد";
+    const conversion = unitMultiplier(item.unit || "عدد") / unitMultiplier(productUnit);
     for (const link of itemLinks) {
-      const quantity = Number(item.quantity) * Number(link.qty_per_unit);
+      const quantity = Number(item.quantity) * conversion * Number(link.qty_per_unit);
       if (!(quantity > 0)) continue;
       await recordStockMovementOn(
         tx,
