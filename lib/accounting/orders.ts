@@ -3,6 +3,7 @@ import { TxAbort } from "@/lib/mysql";
 import type { Actor } from "../permissions";
 import { escapeLike } from "../sql-safety";
 import { createInvoiceOn } from "./invoices";
+import { getCustomerOn } from "./customers";
 import { applyOrderStockOn, restoreOrderStockOn } from "./warehouse";
 import { nextSequenceNumber } from "./schema";
 import type {
@@ -192,16 +193,31 @@ export async function getOrder(id: string): Promise<CakeOrder | null> {
  * Creates an order. The number comes from the sequence table inside the
  * transaction, so two requests can never take the same one.
  */
+export type OrderCreation =
+  | { ok: true; order: CakeOrder }
+  | { ok: false; error: string; status: number };
+
 export async function createOrder(
   input: CakeOrderInput,
   actor?: Actor,
-): Promise<CakeOrder> {
+): Promise<OrderCreation> {
   const db = await getDb();
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
 
   return db.withTransaction(async (tx) => {
     const number = await nextSequenceNumber(tx, "orders");
+
+    if (input.customerId) {
+      const customer = await getCustomerOn(tx, input.customerId);
+      if (customer && customer.balance > 0 && input.deposit < customer.balance) {
+        throw new TxAbort<OrderCreation>({
+          ok: false,
+          error: `بیعانه باید دست‌کم بدهی قبلی مشتری (${customer.balance.toLocaleString("fa-IR")} تومان) را تسویه کند.`,
+          status: 400,
+        });
+      }
+    }
 
     await tx
       .prepare(
@@ -260,8 +276,8 @@ export async function createOrder(
       .prepare(`${SELECT_ORDERS} WHERE o.id = ?`)
       .bind(id)
       .first<OrderRow>();
-    if (!row) throw new TxAbort<OrderConversion>({ ok: false, error: "سفارش ثبت شد اما بازیابی نشد.", status: 500 });
-    return mapOrder(row);
+    if (!row) throw new TxAbort<OrderCreation>({ ok: false, error: "سفارش ثبت شد اما بازیابی نشد.", status: 500 });
+    return { ok: true, order: mapOrder(row) } satisfies OrderCreation;
   });
 }
 
@@ -365,7 +381,10 @@ export async function convertOrderToInvoice(
       note: order.note,
       discount: order.discount,
       withTax: order.withTax,
-      paid: Math.min(order.deposit, order.agreedPrice),
+      paid: Math.min(
+        order.deposit,
+        order.agreedPrice + (order.withTax ? Math.round(order.agreedPrice * 0.1) : 0),
+      ),
       carryPrevious: order.carryPrevious,
       method: order.depositMethod,
       sourceCardId: "",

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { actorOf, guard } from "@/lib/auth";
 import { createOrder, listOrders } from "@/lib/accounting/orders";
 import { validateOrderInput } from "@/lib/accounting/validation";
+import { TxAbort } from "@/lib/mysql";
 import type { OrderStatus } from "@/lib/accounting/types";
 import { clampLimit } from "@/lib/sql-safety";
 
@@ -51,9 +52,18 @@ export async function POST(request: Request) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   try {
-    const order = await createOrder(parsed.value, actorOf(access.session));
-    return NextResponse.json({ order }, { status: 201 });
+    const result = await createOrder(parsed.value, actorOf(access.session));
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    return NextResponse.json({ order: result.order }, { status: 201 });
   } catch (error) {
+    if (error instanceof TxAbort) {
+      const value = error.value as { ok?: boolean; error?: string; status?: number };
+      if (value?.error) {
+        return NextResponse.json({ error: value.error }, { status: value.status ?? 400 });
+      }
+    }
     console.error("createOrder failed", error);
     return NextResponse.json({ error: "ثبت سفارش ناموفق بود." }, { status: 500 });
   }

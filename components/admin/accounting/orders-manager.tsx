@@ -153,6 +153,22 @@ export function OrdersManager({
     setBusy(true);
 
     try {
+      const previousDebt =
+        selectedCustomer && selectedCustomer.balance > 0 ? selectedCustomer.balance : 0;
+      const depositAmount = Number(deposit) || 0;
+      if (previousDebt > 0 && depositAmount < previousDebt) {
+        setError(
+          `بیعانه باید دست‌کم بدهی قبلی مشتری (${formatMoney(previousDebt)} تومان) را تسویه کند.`,
+        );
+        setBusy(false);
+        return;
+      }
+      if (depositAmount > grandTotal) {
+        setError("بیعانه نمی‌تواند از مبلغ کل سفارش بیشتر باشد.");
+        setBusy(false);
+        return;
+      }
+
       const response = await fetch("/api/admin/accounting/orders", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -742,6 +758,11 @@ export function OrdersManager({
                 placeholder="0"
                 required
               />
+              {selectedCustomer && selectedCustomer.balance > 0 && (
+                <p className="text-[0.66rem] leading-5 text-amber-700">
+                  بیعانه باید دست‌کم بدهی قبلی مشتری ({formatMoney(selectedCustomer.balance)} تومان) را تسویه کند.
+                </p>
+              )}
             </div>
 
             <div className="field">
