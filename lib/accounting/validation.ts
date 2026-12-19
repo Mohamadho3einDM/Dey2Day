@@ -361,6 +361,7 @@ export function validateWarehouseItemInput(raw: unknown): Parsed<WarehouseItemIn
   const name = clampText(data.name, 120);
   if (name.length < 2) return { ok: false, error: "نام کالا را وارد کنید." };
   const unit = clampText(data.unit, 24) || "عدد";
+  const initialQuantity = Math.max(0, parseQuantity(data.initialQuantity));
   return {
     ok: true,
     value: {
@@ -369,6 +370,7 @@ export function validateWarehouseItemInput(raw: unknown): Parsed<WarehouseItemIn
       unit,
       note: clampText(data.note, 500),
       isActive: data.isActive !== false,
+      initialQuantity,
     },
   };
 }
@@ -391,12 +393,14 @@ export function validateWarehouseMovementInput(raw: unknown): Parsed<WarehouseMo
   const date = isoDate(data.occurredAt, "تاریخ گردش");
   if (!date.ok) return date;
 
+  const unit = clampText(data.unit, 24);
   return {
     ok: true,
     value: {
       itemId,
       direction,
       quantity,
+      unit,
       occurredAt: date.value,
       note: clampText(data.note, 500),
     },

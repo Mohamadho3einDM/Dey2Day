@@ -57,6 +57,7 @@ export function WarehouseManager({
   const [editingId, setEditingId] = useState("");
   const [name, setName] = useState("");
   const [unit, setUnit] = useState("عدد");
+  const [initialQuantity, setInitialQuantity] = useState("");
   const [note, setNote] = useState("");
   const [isActive, setIsActive] = useState(true);
 
@@ -64,6 +65,7 @@ export function WarehouseManager({
   const [movItemId, setMovItemId] = useState("");
   const [movDirection, setMovDirection] = useState<"in" | "out">("in");
   const [movQuantity, setMovQuantity] = useState("");
+  const [movUnit, setMovUnit] = useState("عدد");
   const [movDate, setMovDate] = useState(today);
   const [movNote, setMovNote] = useState("");
 
@@ -135,9 +137,11 @@ export function WarehouseManager({
     setEditingId("");
     setName("");
     setUnit("عدد");
+    setInitialQuantity("");
     setNote("");
     setIsActive(true);
     setMovItemId("");
+    setMovUnit("عدد");
     setLinkItemId("");
     setLinkRows({});
     setQItem("");
@@ -149,6 +153,7 @@ export function WarehouseManager({
     setEditingId(item.id);
     setName(item.name);
     setUnit(item.unit);
+    setInitialQuantity("");
     setNote(item.note);
     setIsActive(item.isActive);
     setError(null);
@@ -159,6 +164,7 @@ export function WarehouseManager({
     setEditingId("");
     setName("");
     setUnit("عدد");
+    setInitialQuantity("");
     setNote("");
     setIsActive(true);
   };
@@ -174,7 +180,7 @@ export function WarehouseManager({
         {
           method: editingId ? "PATCH" : "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ storage, name, unit, note, isActive }),
+          body: JSON.stringify({ storage, name, unit, note, isActive, initialQuantity }),
         },
       );
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -229,6 +235,7 @@ export function WarehouseManager({
           itemId: movItemId,
           direction: movDirection,
           quantity: movQuantity,
+          unit: movUnit,
           occurredAt: movDate,
           note: movNote,
         }),
@@ -394,12 +401,31 @@ export function WarehouseManager({
             </div>
             <div className="field">
               <label htmlFor="w-unit" className="label">واحد</label>
-              <input
+              <select
                 id="w-unit"
                 value={unit}
                 onChange={(event) => setUnit(event.target.value)}
+                className="select"
+              >
+                <option value="عدد">عدد</option>
+                <option value="گرم">گرم</option>
+                <option value="کیلوگرم">کیلوگرم</option>
+                <option value="بسته">بسته</option>
+                {!["عدد", "گرم", "کیلوگرم", "بسته"].includes(unit) && (
+                  <option value={unit}>{unit}</option>
+                )}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="w-initial" className="label">مقدار اولیه</label>
+              <input
+                id="w-initial"
+                value={initialQuantity}
+                onChange={(event) => setInitialQuantity(event.target.value)}
                 className="input"
-                placeholder="عدد، کیلوگرم، بسته…"
+                dir="ltr"
+                inputMode="decimal"
+                placeholder="مثلاً ۱۵۰"
               />
             </div>
             <div className="field">
@@ -441,7 +467,12 @@ export function WarehouseManager({
               <select
                 id="m-item"
                 value={movItemId}
-                onChange={(event) => setMovItemId(event.target.value)}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setMovItemId(next);
+                  const found = storageItems.find((item) => item.id === next);
+                  if (found) setMovUnit(found.unit);
+                }}
                 className="select"
                 required
               >
@@ -478,6 +509,33 @@ export function WarehouseManager({
                 required
               />
             </div>
+            <div className="field">
+              <label htmlFor="m-unit" className="label">واحد</label>
+              <input
+                id="m-unit"
+                value={movUnit}
+                onChange={(event) => setMovUnit(event.target.value)}
+                className="input"
+                placeholder="عدد، گرم، کیلوگرم…"
+              />
+            </div>
+            {movItemId && (
+              <div className="field sm:col-span-2">
+                <span className="label">موجودی فعلی</span>
+                <p className="rounded-xl border border-plum/10 bg-white px-3 py-2 text-[0.85rem] font-semibold text-plum-deep">
+                  {formatQuantity(storageItems.find((item) => item.id === movItemId)?.stock ?? 0)}{" "}
+                  {movUnit}
+                </p>
+                <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+                  باقیمانده پس از ثبت:{" "}
+                  {formatQuantity(
+                    (storageItems.find((item) => item.id === movItemId)?.stock ?? 0) +
+                      (movDirection === "in" ? (Number(movQuantity) || 0) : -(Number(movQuantity) || 0)),
+                  )}{" "}
+                  {movUnit}
+                </p>
+              </div>
+            )}
             <div className="field">
               <label htmlFor="m-date" className="label">تاریخ</label>
               <JalaliDatePicker id="m-date" value={movDate} onChange={setMovDate} />

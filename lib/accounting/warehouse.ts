@@ -252,37 +252,54 @@ export async function createWarehouseItem(
   actor?: Actor,
 ): Promise<WarehouseResult<WarehouseItem>> {
   const db = await getDb();
-  const itemsTable = TABLES[input.storage].items;
-  const existing = await db
-    .prepare(`SELECT id FROM ${itemsTable} WHERE name = ? LIMIT 1`)
-    .bind(input.name)
-    .first<{ id: string }>();
-  if (existing) {
-    return { ok: false, error: "کالایی با این نام در این انبار ثبت شده است.", status: 409 };
-  }
-  const id = crypto.randomUUID();
-  const now = new Date().toISOString();
-  await db
-    .prepare(
-      `INSERT INTO ${itemsTable}
-         (id, name, unit, note, is_active, created_by, created_by_name, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      id,
-      input.name,
-      input.unit,
-      input.note,
-      input.isActive ? 1 : 0,
-      actor?.id ?? "",
-      actor?.name ?? "",
-      now,
-      now,
-    )
-    .run();
-  const item = (await listWarehouseItems()).find((row) => row.id === id);
-  if (!item) throw new Error("کالای انبار ثبت شد اما بازیابی نشد.");
-  return { ok: true, value: item };
+  return db.withTransaction(async (tx) => {
+    const itemsTable = TABLES[input.storage].items;
+    const existing = await tx
+      .prepare(`SELECT id FROM ${itemsTable} WHERE name = ? LIMIT 1`)
+      .bind(input.name)
+      .first<{ id: string }>();
+    if (existing) {
+      return { ok: false, error: "کالایی با این نام در این انبار ثبت شده است.", status: 409 };
+    }
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    await tx
+      .prepare(
+        `INSERT INTO ${itemsTable}
+           (id, name, unit, note, is_active, created_by, created_by_name, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        input.name,
+        input.unit,
+        input.note,
+        input.isActive ? 1 : 0,
+        actor?.id ?? "",
+        actor?.name ?? "",
+        now,
+        now,
+      )
+      .run();
+    if (input.initialQuantity > 0) {
+      await recordStockMovementOn(
+        tx,
+        {
+          itemId: id,
+          direction: "in",
+          quantity: input.initialQuantity,
+          unit: input.unit,
+          kind: "manual_in",
+          occurredAt: todayIso(),
+          note: "موجودی اولیه",
+        },
+        actor,
+      );
+    }
+    const item = (await listWarehouseItems()).find((row) => row.id === id);
+    if (!item) throw new Error("کالای انبار ثبت شد اما بازیابی نشد.");
+    return { ok: true, value: item };
+  });
 }
 
 export async function updateWarehouseItem(
@@ -332,10 +349,11 @@ export interface StockMovementRow {
   itemId: string;
   direction: WarehouseDirection;
   quantity: number;
+  unit?: string;
   kind: WarehouseMovementKind;
   occurredAt: string;
   note: string;
-  refType?: "" | "invoice" | "expense";
+  refType?: "" | "invoice" | "expense" | "order";
   refId?: string;
   refLabel?: string;
   reversesId?: string;
@@ -382,7 +400,7 @@ export async function recordStockMovementOn(
       item.name,
       input.direction,
       quantity,
-      item.unit || "عدد",
+      input.unit || item.unit || "عدد",
       input.kind,
       input.occurredAt || todayIso(),
       input.note ?? "",
@@ -415,6 +433,7 @@ export async function createManualMovement(
         itemId: input.itemId,
         direction: input.direction,
         quantity: input.quantity,
+        unit: input.unit,
         kind: input.direction === "in" ? "manual_in" : "manual_out",
         occurredAt: input.occurredAt,
         note: input.note,
@@ -726,6 +745,113 @@ export async function warehouseItemExistsOn(
 ): Promise<boolean> {
   if (!itemId) return false;
   return (await findItemStorage(tx, itemId)) !== null;
+}
+
+/**
+ * Takes items out of stock for a registered order.
+ */
+export async function applyOrderStockOn(
+  tx: MySqlDatabase,
+  params: {
+    orderId: string;
+    orderNumber: number;
+    issueDate: string;
+    items: { productId?: string | null; title: string; quantity: number }[];
+  },
+  actor?: Actor,
+): Promise<void> {
+  const productIds = [
+    ...new Set(
+      params.items
+        .map((item) => item.productId)
+        .filter((value): value is string => typeof value === "string" && value.length > 0),
+    ),
+  ];
+  if (productIds.length === 0) return;
+
+  const placeholders = productIds.map(() => "?").join(", ");
+  const links: { item_id: string; product_id: string; qty_per_unit: number }[] = [];
+  for (const storage of STORAGES) {
+    const { results } = await tx
+      .prepare(
+        `SELECT item_id, product_id, qty_per_unit FROM ${TABLES[storage].links}
+          WHERE product_id IN (${placeholders})
+          ORDER BY item_id ASC`,
+      )
+      .bind(...productIds)
+      .all<{ item_id: string; product_id: string; qty_per_unit: number }>();
+    links.push(...results);
+  }
+  if (links.length === 0) return;
+
+  for (const item of params.items) {
+    if (!item.productId) continue;
+    const itemLinks = links.filter((link) => link.product_id === item.productId);
+    for (const link of itemLinks) {
+      const quantity = Number(item.quantity) * Number(link.qty_per_unit);
+      if (!(quantity > 0)) continue;
+      await recordStockMovementOn(
+        tx,
+        {
+          itemId: link.item_id,
+          direction: "out",
+          quantity,
+          kind: "sale",
+          occurredAt: params.issueDate,
+          note: `سفارش: ${item.title}`,
+          refType: "order",
+          refId: params.orderId,
+          refLabel: `سفارش شماره ${params.orderNumber}`,
+        },
+        actor,
+      );
+    }
+  }
+}
+
+/** Puts back what `applyOrderStockOn` took out. */
+export async function restoreOrderStockOn(
+  tx: MySqlDatabase,
+  params: { orderId: string; label: string },
+  actor?: Actor,
+): Promise<void> {
+  const sales: { id: string; item_id: string; quantity: number; unit: string; note: string }[] = [];
+  for (const storage of STORAGES) {
+    const table = TABLES[storage].movements;
+    const { results } = await tx
+      .prepare(
+        `SELECT m.id, m.item_id, m.quantity, m.unit, m.note
+           FROM ${table} m
+          WHERE m.ref_type = 'order' AND m.ref_id = ? AND m.kind = 'sale'
+            AND NOT EXISTS (
+              SELECT 1 FROM ${table} r WHERE r.reverses_id = m.id
+            )`,
+      )
+      .bind(params.orderId)
+      .all<{ id: string; item_id: string; quantity: number; unit: string; note: string }>();
+    sales.push(...results);
+  }
+  if (sales.length === 0) return;
+
+  for (const sale of sales) {
+    await recordStockMovementOn(
+      tx,
+      {
+        itemId: sale.item_id,
+        direction: "in",
+        quantity: Number(sale.quantity),
+        unit: sale.unit,
+        kind: "sale_return",
+        occurredAt: todayIso(),
+        note: `برگشت کالا — ${params.label}`,
+        refType: "order",
+        refId: params.orderId,
+        refLabel: params.label,
+        reversesId: sale.id,
+      },
+      actor,
+    );
+  }
 }
 
 export { TxAbort };

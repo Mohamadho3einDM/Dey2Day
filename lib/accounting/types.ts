@@ -129,6 +129,8 @@ export interface InvoiceInput {
   paid: number;
   /** Add the customer's open balance to what this invoice settles. */
   carryPrevious: boolean;
+  /** Skip stock deduction; used when the order already took stock. */
+  skipStock?: boolean;
   method: PaymentMethod;
   /** Defined source card that received the deposit; empty when none. */
   sourceCardId: string;
@@ -375,6 +377,8 @@ export interface WarehouseItemInput {
   unit: string;
   note: string;
   isActive: boolean;
+  /** Initial stock to record as a manual entry when the item is created. */
+  initialQuantity: number;
 }
 
 /** One row of the stock ledger: an incoming or outgoing movement. */
@@ -390,7 +394,7 @@ export interface WarehouseMovement {
   /** Business day of the movement (YYYY-MM-DD). */
   occurredAt: string;
   note: string;
-  refType: "" | "invoice" | "expense";
+  refType: "" | "invoice" | "expense" | "order";
   refId: string;
   refLabel: string;
   createdByName: string;
@@ -402,6 +406,7 @@ export interface WarehouseMovementInput {
   itemId: string;
   direction: WarehouseDirection;
   quantity: number;
+  unit: string;
   occurredAt: string;
   note: string;
 }

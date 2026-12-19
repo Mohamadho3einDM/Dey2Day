@@ -378,8 +378,9 @@ async function createInvoiceTx(
       ...itemStatements(tx, id, input),
     ]);
 
-    // A final invoice takes its linked warehouse items out of stock.
-    if (status === "issued") {
+    // A final invoice takes its linked warehouse items out of stock, unless
+    // the order already took them (skipStock).
+    if (status === "issued" && !input.skipStock) {
       await applyInvoiceStockOn(
         tx,
         {
@@ -569,7 +570,7 @@ export async function updateDraftInvoice(
     ]);
 
     // A draft never touched stock; when it becomes final, stock goes out now.
-    if (input.status === "issued") {
+    if (input.status === "issued" && !input.skipStock) {
       await applyInvoiceStockOn(
         tx,
         {

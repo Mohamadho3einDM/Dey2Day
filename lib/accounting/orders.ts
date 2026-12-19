@@ -3,6 +3,7 @@ import { TxAbort } from "@/lib/mysql";
 import type { Actor } from "../permissions";
 import { escapeLike } from "../sql-safety";
 import { createInvoiceOn } from "./invoices";
+import { applyOrderStockOn, restoreOrderStockOn } from "./warehouse";
 import { nextSequenceNumber } from "./schema";
 import type {
   CakeOrder,
@@ -244,6 +245,17 @@ export async function createOrder(
       )
       .run();
 
+    await applyOrderStockOn(
+      tx,
+      {
+        orderId: id,
+        orderNumber: number,
+        issueDate: todayIso(),
+        items: input.items,
+      },
+      actor,
+    );
+
     const row = await tx
       .prepare(`${SELECT_ORDERS} WHERE o.id = ?`)
       .bind(id)
@@ -260,10 +272,18 @@ export async function updateOrderStatus(
   const db = await getDb();
   return db.withTransaction(async (tx) => {
     const row = await tx
-      .prepare("SELECT id FROM orders WHERE id = ? FOR UPDATE")
+      .prepare("SELECT id, status, number FROM orders WHERE id = ? FOR UPDATE")
       .bind(id)
-      .first<{ id: string }>();
+      .first<{ id: string; status: string; number: number }>();
     if (!row) return null;
+
+    if (status === "canceled" && row.status !== "canceled") {
+      await restoreOrderStockOn(
+        tx,
+        { orderId: id, label: `لغو سفارش شماره ${row.number}` },
+        undefined,
+      );
+    }
 
     await tx
       .prepare("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?")
@@ -280,8 +300,20 @@ export async function updateOrderStatus(
 
 export async function deleteOrder(id: string): Promise<boolean> {
   const db = await getDb();
-  const result = await db.prepare("DELETE FROM orders WHERE id = ?").bind(id).run();
-  return Number(result.meta.changes ?? 0) > 0;
+  return db.withTransaction(async (tx) => {
+    const row = await tx
+      .prepare("SELECT id, number FROM orders WHERE id = ? FOR UPDATE")
+      .bind(id)
+      .first<{ id: string; number: number }>();
+    if (!row) return false;
+    await restoreOrderStockOn(
+      tx,
+      { orderId: id, label: `حذف سفارش شماره ${row.number}` },
+      undefined,
+    );
+    const result = await tx.prepare("DELETE FROM orders WHERE id = ?").bind(id).run();
+    return Number(result.meta.changes ?? 0) > 0;
+  });
 }
 
 export type OrderConversion =
@@ -346,6 +378,7 @@ export async function convertOrderToInvoice(
       },
       transfer: { transferCard: "", transferTracking: "" },
       status: "issued",
+      skipStock: true,
       items: order.items.map((item) => ({
         productId: item.productId,
         title: item.title,
