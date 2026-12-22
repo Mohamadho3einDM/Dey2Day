@@ -46,9 +46,9 @@ export function ProductGallery({ items, title, locale = "fa" }: ProductGalleryPr
 
   return (
     <div>
-      <div className="relative aspect-4/3 overflow-hidden rounded-[32px] border border-plum/10 bg-plum-night shadow-[var(--shadow-soft)]">
+      <div className="relative overflow-hidden rounded-[32px] border border-plum/10 bg-plum-night shadow-[var(--shadow-soft)]">
         {embed ? (
-          <div className="h-full w-full bg-plum-night">
+          <div className="aspect-video w-full bg-plum-night">
             {embed.kind === "iframe" && (
               <iframe
                 sandbox="allow-scripts allow-same-origin allow-presentation"
@@ -80,14 +80,16 @@ export function ProductGallery({ items, title, locale = "fa" }: ProductGalleryPr
             )}
           </div>
         ) : (
-          <Tilt className="h-full w-full rounded-[32px]" max={7} scale={1.01}>
+          <Tilt className="block w-full rounded-[32px]" max={7} scale={1.01}>
             <Image
               src={current.url}
               alt={t(locale, "gallery.imageAlt", { title, n: safeIndex + 1 })}
-              fill
+              width={0}
+              height={0}
               sizes="(max-width: 768px) 100vw, 60vw"
               priority={safeIndex === 0}
-              className="object-contain"
+              style={{ width: "100%", height: "auto" }}
+              className="block rounded-[32px]"
             />
           </Tilt>
         )}
