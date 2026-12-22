@@ -46,7 +46,7 @@ export function ProductGallery({ items, title, locale = "fa" }: ProductGalleryPr
 
   return (
     <div>
-      <div className="relative overflow-hidden rounded-[32px] border border-plum/10 bg-plum-night shadow-[var(--shadow-soft)]">
+      <div className="relative mx-auto max-w-md overflow-hidden rounded-[32px] border border-plum/10 bg-plum-night shadow-[var(--shadow-soft)]">
         {embed ? (
           <div className="aspect-video w-full bg-plum-night">
             {embed.kind === "iframe" && (
