@@ -87,7 +87,7 @@ export function ProductGallery({ items, title, locale = "fa" }: ProductGalleryPr
               fill
               sizes="(max-width: 768px) 100vw, 60vw"
               priority={safeIndex === 0}
-              className="object-cover"
+              className="object-contain"
             />
           </Tilt>
         )}
