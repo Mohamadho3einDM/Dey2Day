@@ -5,15 +5,17 @@ import { BrandWordmark } from "@/components/brand-wordmark";
 import { HeroShowcase } from "@/components/hero-showcase";
 import { PartyPacks } from "@/components/party-packs";
 import { Testimonials } from "@/components/testimonials";
+import { LatestJournal } from "@/components/latest-journal";
 import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
-import { faqJsonLd, JsonLd, websiteJsonLd } from "@/components/structured-data";
+import { faqJsonLd, JsonLd, websiteJsonLd, journalItemListJsonLd } from "@/components/structured-data";
 import { Tilt } from "@/components/tilt";
 import { formatNumber } from "@/lib/format";
 import { localizeSettings, localePath, t } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/i18n/category-label";
 import { getLocale } from "@/lib/locale";
 import { getArchiveStats, getCategories, listProducts } from "@/lib/products";
+import { listJournalPosts } from "@/lib/journal";
 import { getSettings } from "@/lib/settings";
 import { getHomeStats } from "@/lib/home-stats";
 import { parseHeroSlides } from "@/lib/site-settings";
@@ -62,6 +64,7 @@ export default async function HomePage() {
   const featured = active.filter((product) => product.isFeatured).slice(0, 3);
   const showcase = featured.length > 0 ? featured : active.slice(0, 3);
   const archived = await listProducts({ status: "archived", limit: 2 });
+  const latestJournal = (await listJournalPosts()).slice(0, 3);
   const categories = await getCategories();
   const stats = await getArchiveStats();
   const settings = localizeSettings(await getSettings(), locale);
@@ -73,11 +76,13 @@ export default async function HomePage() {
     .filter(Boolean);
 
   const faq = faqJsonLd(settings);
+  const journalLd = latestJournal.length > 0 ? journalItemListJsonLd(latestJournal, locale, "/journal") : null;
 
   return (
     <>
       <JsonLd data={websiteJsonLd(settings.brandName, settings.aboutShort)} />
       {faq && <JsonLd data={faq} />}
+      {journalLd && <JsonLd data={journalLd} />}
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="hero-glow pointer-events-none absolute inset-0" />
@@ -389,6 +394,9 @@ export default async function HomePage() {
           </Reveal>
         </section>
       )}
+
+      {/* Latest journal */}
+      <LatestJournal locale={locale} posts={latestJournal} />
 
       {/* Testimonials */}
       <Testimonials locale={locale} settings={settings} />
