@@ -101,6 +101,45 @@ export const DEFAULT_FAQ_ITEMS: FaqItem[] = [
   },
 ];
 
+export interface Testimonial {
+  /** Customer name shown under the quote. */
+  name: string;
+  /** Short role or city, e.g. «مشتری ثابت» or «تنکابن». */
+  role: string;
+  /** The quote text. */
+  text: string;
+  /** Star rating from 1 to 5. */
+  rating: number;
+  /** Optional avatar image URL. */
+  avatar: string;
+}
+
+export const MAX_TESTIMONIALS = 12;
+
+export const DEFAULT_TESTIMONIALS: Testimonial[] = [
+  {
+    name: "مریم رضایی",
+    role: "مشتری ثابت — تنکابن",
+    text: "کیک بنفشهٔ دی همیشه برای مهمانی‌های ما رزرو می‌شود؛ عطر بادام و کرم بنفشه‌اش واقعاً خاص است.",
+    rating: 5,
+    avatar: "",
+  },
+  {
+    name: "علی محمدی",
+    role: "مشتری عمده — مازندران",
+    text: "پک‌های مجالس با بسته‌بندی تمیز و به‌موقع می‌رسند؛ همکاری با قنادی دی برای مراسم‌ها بی‌دردسر است.",
+    rating: 5,
+    avatar: "",
+  },
+  {
+    name: "سارا کریمی",
+    role: "مشتری — تهران",
+    text: "نان‌های صبحگاهی تازه و خوش‌طعم‌اند؛ از وقتی با دی آشنا شدم، نان صبحگاهی را جای دیگری نمی‌گیرم.",
+    rating: 4,
+    avatar: "",
+  },
+];
+
 export interface SiteContact {
   name: string;
   phone: string;
@@ -277,6 +316,14 @@ export interface SiteSettings {
   pinterest: string;
   /** JSON list of «سوالات متداول» entries; see FaqItem. */
   faqItems: string;
+  /** JSON list of customer testimonials; see Testimonial. */
+  testimonials: string;
+  /** Eyebrow above the testimonials section. */
+  testimonialsEyebrow: string;
+  /** Title of the testimonials section. */
+  testimonialsTitle: string;
+  /** Description under the testimonials title. */
+  testimonialsDesc: string;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -323,6 +370,11 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   eitaa: "",
   pinterest: "",
   faqItems: JSON.stringify(DEFAULT_FAQ_ITEMS),
+  testimonials: JSON.stringify(DEFAULT_TESTIMONIALS),
+  testimonialsEyebrow: "Voices of Dey",
+  testimonialsTitle: "آنچه مشتریان ما می‌گویند",
+  testimonialsDesc:
+    "تجربهٔ واقعی مشتریان قنادی دی؛ از کیک‌های جشن تا نان‌های صبحگاهی.",
 };
 
 export interface SettingsField {
@@ -330,7 +382,7 @@ export interface SettingsField {
   label: string;
   hint?: string;
   placeholder?: string;
-  kind?: "text" | "textarea" | "hero-slides" | "image" | "packs" | "season" | "faq" | "contacts" | "emails";
+  kind?: "text" | "textarea" | "hero-slides" | "image" | "packs" | "season" | "faq" | "contacts" | "emails" | "testimonials";
   ltr?: boolean;
   max: number;
 }
@@ -577,6 +629,42 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     ],
   },
   {
+    id: "testimonials",
+    title: "نظرات مشتریان",
+    description:
+      "نظرات و امتیازهای مشتریان که در بخش «نظرات مشتریان» صفحهٔ اصلی نمایش داده می‌شوند. هر نظر یک نام، یک نقش یا شهر، متن نظر، امتیاز ۱ تا ۵ و یک عکس اختیاری دارد.",
+    fields: [
+      {
+        key: "testimonialsEyebrow",
+        label: "خط کوچک بالای عنوان",
+        hint: "خالی بگذارید تا حذف شود.",
+        placeholder: "Voices of Dey",
+        ltr: true,
+        max: 40,
+      },
+      {
+        key: "testimonialsTitle",
+        label: "عنوان بخش",
+        placeholder: "آنچه مشتریان ما می‌گویند",
+        max: 80,
+      },
+      {
+        key: "testimonialsDesc",
+        label: "متن توضیح زیر عنوان",
+        hint: "خالی بگذارید تا حذف شود.",
+        kind: "textarea",
+        max: 300,
+      },
+      {
+        key: "testimonials",
+        label: "فهرست نظرات مشتریان",
+        hint: "هر نظر یک نام، یک نقش یا شهر، متن نظر، امتیاز و یک عکس اختیاری دارد. حداکثر ۱۲ نظر نمایش داده می‌شود.",
+        kind: "testimonials",
+        max: 12000,
+      },
+    ],
+  },
+  {
     id: "contact",
     title: "اطلاعات تماس",
     description: "شماره‌های تماس و واتساپ، ایمیل‌ها، آدرس بیکری و ساعات کاری؛ همهٔ این‌ها در فوتر و دکمه‌های تماس و واتساپ سایت دیده می‌شوند و از همینجا قابل تغییرند.",
@@ -718,6 +806,10 @@ export function validateSettings(raw: unknown): SettingsValidation {
   const faq = normalizeFaqItems(value.faqItems);
   if (!faq.ok) return { ok: false, error: faq.error };
   value.faqItems = serializeFaqItems(faq.items);
+
+  const testimonials = normalizeTestimonials(value.testimonials);
+  if (!testimonials.ok) return { ok: false, error: testimonials.error };
+  value.testimonials = serializeTestimonials(testimonials.items);
 
   const contacts = normalizeContacts(value.contacts);
   if (!contacts.ok) return { ok: false, error: contacts.error };
@@ -936,4 +1028,63 @@ export function normalizeFaqItems(
 export function parseFaqItems(raw: string): FaqItem[] {
   const result = normalizeFaqItems(raw);
   return result.ok ? result.items : copyDefaultFaqItems();
+}
+
+function copyDefaultTestimonials(): Testimonial[] {
+  return DEFAULT_TESTIMONIALS.map((item) => ({ ...item }));
+}
+
+export function serializeTestimonials(items: Testimonial[]): string {
+  return JSON.stringify(items);
+}
+
+/** Validates the stored testimonial list, dropping blank rows and filling defaults. */
+export function normalizeTestimonials(
+  raw: string,
+): { ok: true; items: Testimonial[] } | { ok: false; error: string } {
+  const text = raw.trim();
+  if (!text) return { ok: true, items: copyDefaultTestimonials() };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "فهرست نظرات مشتریان معتبر نیست." };
+  }
+
+  if (!Array.isArray(parsed)) {
+    return { ok: false, error: "فهرست نظرات مشتریان معتبر نیست." };
+  }
+
+  const items: Testimonial[] = [];
+  for (const entry of parsed) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    const name = (typeof item.name === "string" ? item.name.trim() : "").slice(0, 80);
+    const role = (typeof item.role === "string" ? item.role.trim() : "").slice(0, 120);
+    const textValue = (typeof item.text === "string" ? item.text.trim() : "").slice(0, 600);
+    const avatar = (typeof item.avatar === "string" ? item.avatar.trim() : "").slice(0, 500);
+    let rating = typeof item.rating === "number" ? item.rating : Number(item.rating);
+    if (!Number.isFinite(rating)) rating = 5;
+    rating = Math.min(5, Math.max(1, Math.round(rating)));
+    if (avatar && !HERO_IMAGE_URL.test(avatar)) {
+      return { ok: false, error: "نشانی تصویر نظر باید با https:// یا / شروع شود." };
+    }
+    if (!name && !textValue) continue;
+    items.push({ name, role, text: textValue, rating, avatar });
+    if (items.length > MAX_TESTIMONIALS) {
+      return {
+        ok: false,
+        error: `حداکثر ${MAX_TESTIMONIALS} نظر مشتری مجاز است.`,
+      };
+    }
+  }
+
+  return { ok: true, items: items.length > 0 ? items : copyDefaultTestimonials() };
+}
+
+/** Reads a stored testimonial list for rendering; never throws and always returns items. */
+export function parseTestimonials(raw: string): Testimonial[] {
+  const result = normalizeTestimonials(raw);
+  return result.ok ? result.items : copyDefaultTestimonials();
 }

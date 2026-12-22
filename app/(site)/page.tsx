@@ -4,6 +4,7 @@ import Image from "next/image";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { HeroShowcase } from "@/components/hero-showcase";
 import { PartyPacks } from "@/components/party-packs";
+import { Testimonials } from "@/components/testimonials";
 import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
 import { faqJsonLd, JsonLd, websiteJsonLd } from "@/components/structured-data";
@@ -388,6 +389,9 @@ export default async function HomePage() {
           </Reveal>
         </section>
       )}
+
+      {/* Testimonials */}
+      <Testimonials locale={locale} settings={settings} />
 
       {/* Closing CTA */}
       <section className="wrap pb-6">

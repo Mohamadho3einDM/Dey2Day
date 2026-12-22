@@ -13,6 +13,7 @@ import { HeroSlidesField } from "./hero-slides-field";
 import { ImageField } from "./image-field";
 import { PackItemsField } from "./pack-items-field";
 import { SeasonPicker } from "./season-picker";
+import { TestimonialsField } from "./testimonials-field";
 
 interface SettingsFormProps {
   initial: SiteSettings;
@@ -82,7 +83,8 @@ export function SettingsForm({ initial }: SettingsFormProps) {
                 field.kind === "packs" ||
                 field.kind === "faq" ||
                 field.kind === "contacts" ||
-                field.kind === "emails"
+                field.kind === "emails" ||
+                field.kind === "testimonials"
               ) {
                 return (
                   <div key={field.key} className="field sm:col-span-2">
@@ -115,6 +117,11 @@ export function SettingsForm({ initial }: SettingsFormProps) {
                       />
                     ) : field.kind === "emails" ? (
                       <EmailsField
+                        value={values[field.key]}
+                        onChange={(value) => update(field.key, value)}
+                      />
+                    ) : field.kind === "testimonials" ? (
+                      <TestimonialsField
                         value={values[field.key]}
                         onChange={(value) => update(field.key, value)}
                       />
