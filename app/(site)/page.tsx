@@ -5,6 +5,7 @@ import { BrandWordmark } from "@/components/brand-wordmark";
 import { HeroShowcase } from "@/components/hero-showcase";
 import { PartyPacks } from "@/components/party-packs";
 import { Testimonials } from "@/components/testimonials";
+import { AnimatedCounters } from "@/components/animated-counters";
 import { LatestJournal } from "@/components/latest-journal";
 import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
@@ -394,6 +395,9 @@ export default async function HomePage() {
           </Reveal>
         </section>
       )}
+
+      {/* Animated counters */}
+      <AnimatedCounters locale={locale} total={stats.total} categories={categories.length} archived={stats.archived} />
 
       {/* Latest journal */}
       <LatestJournal locale={locale} posts={latestJournal} />
