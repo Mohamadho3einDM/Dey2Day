@@ -6,16 +6,17 @@ import { HeroShowcase } from "@/components/hero-showcase";
 import { PartyPacks } from "@/components/party-packs";
 import { Testimonials } from "@/components/testimonials";
 import { AnimatedCounters } from "@/components/animated-counters";
+import { BestSellers } from "@/components/best-sellers";
 import { LatestJournal } from "@/components/latest-journal";
 import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
-import { faqJsonLd, JsonLd, websiteJsonLd, journalItemListJsonLd } from "@/components/structured-data";
+import { faqJsonLd, JsonLd, websiteJsonLd, journalItemListJsonLd, itemListJsonLd } from "@/components/structured-data";
 import { Tilt } from "@/components/tilt";
 import { formatNumber } from "@/lib/format";
 import { localizeSettings, localePath, t } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/i18n/category-label";
 import { getLocale } from "@/lib/locale";
-import { getArchiveStats, getCategories, listProducts } from "@/lib/products";
+import { getArchiveStats, getBestSellers, getCategories, listProducts } from "@/lib/products";
 import { listJournalPosts } from "@/lib/journal";
 import { getSettings } from "@/lib/settings";
 import { getHomeStats } from "@/lib/home-stats";
@@ -66,6 +67,7 @@ export default async function HomePage() {
   const showcase = featured.length > 0 ? featured : active.slice(0, 3);
   const archived = await listProducts({ status: "archived", limit: 2 });
   const latestJournal = (await listJournalPosts()).slice(0, 3);
+  const bestSellers = await getBestSellers(6);
   const categories = await getCategories();
   const stats = await getArchiveStats();
   const settings = localizeSettings(await getSettings(), locale);
@@ -78,12 +80,14 @@ export default async function HomePage() {
 
   const faq = faqJsonLd(settings);
   const journalLd = latestJournal.length > 0 ? journalItemListJsonLd(latestJournal, locale, "/journal") : null;
+  const bestSellersLd = bestSellers.length > 0 ? itemListJsonLd(bestSellers, locale, "/catalog") : null;
 
   return (
     <>
       <JsonLd data={websiteJsonLd(settings.brandName, settings.aboutShort)} />
       {faq && <JsonLd data={faq} />}
       {journalLd && <JsonLd data={journalLd} />}
+      {bestSellersLd && <JsonLd data={bestSellersLd} />}
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="hero-glow pointer-events-none absolute inset-0" />
@@ -184,6 +188,9 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* Best sellers */}
+      <BestSellers locale={locale} products={bestSellers} />
 
       {/* Categories */}
       <section className="wrap py-14 md:py-20">

@@ -162,6 +162,41 @@ export async function listProducts(filters: ProductFilters = {}): Promise<Produc
   return results.map((row) => mapProduct(row, media.get(row.id) ?? []));
 }
 
+/**
+ * Active products ranked by units sold in orders. Products with no orders
+ * fill the rest of the row, so the section always stays full.
+ */
+export async function getBestSellers(limit = 6): Promise<Product[]> {
+  const db = await getDb();
+  const { results } = await db
+    .prepare("SELECT items FROM orders WHERE status <> 'canceled'")
+    .all<{ items: string | null }>();
+
+  const sold = new Map<string, number>();
+  for (const row of results) {
+    if (!row.items) continue;
+    try {
+      const parsed: unknown = JSON.parse(row.items);
+      if (!Array.isArray(parsed)) continue;
+      for (const entry of parsed) {
+        if (!entry || typeof entry !== "object") continue;
+        const item = entry as Record<string, unknown>;
+        const productId = typeof item.productId === "string" ? item.productId : "";
+        if (!productId) continue;
+        const quantity = Number(item.quantity) || 0;
+        sold.set(productId, (sold.get(productId) ?? 0) + quantity);
+      }
+    } catch {
+      // A broken line must not break the home page.
+    }
+  }
+
+  const active = await listProducts({ status: "active" });
+  return [...active]
+    .sort((a, b) => (sold.get(b.id) ?? 0) - (sold.get(a.id) ?? 0))
+    .slice(0, limit);
+}
+
 export async function getProductBySlug(slug: string): Promise<Product | null> {
   return getProductBy("slug", slug, false);
 }
