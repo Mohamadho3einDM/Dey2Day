@@ -130,32 +130,12 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            <dl className="mt-11 grid max-w-md grid-cols-3 gap-5 border-t border-plum/10 pt-6">
-              <div>
-                <dt className="text-[0.7rem] leading-5 text-ink-soft">
-                  {t(locale, "home.statRecipes")}
-                </dt>
-                <dd className="mt-1 text-xl font-semibold text-plum-deep">
-                  {formatNumber(stats.total, locale)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[0.7rem] leading-5 text-ink-soft">
-                  {t(locale, "home.statCategories")}
-                </dt>
-                <dd className="mt-1 text-xl font-semibold text-plum-deep">
-                  {formatNumber(categories.length, locale)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[0.7rem] leading-5 text-ink-soft">
-                  {t(locale, "home.statArchived")}
-                </dt>
-                <dd className="mt-1 text-xl font-semibold text-plum-deep">
-                  {formatNumber(stats.archived, locale)}
-                </dd>
-              </div>
-            </dl>
+            <AnimatedCounters
+              locale={locale}
+              total={stats.total}
+              categories={categories.length}
+              archived={stats.archived}
+            />
           </div>
 
           <HeroShowcase slides={heroSlides} locale={locale} />
@@ -395,9 +375,6 @@ export default async function HomePage() {
           </Reveal>
         </section>
       )}
-
-      {/* Animated counters */}
-      <AnimatedCounters locale={locale} total={stats.total} categories={categories.length} archived={stats.archived} />
 
       {/* Latest journal */}
       <LatestJournal locale={locale} posts={latestJournal} />
