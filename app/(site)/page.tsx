@@ -10,7 +10,7 @@ import { BestSellers } from "@/components/best-sellers";
 import { LatestJournal } from "@/components/latest-journal";
 import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
-import { breadcrumbJsonLd, faqJsonLd, JsonLd, websiteJsonLd, journalItemListJsonLd, itemListJsonLd } from "@/components/structured-data";
+import { faqJsonLd, JsonLd, websiteJsonLd, journalItemListJsonLd, itemListJsonLd } from "@/components/structured-data";
 import { Tilt } from "@/components/tilt";
 import { formatNumber } from "@/lib/format";
 import { localizeSettings, localePath, t } from "@/lib/i18n";
@@ -81,14 +81,10 @@ export default async function HomePage() {
   const faq = faqJsonLd(settings);
   const journalLd = latestJournal.length > 0 ? journalItemListJsonLd(latestJournal, locale, "/journal") : null;
   const bestSellersLd = bestSellers.length > 0 ? itemListJsonLd(bestSellers, locale, "/catalog") : null;
-  const breadcrumbLd = breadcrumbJsonLd([
-    { name: t(locale, "breadcrumb.home"), path: localePath(locale, "/") },
-  ]);
 
   return (
     <>
       <JsonLd data={websiteJsonLd(settings.brandName, settings.aboutShort)} />
-      <JsonLd data={breadcrumbLd} />
       {faq && <JsonLd data={faq} />}
       {journalLd && <JsonLd data={journalLd} />}
       {bestSellersLd && <JsonLd data={bestSellersLd} />}
