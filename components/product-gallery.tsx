@@ -88,6 +88,7 @@ export function ProductGallery({ items, title, locale = "fa" }: ProductGalleryPr
               height={0}
               sizes="(max-width: 768px) 100vw, 60vw"
               priority={safeIndex === 0}
+              fetchPriority={safeIndex === 0 ? "high" : undefined}
               style={{ width: "100%", height: "auto" }}
               className="block rounded-[32px]"
             />

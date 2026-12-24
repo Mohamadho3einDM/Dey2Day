@@ -112,6 +112,7 @@ export function PartyPackSlider({ packs, fallbackImage, locale = "fa" }: PartyPa
                   fill
                   sizes="(max-width: 640px) 86vw, (max-width: 1024px) 52vw, 32vw"
                   priority={packIndex === 0}
+                  fetchPriority={packIndex === 0 ? "high" : undefined}
                   className="object-cover transition duration-700 group-hover:scale-[1.04]"
                 />
                 <div

@@ -106,7 +106,12 @@ export default async function HomePage() {
             <p className="eyebrow">{settings.heroEyebrow}</p>
 
             <h1 className="mt-6 font-display text-[clamp(3.6rem,10vw,7.2rem)] leading-[0.88] tracking-[-0.03em] text-plum-deep">
-              <BrandWordmark />
+              <span className="relative inline-block">
+                <BrandWordmark />
+                <span className="pointer-events-none absolute bottom-full right-0 mb-2 text-[0.2em] font-semibold uppercase tracking-[0.34em] text-lilac" dir="ltr">
+                  Bakery
+                </span>
+              </span>
             </h1>
 
             <div className="mt-6 flex items-center gap-4">

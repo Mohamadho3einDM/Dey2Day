@@ -31,6 +31,7 @@ export function ProductCard({ product, eager = false, locale = "fa" }: ProductCa
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             priority={eager}
+            fetchPriority={eager ? "high" : undefined}
             className="object-cover transition duration-[900ms] ease-out group-hover:scale-[1.06]"
           />
         ) : (

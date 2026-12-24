@@ -42,6 +42,7 @@ export function HeroShowcase({ slides, locale = "fa" }: { slides: HeroSlide[]; l
               fill
               sizes="(max-width: 768px) 100vw, 420px"
               priority={slideIndex === 0}
+              fetchPriority={slideIndex === 0 ? "high" : undefined}
               className={`absolute inset-0 object-cover transition-opacity duration-[1400ms] ease-out ${
                 slideIndex === index ? "opacity-100" : "opacity-0"
               }`}

@@ -102,6 +102,7 @@ export default async function JournalPostPage({ params }: JournalPostPageProps) 
             sizes="(max-width: 768px) 100vw, 900px"
             className="object-cover"
             priority
+            fetchPriority="high"
           />
         </div>
 
