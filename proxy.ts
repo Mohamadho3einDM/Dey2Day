@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { SITE_URL } from "@/lib/site-url";
 
 /**
  * Security headers on every response.
@@ -84,10 +85,29 @@ function setSecurityHeaders(response: NextResponse, csp: string) {
   );
 }
 
+/**
+ * One site, one address. `dey2day.ir` is an alias of the same account and
+ * serves the same app, so every URL on it goes to the canonical host with
+ * a 301. That keeps search engines from indexing a second copy.
+ */
+const CANONICAL_HOST = new URL(SITE_URL).host.toLowerCase();
+const ALIAS_HOSTS = new Set(["dey2day.ir", "www.dey2day.ir"]);
+
+function requestHost(request: NextRequest): string {
+  const raw = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "";
+  return raw.split(",")[0].trim().split(":")[0].toLowerCase();
+}
+
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(randomUUID()).toString("base64");
   const csp = contentSecurityPolicy(nonce);
   const { pathname } = request.nextUrl;
+
+  const host = requestHost(request);
+  if (ALIAS_HOSTS.has(host) && host !== CANONICAL_HOST) {
+    const target = new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, `https://${CANONICAL_HOST}`);
+    return NextResponse.redirect(target, 301);
+  }
 
   // `/fa/...` is not a real URL: Persian lives at the root.
   if (pathname === "/fa" || pathname.startsWith("/fa/")) {
