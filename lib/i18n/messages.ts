@@ -29,8 +29,8 @@ const fa = {
   "footer.admin": "پنل مدیریت",
   "footer.rights": "© ۱۴۰۵ Dey2day — همهٔ حقوق برای {brand} محفوظ است.",
 
-  "home.metaTitle": "قنادی دی — آرشیو زندهٔ دستورها",
-  "home.metaDesc": "آرشیو زندهٔ قنادی دی: هر کیک و شیرینی با تاریخ پخت، مواد اولیه و داستانش؛ از دستورهای زنده تا آرشیوی‌ها.",
+  "home.metaTitle": "بیکری دی - تنکابن - کوکی و کیک",
+  "home.metaDesc": "بیکری دی در تنکابن: کیک، کوکی، نان و شیرینی دست‌ساز با تاریخ پخت، مواد اولیه و داستان هر دستور؛ از دستورهای زنده تا آرشیوی‌ها.",
   "notFound.title": "صفحه پیدا نشد",
   "notFound.desc": "صفحه‌ای که دنبالش بودید وجود ندارد یا جابه‌جا شده است.",
   "notFound.ctaCatalog": "رفتن به کاتالوگ",
@@ -311,8 +311,8 @@ const en: Record<MessageKey, string> = {
   "footer.admin": "Admin panel",
   "footer.rights": "© 2026 Dey2day — all rights reserved for {brand}.",
 
-  "home.metaTitle": "Dey Bakery — living recipe archive",
-  "home.metaDesc": "The living archive of Dey Bakery: every cake and pastry with its baking date, ingredients and story, from living recipes to the archive.",
+  "home.metaTitle": "Dey Bakery - Tonekabon - Cookies & Cakes",
+  "home.metaDesc": "Dey Bakery in Tonekabon: handmade cakes, cookies, bread and pastries with the baking date, ingredients and story of every recipe, from living recipes to the archive.",
   "notFound.title": "Page not found",
   "notFound.desc": "The page you are looking for does not exist or has moved.",
   "notFound.ctaCatalog": "Go to catalog",
@@ -590,8 +590,8 @@ const ar: Record<MessageKey, string> = {
   "footer.admin": "لوحة التحكم",
   "footer.rights": "© ٢٠٢٦ Dey2day — جميع الحقوق محفوظة لـ {brand}.",
 
-  "home.metaTitle": "حلويات دي — أرشيف الوصفات الحيّ",
-  "home.metaDesc": "الأرشيف الحيّ لحلويات دي: كل كيك وحلوى بتاريخ خبزه ومكوّناته وقصته، من الوصفات الحيّة إلى المؤرشفة.",
+  "home.metaTitle": "بيكري دي - تنكابن - كوكيز وكيك",
+  "home.metaDesc": "بيكري دي في تنكابن: كيك وكوكيز وخبز وحلويات مصنوعة يدويًّا بتاريخ الخبز والمكوّنات وقصة كل وصفة، من الوصفات الحيّة إلى المؤرشفة.",
   "notFound.title": "الصفحة غير موجودة",
   "notFound.desc": "الصفحة التي تبحث عنها غير موجودة أو تم نقلها.",
   "notFound.ctaCatalog": "الذهاب إلى الكتالوغ",
