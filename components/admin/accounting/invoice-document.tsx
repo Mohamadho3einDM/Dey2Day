@@ -99,6 +99,15 @@ export function InvoiceDocument({ invoice, template = DEFAULT_INVOICE_TEMPLATE }
           {invoice.status === "canceled" ? "لغوشده" : invoice.balance > 0 ? "دارای مانده" : "تسویه‌شده"}
         </span>
       </p>
+      {(invoice.deliveryDate || invoice.deliveryTime) && (
+        <p className="min-w-0 sm:col-span-2">
+          <span className="text-ink-soft">تحویل: </span>
+          <span className="text-ink">
+            {invoice.deliveryDate ? formatFaDate(invoice.deliveryDate) : "—"}
+            {invoice.deliveryTime ? ` — ساعت ${invoice.deliveryTime}` : ""}
+          </span>
+        </p>
+      )}
     </section>
   );
 
@@ -155,6 +164,17 @@ export function InvoiceDocument({ invoice, template = DEFAULT_INVOICE_TEMPLATE }
             <td className="break-words py-2.5 pe-2 text-ink">
               {item.title}
               <span className="text-[0.66rem] text-ink-soft/70"> ({item.unit})</span>
+              {(item.layers > 0 || item.flavor || item.weightGrams > 0) && (
+                <span className="block text-[0.66rem] text-ink-soft/70">
+                  {[
+                    item.layers > 0 ? `${faNumber(item.layers)} طبقه` : "",
+                    item.flavor,
+                    item.weightGrams > 0 ? `${faNumber(item.weightGrams)} گرم` : "",
+                  ]
+                    .filter(Boolean)
+                    .join("، ")}
+                </span>
+              )}
             </td>
             <td className="whitespace-nowrap py-2.5 text-ink-soft">
               {formatQuantity(item.quantity)}

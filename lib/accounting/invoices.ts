@@ -27,6 +27,8 @@ interface InvoiceRow {
   type: string | null;
   details: string | null;
   issue_date: string;
+  delivery_date: string | null;
+  delivery_time: string | null;
   note: string;
   subtotal: number;
   discount: number;
@@ -56,9 +58,13 @@ interface InvoiceItemRow {
   id: string;
   invoice_id: string;
   product_id: string | null;
+  category: string | null;
   title: string;
   unit: string;
   quantity: number;
+  layers: number | null;
+  flavor: string | null;
+  weight_grams: number | null;
   unit_price: number;
   discount: number;
   line_total: number;
@@ -89,9 +95,13 @@ function mapItem(row: InvoiceItemRow): InvoiceItem {
     id: row.id,
     invoiceId: row.invoice_id,
     productId: row.product_id,
+    category: row.category ?? "",
     title: row.title,
     unit: row.unit,
     quantity: Number(row.quantity),
+    layers: Number(row.layers ?? 0),
+    flavor: row.flavor ?? "",
+    weightGrams: Number(row.weight_grams ?? 0),
     unitPrice: Number(row.unit_price),
     discount: Number(row.discount),
     lineTotal: Number(row.line_total),
@@ -113,6 +123,8 @@ function mapInvoice(row: InvoiceRow, items: InvoiceItem[] = [], payments: Paymen
     customerCode: row.customer_code ?? "",
     customerPhone: row.customer_phone,
     issueDate: row.issue_date,
+    deliveryDate: row.delivery_date ?? "",
+    deliveryTime: row.delivery_time ?? "",
     note: row.note,
     subtotal: Number(row.subtotal),
     discount: Number(row.discount),
@@ -285,17 +297,21 @@ function itemStatements(
     db
       .prepare(
         `INSERT INTO invoice_items
-           (id, invoice_id, product_id, title, unit, quantity, unit_price, discount,
-            line_total, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, invoice_id, product_id, category, title, unit, quantity, layers, flavor,
+            weight_grams, unit_price, discount, line_total, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         crypto.randomUUID(),
         invoiceId,
         item.productId ?? null,
+        item.category ?? "",
         item.title,
         item.unit,
         item.quantity,
+        item.layers ?? 0,
+        item.flavor ?? "",
+        item.weightGrams ?? 0,
         item.unitPrice,
         item.discount,
         lines[index].lineTotal,
@@ -365,9 +381,10 @@ async function createInvoiceTx(
           `INSERT INTO invoices
              (id, number, customer_id, customer_name, customer_code, customer_phone,
               type, details,
-              issue_date, note, subtotal, discount, tax, total, previous_balance,
-              carry_previous, status, created_by, created_by_name, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              issue_date, delivery_date, delivery_time, note, subtotal, discount, tax, total,
+              previous_balance, carry_previous, status, created_by, created_by_name,
+              created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           id,
@@ -379,6 +396,8 @@ async function createInvoiceTx(
           type,
           serializeInvoiceDetails(details),
           input.issueDate,
+          input.deliveryDate ?? "",
+          input.deliveryTime ?? "",
           input.note,
           subtotal,
           input.discount,
@@ -562,7 +581,8 @@ export async function updateDraftInvoice(
       tx
         .prepare(
           `UPDATE invoices SET customer_id = ?, customer_name = ?, customer_code = ?,
-             customer_phone = ?, type = ?, details = ?, issue_date = ?, note = ?,
+             customer_phone = ?, type = ?, details = ?, issue_date = ?,
+             delivery_date = ?, delivery_time = ?, note = ?,
              subtotal = ?, discount = ?, tax = ?, total = ?, previous_balance = ?,
              carry_previous = ?, status = ?, updated_at = ?
            WHERE id = ?`
@@ -575,6 +595,8 @@ export async function updateDraftInvoice(
           type,
           serializeInvoiceDetails(details),
           input.issueDate,
+          input.deliveryDate ?? "",
+          input.deliveryTime ?? "",
           input.note,
           subtotal,
           input.discount,

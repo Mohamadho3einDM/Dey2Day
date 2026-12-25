@@ -177,9 +177,13 @@ function parseItems(raw: unknown): Parsed<InvoiceItemInput[]> {
 
     items.push({
       productId: typeof entry.productId === "string" && entry.productId ? entry.productId : null,
+      category: clampText(entry.category, 120),
       title,
       unit: clampText(entry.unit, 24) || "عدد",
       quantity,
+      layers: Math.round(parseQuantity(entry.layers)),
+      flavor: clampText(entry.flavor, 120),
+      weightGrams: Math.round(parseQuantity(entry.weightGrams)),
       unitPrice,
       discount,
     });
@@ -198,6 +202,13 @@ export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
 
   const date = isoDate(data.issueDate, "تاریخ فاکتور");
   if (!date.ok) return date;
+
+  const deliveryDateRaw = clampText(data.deliveryDate, 32);
+  const deliveryDate = deliveryDateRaw ? normalizeIsoDate(deliveryDateRaw) : "";
+  if (deliveryDateRaw && !deliveryDate) {
+    return { ok: false, error: "تاریخ تحویل را کامل وارد کنید." };
+  }
+  const deliveryTime = clampText(data.deliveryTime, 16);
 
   const customerId =
     typeof data.customerId === "string" && data.customerId ? data.customerId : null;
@@ -237,6 +248,8 @@ export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
       customerName: customerName || "مشتری متفرقه",
       customerPhone: clampText(data.customerPhone, 32),
       issueDate: date.value,
+      deliveryDate: deliveryDate || "",
+      deliveryTime,
       note: clampText(data.note, 1000),
       discount: parseMoney(data.discount),
       // Each kind of invoice decides whether tax applies.

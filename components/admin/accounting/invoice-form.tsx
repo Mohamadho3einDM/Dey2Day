@@ -17,6 +17,7 @@ import {
 import {
   CUSTOMER_KIND_LABELS,
   CUSTOMER_KIND_OPTIONS,
+  DELIVERY_TIMES,
   PAYMENT_METHOD_LABELS,
   formatMoney,
 } from "@/lib/accounting/utils";
@@ -25,18 +26,25 @@ interface InvoiceFormProps {
   customers: Customer[];
   products: SellableProduct[];
   cards?: SourceCard[];
+  /** Active product category names, used as the item category. */
+  categories: string[];
   today: string;
 }
 
 interface DraftItem {
   key: string;
+  category: string;
   productId: string;
   title: string;
   unit: string;
   quantity: string;
   unitPrice: string;
-  discount: string;
+  layers: string;
+  flavor: string;
+  weightGrams: string;
 }
+
+const CUSTOM_PRODUCT = "__custom__";
 
 interface NewCustomerDraft {
   open: boolean;
@@ -60,13 +68,31 @@ function num(value: string): number {
 function emptyItem(): DraftItem {
   return {
     key: makeKey(),
+    category: "",
     productId: "",
     title: "",
     unit: "عدد",
     quantity: "1",
     unitPrice: "",
-    discount: "",
+    layers: "1",
+    flavor: "",
+    weightGrams: "",
   };
+}
+
+/** Only cake lines ask for tiers, flavor and weight. */
+function isCake(category: string): boolean {
+  return category.trim() === "کیک";
+}
+
+/** Thousands separators for a money input, e.g. 1500000 becomes 1,500,000. */
+function moneyText(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  return digits ? Number(digits).toLocaleString("en-US") : "";
+}
+
+function digitsOnly(value: string): string {
+  return value.replace(/\D/g, "");
 }
 
 const CLOSED_CUSTOMER: NewCustomerDraft = {
@@ -107,12 +133,20 @@ function mergeCustomerDetails(
   return next;
 }
 
-export function InvoiceForm({ customers: initialCustomers, products, cards = [], today }: InvoiceFormProps) {
+export function InvoiceForm({
+  customers: initialCustomers,
+  products,
+  cards = [],
+  categories,
+  today,
+}: InvoiceFormProps) {
   const router = useRouter();
 
   const [customers, setCustomers] = useState(initialCustomers);
   const [customerId, setCustomerId] = useState("");
   const [issueDate, setIssueDate] = useState(today);
+  const [deliveryDate, setDeliveryDate] = useState(today);
+  const [deliveryTime, setDeliveryTime] = useState("");
   const [note, setNote] = useState("");
   const [discount, setDiscount] = useState("");
   const [withTax, setWithTax] = useState(false);
@@ -182,7 +216,15 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
     return product.salePrice;
   };
 
+  const changeCategory = (key: string, category: string) => {
+    updateItem(key, { category, productId: "", title: "", unit: "عدد", unitPrice: "" });
+  };
+
   const pickProduct = (key: string, productId: string) => {
+    if (productId === CUSTOM_PRODUCT) {
+      updateItem(key, { productId: CUSTOM_PRODUCT, title: "", unit: "عدد", unitPrice: "" });
+      return;
+    }
     const product = products.find((entry) => entry.id === productId);
     if (!product) {
       updateItem(key, { productId: "", title: "", unitPrice: "" });
@@ -199,7 +241,7 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
   };
 
   const subtotal = items.reduce(
-    (sum, row) => sum + Math.max(0, Math.round(num(row.quantity) * num(row.unitPrice)) - num(row.discount)),
+    (sum, row) => sum + Math.max(0, Math.round(num(row.quantity) * num(row.unitPrice))),
     0,
   );
   const taxable = Math.max(0, subtotal - num(discount));
@@ -300,6 +342,8 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
       customerName: selected.name,
       customerPhone: selected.phone,
       issueDate,
+      deliveryDate,
+      deliveryTime,
       note,
       discount,
       withTax: taxOn,
@@ -316,12 +360,17 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
       transferTracking,
       status,
       items: items.map((row) => ({
-        productId: row.productId || null,
+        productId:
+          row.productId && row.productId !== CUSTOM_PRODUCT ? row.productId : null,
+        category: row.category,
         title: row.title,
         unit: row.unit,
         quantity: row.quantity,
+        layers: isCake(row.category) ? row.layers : 0,
+        flavor: isCake(row.category) ? row.flavor : "",
+        weightGrams: isCake(row.category) ? row.weightGrams : "",
         unitPrice: row.unitPrice,
-        discount: row.discount,
+        discount: "0",
       })),
     };
 
@@ -415,8 +464,8 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
           </button>
         </div>
 
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <div className="field sm:col-span-1">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="field lg:col-span-2">
             <label htmlFor="invoice-customer" className="label">
               مشتری ثبت‌شده
             </label>
@@ -448,6 +497,37 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
               تاریخ فاکتور
             </label>
             <JalaliDatePicker id="invoice-date" value={issueDate} onChange={setIssueDate} />
+          </div>
+
+          <div className="field">
+            <label htmlFor="invoice-delivery-date" className="label">
+              تاریخ تحویل
+            </label>
+            <JalaliDatePicker
+              id="invoice-delivery-date"
+              value={deliveryDate}
+              onChange={setDeliveryDate}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="invoice-delivery-time" className="label">
+              ساعت تحویل
+            </label>
+            <select
+              id="invoice-delivery-time"
+              value={deliveryTime}
+              onChange={(event) => setDeliveryTime(event.target.value)}
+              className="select"
+              dir="ltr"
+            >
+              <option value="">— انتخاب ساعت —</option>
+              {DELIVERY_TIMES.map((time) => (
+                <option key={time} value={time}>
+                  {time}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
@@ -667,122 +747,207 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
             onClick={() => setItems((rows) => [...rows, emptyItem()])}
             className="btn btn-ghost btn-sm"
           >
-            + افزودن قلم
+            + افزودن محصول
           </button>
         </div>
 
         <div className="mt-4 space-y-3">
           {items.map((row, index) => {
+            const categoryProducts = products.filter(
+              (product) => product.category === row.category,
+            );
+            const custom = row.productId === CUSTOM_PRODUCT;
+            const showNameInput =
+              row.category === "" || categoryProducts.length === 0 || custom;
             const lineTotal = Math.max(
               0,
-              Math.round(num(row.quantity) * num(row.unitPrice)) - num(row.discount),
+              Math.round(num(row.quantity) * num(row.unitPrice)),
             );
             return (
-              <div key={row.key} className="rounded-2xl border border-plum/10 bg-cream/40 p-3">
+              <div key={row.key} className="rounded-2xl border border-plum/10 bg-lilac-soft/25 p-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[0.7rem] text-ink-soft/70">قلم {faNumber(index + 1)}</span>
+                  <span className="text-[0.72rem] font-semibold text-plum/80">
+                    قلم {faNumber(index + 1)}
+                  </span>
                   <div className="flex items-center gap-3">
                     <span className="text-[0.7rem] text-ink-soft">
                       جمع: <span className="font-medium text-plum-deep">{faNumber(lineTotal)}</span>
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setItems((rows) => rows.filter((entry) => entry.key !== row.key))}
-                      disabled={items.length === 1}
-                      className="text-[0.7rem] text-red-700/70 transition hover:text-red-700 disabled:opacity-30"
-                    >
-                      حذف
-                    </button>
+                    {items.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setItems((rows) => rows.filter((entry) => entry.key !== row.key))}
+                        className="rounded-lg px-2 py-1 text-[0.7rem] text-red-700/70 hover:bg-red-50"
+                      >
+                        حذف
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                <div className="mt-2 grid gap-2 md:grid-cols-12">
-                  <div className="md:col-span-4">
+                <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="field">
+                    <label className="label">دسته‌بندی</label>
                     <select
-                      value={row.productId}
-                      onChange={(event) => pickProduct(row.key, event.target.value)}
-                      className="select py-2 text-[0.82rem]"
-                      aria-label="انتخاب محصول"
+                      value={row.category}
+                      onChange={(event) => changeCategory(row.key, event.target.value)}
+                      className="select"
                     >
-                      <option value="">— دستی —</option>
-                      {products.map((product) => (
-                        <option key={product.id} value={product.id}>
-                          {product.title}
-                          {product.salePrice > 0 ? ` — ${faNumber(product.salePrice)}` : " — بدون قیمت"}
+                      <option value="">— محصول تازه خارج از منو —</option>
+                      {categories.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
                         </option>
                       ))}
                     </select>
                   </div>
 
-                  <input
-                    value={row.title}
-                    onChange={(event) => updateItem(row.key, { title: event.target.value })}
-                    className="input py-2 text-[0.82rem] md:col-span-3"
-                    placeholder="نام قلم"
-                    aria-label="نام قلم"
-                  />
+                  <div className="field">
+                    <label className="label">محصول</label>
+                    {categoryProducts.length > 0 && !custom ? (
+                      <select
+                        value={row.productId}
+                        onChange={(event) => pickProduct(row.key, event.target.value)}
+                        className="select"
+                        required
+                      >
+                        <option value="">— انتخاب محصول —</option>
+                        {categoryProducts.map((product) => (
+                          <option key={product.id} value={product.id}>
+                            {product.title} — {formatMoney(product.salePrice)}
+                          </option>
+                        ))}
+                        <option value={CUSTOM_PRODUCT}>— محصول دیگر خارج از منو —</option>
+                      </select>
+                    ) : (
+                      <input
+                        value={row.title}
+                        onChange={(event) => updateItem(row.key, { title: event.target.value })}
+                        className="input"
+                        placeholder="نام محصول تازه"
+                        required
+                      />
+                    )}
+                    {custom && categoryProducts.length > 0 && (
+                      <input
+                        value={row.title}
+                        onChange={(event) => updateItem(row.key, { title: event.target.value })}
+                        className="input mt-2"
+                        placeholder="نام محصول تازه"
+                        required
+                      />
+                    )}
+                  </div>
 
-                  {unitsFor(row.productId).length > 1 ? (
-                    <select
-                      value={row.unit}
-                      onChange={(event) => {
-                        const nextUnit = event.target.value;
-                        const product = products.find((entry) => entry.id === row.productId);
-                        const nextPrice = product ? priceFor(product, nextUnit) : 0;
-                        updateItem(row.key, {
-                          unit: nextUnit,
-                          unitPrice: nextPrice > 0 ? String(nextPrice) : row.unitPrice,
-                        });
-                      }}
-                      className="select py-2 text-[0.82rem] md:col-span-1"
-                      aria-label="واحد"
-                    >
-                      {unitsFor(row.productId).map((unit) => (
-                        <option key={unit} value={unit}>
-                          {unit}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
+                  <div className="field">
+                    <label className="label">واحد</label>
+                    {unitsFor(row.productId).length > 1 ? (
+                      <select
+                        value={row.unit}
+                        onChange={(event) => {
+                          const nextUnit = event.target.value;
+                          const product = products.find((entry) => entry.id === row.productId);
+                          const nextPrice = product ? priceFor(product, nextUnit) : 0;
+                          updateItem(row.key, {
+                            unit: nextUnit,
+                            unitPrice: nextPrice > 0 ? String(nextPrice) : row.unitPrice,
+                          });
+                        }}
+                        className="select"
+                      >
+                        {unitsFor(row.productId).map((unit) => (
+                          <option key={unit} value={unit}>
+                            {unit}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        value={row.unit}
+                        onChange={(event) => updateItem(row.key, { unit: event.target.value })}
+                        className="input"
+                        placeholder="عدد"
+                      />
+                    )}
+                  </div>
+
+                  <div className="field">
+                    <label className="label">تعداد</label>
                     <input
-                      value={row.unit}
-                      onChange={(event) => updateItem(row.key, { unit: event.target.value })}
-                      className="input py-2 text-[0.82rem] md:col-span-1"
-                      placeholder="واحد"
-                      aria-label="واحد"
+                      value={row.quantity}
+                      onChange={(event) => updateItem(row.key, { quantity: event.target.value })}
+                      className="input"
+                      dir="ltr"
+                      inputMode="numeric"
+                      required
                     />
+                  </div>
+
+                  <div className="field">
+                    <label className="label">قیمت واحد (تومان)</label>
+                    <input
+                      value={moneyText(row.unitPrice)}
+                      onChange={(event) =>
+                        updateItem(row.key, { unitPrice: digitsOnly(event.target.value) })
+                      }
+                      className="input"
+                      dir="ltr"
+                      inputMode="numeric"
+                      placeholder="0"
+                      required
+                    />
+                  </div>
+
+                  {isCake(row.category) && (
+                    <>
+                      <div className="field">
+                        <label className="label">تعداد طبقات</label>
+                        <input
+                          value={row.layers}
+                          onChange={(event) => updateItem(row.key, { layers: event.target.value })}
+                          className="input"
+                          dir="ltr"
+                          inputMode="numeric"
+                          required
+                        />
+                      </div>
+
+                      <div className="field">
+                        <label className="label">طعم</label>
+                        <input
+                          value={row.flavor}
+                          onChange={(event) => updateItem(row.key, { flavor: event.target.value })}
+                          className="input"
+                          placeholder="شکلات و فندق"
+                          required
+                        />
+                      </div>
+
+                      <div className="field">
+                        <label className="label">وزن (گرم)</label>
+                        <input
+                          value={row.weightGrams}
+                          onChange={(event) =>
+                            updateItem(row.key, { weightGrams: event.target.value })
+                          }
+                          className="input"
+                          dir="ltr"
+                          inputMode="numeric"
+                          placeholder="1500"
+                          required
+                        />
+                      </div>
+                    </>
                   )}
-
-                  <input
-                    value={row.quantity}
-                    onChange={(event) => updateItem(row.key, { quantity: event.target.value })}
-                    className="input py-2 text-[0.82rem] md:col-span-1"
-                    placeholder="تعداد"
-                    dir="ltr"
-                    inputMode="decimal"
-                    aria-label="تعداد"
-                  />
-
-                  <input
-                    value={row.unitPrice}
-                    onChange={(event) => updateItem(row.key, { unitPrice: event.target.value })}
-                    className="input py-2 text-[0.82rem] md:col-span-2"
-                    placeholder="قیمت واحد"
-                    dir="ltr"
-                    inputMode="numeric"
-                    aria-label="قیمت واحد"
-                  />
-
-                  <input
-                    value={row.discount}
-                    onChange={(event) => updateItem(row.key, { discount: event.target.value })}
-                    className="input py-2 text-[0.82rem] md:col-span-1"
-                    placeholder="تخفیف"
-                    dir="ltr"
-                    inputMode="numeric"
-                    aria-label="تخفیف ردیف"
-                  />
                 </div>
+
+                <p className="mt-2 text-[0.66rem] leading-5 text-ink-soft/70">
+                  {row.category === ""
+                    ? "محصول خارج از منو را با نام و قیمت خودش ثبت کنید."
+                    : categoryProducts.length === 0
+                      ? "در این دسته محصولی ثبت نشده است؛ نام محصول تازه را بنویسید."
+                      : "محصول را از همین دسته انتخاب کنید."}
+                </p>
               </div>
             );
           })}
@@ -851,11 +1016,11 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
         </div>
 
         <div className="rounded-3xl border border-plum/10 bg-lilac-soft/40 p-5 md:p-6">
-          <h2 className="text-sm font-semibold text-plum-deep">پرداخت</h2>
+          <h2 className="text-sm font-semibold text-plum-deep">پرداخت بیعانه</h2>
           <div className="mt-4 space-y-4">
             <div className="field">
               <label htmlFor="invoice-paid" className="label">
-                مبلغ پرداخت‌شده
+                مبلغ بیعانه
               </label>
               <input
                 id="invoice-paid"
@@ -869,7 +1034,7 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
             </div>
             <div className="field">
               <label htmlFor="invoice-method" className="label">
-                روش پرداخت
+                روش پرداخت بیعانه
               </label>
               <select
                 id="invoice-method"

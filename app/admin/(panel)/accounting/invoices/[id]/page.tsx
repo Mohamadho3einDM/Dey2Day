@@ -64,6 +64,12 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
           <p className="mt-1 text-[0.72rem] text-ink-soft/80">
             نوع فاکتور: {INVOICE_TYPE_LABELS[invoice.type]} — ثبت‌کننده: {invoice.createdByName || "—"}
           </p>
+          {(invoice.deliveryDate || invoice.deliveryTime) && (
+            <p className="mt-1 text-[0.72rem] text-ink-soft/80">
+              تحویل: {invoice.deliveryDate ? formatFaDate(invoice.deliveryDate) : "—"}
+              {invoice.deliveryTime ? ` — ساعت ${invoice.deliveryTime}` : ""}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-2">

@@ -113,6 +113,14 @@ export const ORDER_STATUS_FLOW = [
   "settled",
 ] as const;
 
+/** Delivery clock in 30 minute steps, from 9:00 to 23:30. */
+export const DELIVERY_TIMES: string[] = Array.from({ length: 30 }, (_, index) => {
+  const minutes = 9 * 60 + index * 30;
+  const hour = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const minute = String(minutes % 60).padStart(2, "0");
+  return `${hour}:${minute}`;
+});
+
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   cash: "نقدی",
   card: "کارت‌خوان",

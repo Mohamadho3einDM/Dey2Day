@@ -67,9 +67,14 @@ export interface InvoiceItem {
   id: string;
   invoiceId: string;
   productId: string | null;
+  category: string;
   title: string;
   unit: string;
   quantity: number;
+  /** Cake tiers; 0 when the line is not a cake. */
+  layers: number;
+  flavor: string;
+  weightGrams: number;
   unitPrice: number;
   discount: number;
   lineTotal: number;
@@ -88,6 +93,9 @@ export interface Invoice {
   customerCode: string;
   customerPhone: string;
   issueDate: string;
+  /** Delivery day (ISO YYYY-MM-DD) and clock; empty when not filled. */
+  deliveryDate: string;
+  deliveryTime: string;
   note: string;
   subtotal: number;
   discount: number;
@@ -126,9 +134,13 @@ export interface Invoice {
 
 export interface InvoiceItemInput {
   productId?: string | null;
+  category?: string;
   title: string;
   unit: string;
   quantity: number;
+  layers?: number;
+  flavor?: string;
+  weightGrams?: number;
   unitPrice: number;
   discount: number;
 }
@@ -140,6 +152,8 @@ export interface InvoiceInput {
   customerName: string;
   customerPhone: string;
   issueDate: string;
+  deliveryDate: string;
+  deliveryTime: string;
   note: string;
   discount: number;
   /** Add 10 percent tax on the amount after discount. */

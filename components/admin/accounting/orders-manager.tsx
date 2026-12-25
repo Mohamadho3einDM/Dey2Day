@@ -7,6 +7,7 @@ import { faNumber, formatFaDate, splitUnits } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
 import type { CakeOrder, Customer, SellableProduct } from "@/lib/accounting/types";
 import {
+  DELIVERY_TIMES,
   DEPOSIT_METHOD_LABELS,
   ORDER_STATUS_FLOW,
   ORDER_STATUS_LABELS,
@@ -39,14 +40,6 @@ interface FormItem {
 }
 
 const CUSTOM_PRODUCT = "__custom__";
-
-/** Delivery clock in 30 minute steps, from 9:00 to 23:30. */
-const DELIVERY_TIMES: string[] = Array.from({ length: 30 }, (_, index) => {
-  const minutes = 9 * 60 + index * 30;
-  const hour = String(Math.floor(minutes / 60)).padStart(2, "0");
-  const minute = String(minutes % 60).padStart(2, "0");
-  return `${hour}:${minute}`;
-});
 
 function blankItem(): FormItem {
   return {
