@@ -216,6 +216,8 @@ export interface SourceCard {
   cardNumber: string;
   /** Masked form for lists, e.g. «•••• ۹۸۷۶». */
   cardMasked: string;
+  /** Bank account number (شماره حساب) as typed; empty when not set. */
+  accountNumber: string;
   /** Panel user who owns this card; empty for the panel-password owner. */
   ownerUserId: string;
   /** Owner display name; «مدیر سیستم» for the panel-password owner. */
@@ -234,6 +236,7 @@ export interface SourceCardInput {
   name: string;
   bank: string;
   cardNumber: string;
+  accountNumber: string;
   ownerUserId: string;
   openingBalance: number;
   isActive: boolean;

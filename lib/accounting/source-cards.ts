@@ -33,6 +33,7 @@ interface CardRow {
   name: string;
   bank: string;
   card_number: string;
+  account_number: string;
   owner_user_id: string | null;
   owner_name: string;
   opening_balance: number;
@@ -82,6 +83,7 @@ function mapCard(row: CardRow, balance: number): SourceCard {
     bank: row.bank ?? "",
     cardNumber: row.card_number ?? "",
     cardMasked: maskCardNumber(row.card_number ?? ""),
+    accountNumber: row.account_number ?? "",
     ownerUserId: row.owner_user_id ?? "",
     ownerName: row.owner_name || PANEL_OWNER_NAME,
     openingBalance: Number(row.opening_balance ?? 0),
@@ -204,15 +206,16 @@ export async function createSourceCard(
     await tx
       .prepare(
         `INSERT INTO source_cards
-           (id, name, bank, card_number, owner_user_id, owner_name, opening_balance,
+           (id, name, bank, card_number, account_number, owner_user_id, owner_name, opening_balance,
             is_active, note, created_by, created_by_name, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
         input.name,
         input.bank,
         input.cardNumber,
+        input.accountNumber,
         owner.ownerUserId,
         owner.ownerName,
         input.openingBalance,
@@ -266,7 +269,7 @@ export async function updateSourceCard(
     await tx
       .prepare(
         `UPDATE source_cards
-            SET name = ?, bank = ?, card_number = ?, owner_user_id = ?,
+            SET name = ?, bank = ?, card_number = ?, account_number = ?, owner_user_id = ?,
                 owner_name = ?, opening_balance = ?, is_active = ?, note = ?,
                 updated_at = ?
           WHERE id = ?`,
@@ -275,6 +278,7 @@ export async function updateSourceCard(
         input.name,
         input.bank,
         input.cardNumber,
+        input.accountNumber,
         owner.ownerUserId,
         owner.ownerName,
         input.openingBalance,

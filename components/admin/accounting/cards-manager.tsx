@@ -59,6 +59,7 @@ export function CardsManager({ cards: initialCards, users, today }: CardsManager
   const [name, setName] = useState("");
   const [bank, setBank] = useState("");
   const [cardNumber, setCardNumber] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
   const [ownerUserId, setOwnerUserId] = useState("");
   const [openingBalance, setOpeningBalance] = useState("");
   const [isActive, setIsActive] = useState(true);
@@ -125,6 +126,7 @@ export function CardsManager({ cards: initialCards, users, today }: CardsManager
     setName("");
     setBank("");
     setCardNumber("");
+    setAccountNumber("");
     setOwnerUserId("");
     setOpeningBalance("");
     setIsActive(true);
@@ -138,6 +140,7 @@ export function CardsManager({ cards: initialCards, users, today }: CardsManager
     setName(card.name);
     setBank(card.bank);
     setCardNumber(card.cardNumber);
+    setAccountNumber(card.accountNumber);
     setOwnerUserId(card.ownerUserId);
     setOpeningBalance(card.openingBalance > 0 ? String(card.openingBalance) : "");
     setIsActive(card.isActive);
@@ -154,6 +157,7 @@ export function CardsManager({ cards: initialCards, users, today }: CardsManager
         name,
         bank,
         cardNumber,
+        accountNumber,
         ownerUserId,
         openingBalance,
         isActive,
@@ -344,6 +348,20 @@ export function CardsManager({ cards: initialCards, users, today }: CardsManager
           </div>
 
           <div className="field">
+            <label htmlFor="c-account" className="label">شماره حساب</label>
+            <input
+              id="c-account"
+              value={accountNumber}
+              onChange={(event) => setAccountNumber(event.target.value.replace(/\D/g, "").slice(0, 32))}
+              className="input"
+              dir="ltr"
+              inputMode="numeric"
+              maxLength={32}
+              placeholder="شماره حساب بانکی"
+            />
+          </div>
+
+          <div className="field">
             <label htmlFor="c-opening" className="label">موجودی افتتاحیه (تومان)</label>
             <input
               id="c-opening"
@@ -426,11 +444,12 @@ export function CardsManager({ cards: initialCards, users, today }: CardsManager
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse">
+            <table className="w-full min-w-[920px] border-collapse">
               <thead>
                 <tr className="text-[0.68rem] text-ink-soft/70">
                   <th className="px-5 py-3 text-start font-medium">نام کارت</th>
                   <th className="px-4 py-3 text-start font-medium">شماره کارت</th>
+                  <th className="px-4 py-3 text-start font-medium">شماره حساب</th>
                   <th className="px-4 py-3 text-start font-medium">کاربر مسئول</th>
                   <th className="px-4 py-3 text-start font-medium">موجودی افتتاحیه</th>
                   <th className="px-4 py-3 text-start font-medium">موجودی فعلی</th>
@@ -461,6 +480,9 @@ export function CardsManager({ cards: initialCards, users, today }: CardsManager
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-ink-soft" dir="ltr">
                         {card.cardMasked || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-ink-soft" dir="ltr">
+                        {card.accountNumber || "—"}
                       </td>
                       <td className="px-4 py-3 text-ink-soft">{card.ownerName || "—"}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-ink-soft">

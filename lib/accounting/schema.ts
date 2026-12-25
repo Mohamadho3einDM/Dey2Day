@@ -43,6 +43,7 @@ export const SOURCE_CARD_STATEMENTS: string[] = [
     name             VARCHAR(191) NOT NULL,
     bank             VARCHAR(191) NOT NULL DEFAULT '',
     card_number      VARCHAR(32) NOT NULL DEFAULT '',
+    account_number   VARCHAR(64) NOT NULL DEFAULT '',
     owner_user_id    VARCHAR(64) NULL,
     owner_name       VARCHAR(191) NOT NULL DEFAULT '',
     opening_balance  BIGINT NOT NULL DEFAULT 0,
@@ -405,6 +406,11 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   // A purchase can add its quantity straight to a warehouse item.
   "ALTER TABLE expenses ADD COLUMN warehouse_item_id VARCHAR(64) NULL",
   "ALTER TABLE expenses ADD COLUMN warehouse_qty DOUBLE NOT NULL DEFAULT 0",
+];
+
+/** Columns added to source cards after the table first shipped. */
+export const SOURCE_CARD_COLUMN_UPGRADES: string[] = [
+  "ALTER TABLE source_cards ADD COLUMN account_number VARCHAR(64) NOT NULL DEFAULT ''",
 ];
 
 export const PRODUCT_COLUMN_UPGRADES: string[] = [

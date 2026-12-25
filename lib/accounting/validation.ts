@@ -573,6 +573,7 @@ export function validateSourceCardInput(raw: unknown): Parsed<SourceCardInput> {
   if (name.length < 2) return { ok: false, error: "نام کارت را وارد کنید." };
 
   const cardNumber = clampText(data.cardNumber, 32).replace(/[^0-9]/g, "");
+  const accountNumber = clampText(data.accountNumber, 64).replace(/[^0-9]/g, "").slice(0, 32);
   if (cardNumber && cardNumber.length < 8) {
     return { ok: false, error: "شماره کارت ناقص است؛ دست‌کم ۸ رقم وارد کنید." };
   }
@@ -583,6 +584,7 @@ export function validateSourceCardInput(raw: unknown): Parsed<SourceCardInput> {
       name,
       bank: clampText(data.bank, 120),
       cardNumber,
+      accountNumber,
       ownerUserId: typeof data.ownerUserId === "string" ? data.ownerUserId.trim().slice(0, 64) : "",
       openingBalance: parseMoney(data.openingBalance),
       isActive: data.isActive !== false,

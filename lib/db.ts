@@ -6,6 +6,7 @@ import {
   PAYMENT_ALLOCATION_STATEMENTS,
   PAYMENT_COLUMNS,
   PRODUCT_COLUMN_UPGRADES,
+  SOURCE_CARD_COLUMN_UPGRADES,
   SOURCE_CARD_STATEMENTS,
   paymentsTableSql,
   upgradeAccountingIntegrity,
@@ -200,6 +201,13 @@ async function bootstrap(): Promise<MySqlDatabase> {
   await rebuildPaymentsMethodCheck(DB);
   await DB.batch(PAYMENT_ALLOCATION_STATEMENTS.map((sql) => DB.prepare(sql)));
   await DB.batch(SOURCE_CARD_STATEMENTS.map((sql) => DB.prepare(sql)));
+  for (const sql of SOURCE_CARD_COLUMN_UPGRADES) {
+    try {
+      await DB.prepare(sql).run();
+    } catch {
+      // The column already exists on this database.
+    }
+  }
   await DB.batch(WAREHOUSE_STATEMENTS.map((sql) => DB.prepare(sql)));
   await DB.batch(ATTENDANCE_STATEMENTS.map((sql) => DB.prepare(sql)));
   await DB.batch(FEEDBACK_STATEMENTS.map((sql) => DB.prepare(sql)));
