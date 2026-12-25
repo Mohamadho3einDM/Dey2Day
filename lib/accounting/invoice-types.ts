@@ -17,7 +17,9 @@ export type InvoiceTypeId =
   | "gift"
   | "organizational"
   | "store"
-  | "international";
+  | "international"
+  | "intercity"
+  | "test";
 
 /** Whether the 10 percent tax is always on, always off, or the user's choice. */
 export type InvoiceTaxMode = "required" | "none" | "optional";
@@ -177,6 +179,33 @@ export const INVOICE_TYPES: InvoiceTypeDef[] = [
       { id: "incoterm", label: "شرایط اینکوترمز", group: "extra", placeholder: "مثلاً FOB یا CIF" },
       { id: "shippingMethod", label: "روش حمل", group: "extra" },
       { id: "destinationPort", label: "بندر یا مقصد", group: "extra" },
+    ],
+  },
+  {
+    id: "intercity",
+    label: "فاکتور بین‌شهری",
+    description: "برای ارسال به شهر دیگر؛ مشخصات گیرنده، شهر مقصد و روش ارسال؛ مالیات اختیاری است.",
+    docTitle: "فاکتور فروش بین‌شهری",
+    taxMode: "optional",
+    fields: [
+      { id: "buyerNationalId", label: "کد ملی خریدار", group: "buyer" },
+      { id: "buyerPhone", label: "تلفن خریدار", group: "buyer" },
+      { id: "buyerAddress", label: "نشانی خریدار", group: "buyer", kind: "textarea" },
+      { id: "recipientName", label: "نام گیرنده", group: "extra" },
+      { id: "recipientPhone", label: "تماس گیرنده", group: "extra" },
+      { id: "destinationCity", label: "شهر مقصد", group: "extra" },
+      { id: "shippingMethod", label: "روش ارسال", group: "extra", placeholder: "مثلاً باربری، پست یا پیک" },
+      { id: "shippingCost", label: "هزینهٔ ارسال", group: "extra" },
+    ],
+  },
+  {
+    id: "test",
+    label: "فاکتور تست",
+    description: "برای آزمایش و تمرین؛ بدون مالیات.",
+    docTitle: "فاکتور تست",
+    taxMode: "none",
+    fields: [
+      { id: "testNote", label: "توضیح تست", group: "extra", kind: "textarea" },
     ],
   },
 ];
