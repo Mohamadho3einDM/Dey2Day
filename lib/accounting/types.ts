@@ -1,3 +1,5 @@
+import type { InvoiceTypeId } from "./invoice-types";
+
 export type InvoiceStatus = "draft" | "issued" | "debt" | "settled" | "canceled";
 export type OrderStatus =
   | "registered"
@@ -67,6 +69,10 @@ export interface InvoiceItem {
 export interface Invoice {
   id: string;
   number: number;
+  /** Kind of invoice: official, gift, café, and so on. */
+  type: InvoiceTypeId;
+  /** Extra fields of that kind (buyer and seller details); empty when not filled. */
+  details: Record<string, string>;
   customerId: string | null;
   customerName: string;
   customerCode: string;
@@ -118,6 +124,8 @@ export interface InvoiceItemInput {
 }
 
 export interface InvoiceInput {
+  type: InvoiceTypeId;
+  details: Record<string, string>;
   customerId: string | null;
   customerName: string;
   customerPhone: string;

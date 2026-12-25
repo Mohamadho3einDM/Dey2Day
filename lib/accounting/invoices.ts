@@ -9,6 +9,13 @@ import { nextSequenceNumber } from "./schema";
 import type { Invoice, InvoiceInput, InvoiceItem, InvoiceStatus, Payment } from "./types";
 import { listPayments } from "./payments";
 import { applyInvoiceStockOn, restoreInvoiceStockOn } from "./warehouse";
+import {
+  invoiceTaxEnabled,
+  normalizeInvoiceDetails,
+  normalizeInvoiceType,
+  parseInvoiceDetails,
+  serializeInvoiceDetails,
+} from "./invoice-types";
 
 interface InvoiceRow {
   id: string;
@@ -17,6 +24,8 @@ interface InvoiceRow {
   customer_name: string;
   customer_code: string;
   customer_phone: string;
+  type: string | null;
+  details: string | null;
   issue_date: string;
   note: string;
   subtotal: number;
@@ -93,9 +102,12 @@ function mapItem(row: InvoiceItemRow): InvoiceItem {
 function mapInvoice(row: InvoiceRow, items: InvoiceItem[] = [], payments: Payment[] = []): Invoice {
   const total = Number(row.total);
   const paid = Number(row.paid ?? 0);
+  const type = normalizeInvoiceType(row.type);
   return {
     id: row.id,
     number: Number(row.number),
+    type,
+    details: parseInvoiceDetails(type, row.details),
     customerId: row.customer_id,
     customerName: row.customer_name,
     customerCode: row.customer_code ?? "",
@@ -258,7 +270,7 @@ export function priceInvoice(input: InvoiceInput): {
   }));
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
   const taxable = Math.max(0, subtotal - Math.round(input.discount));
-  const tax = input.withTax ? Math.round(taxable * 0.1) : 0;
+  const tax = invoiceTaxEnabled(input.type, input.withTax) ? Math.round(taxable * 0.1) : 0;
   const total = taxable + tax;
   return { subtotal, tax, total, lines };
 }
@@ -326,7 +338,9 @@ async function createInvoiceTx(
 ): Promise<InvoiceMutation> {
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  const { subtotal, tax, total } = priceInvoice(input);
+  const type = normalizeInvoiceType(input.type);
+  const details = normalizeInvoiceDetails(type, input.details);
+  const { subtotal, tax, total } = priceInvoice({ ...input, type });
   const status: InvoiceStatus = input.status === "draft" ? "draft" : "issued";
 
   const number = await nextSequenceNumber(tx, "invoices");
@@ -350,9 +364,10 @@ async function createInvoiceTx(
         .prepare(
           `INSERT INTO invoices
              (id, number, customer_id, customer_name, customer_code, customer_phone,
+              type, details,
               issue_date, note, subtotal, discount, tax, total, previous_balance,
               carry_previous, status, created_by, created_by_name, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           id,
@@ -361,6 +376,8 @@ async function createInvoiceTx(
           customerName,
           customerCode,
           customerPhone,
+          type,
+          serializeInvoiceDetails(details),
           input.issueDate,
           input.note,
           subtotal,
@@ -517,7 +534,9 @@ export async function updateDraftInvoice(
   actor?: Actor,
 ): Promise<InvoiceMutation> {
   const db = await getDb();
-  const { subtotal, tax, total } = priceInvoice(input);
+  const type = normalizeInvoiceType(input.type);
+  const details = normalizeInvoiceDetails(type, input.details);
+  const { subtotal, tax, total } = priceInvoice({ ...input, type });
   const now = new Date().toISOString();
 
   return db.withTransaction(async (tx) => {
@@ -543,9 +562,9 @@ export async function updateDraftInvoice(
       tx
         .prepare(
           `UPDATE invoices SET customer_id = ?, customer_name = ?, customer_code = ?,
-             customer_phone = ?, issue_date = ?, note = ?, subtotal = ?, discount = ?,
-             tax = ?, total = ?, previous_balance = ?, carry_previous = ?, status = ?,
-             updated_at = ?
+             customer_phone = ?, type = ?, details = ?, issue_date = ?, note = ?,
+             subtotal = ?, discount = ?, tax = ?, total = ?, previous_balance = ?,
+             carry_previous = ?, status = ?, updated_at = ?
            WHERE id = ?`
         )
         .bind(
@@ -553,6 +572,8 @@ export async function updateDraftInvoice(
           customer?.name ?? input.customerName,
           customer?.code ?? "",
           customer?.phone ?? input.customerPhone,
+          type,
+          serializeInvoiceDetails(details),
           input.issueDate,
           input.note,
           subtotal,

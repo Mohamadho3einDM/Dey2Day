@@ -9,6 +9,12 @@ import {
 } from "@/lib/accounting/invoice-template";
 import type { Invoice } from "@/lib/accounting/types";
 import { formatMoney, formatQuantity } from "@/lib/accounting/utils";
+import {
+  INVOICE_FIELD_GROUP_LABELS,
+  INVOICE_TYPE_LABELS,
+  filledInvoiceFields,
+  normalizeInvoiceType,
+} from "@/lib/accounting/invoice-types";
 
 interface InvoiceDocumentProps {
   invoice: Invoice;
@@ -25,6 +31,8 @@ interface InvoiceDocumentProps {
 export function InvoiceDocument({ invoice, template = DEFAULT_INVOICE_TEMPLATE }: InvoiceDocumentProps) {
   const t = template;
   const centered = t.headerLayout === "center";
+  const typeId = normalizeInvoiceType(invoice.type);
+  const typeFields = filledInvoiceFields(typeId, invoice.details ?? {});
 
   const header = (
     <header
@@ -65,6 +73,10 @@ export function InvoiceDocument({ invoice, template = DEFAULT_INVOICE_TEMPLATE }
 
   const meta = (
     <section className="grid gap-2 py-4 text-[0.78rem] sm:grid-cols-2">
+      <p className="min-w-0 sm:col-span-2">
+        <span className="text-ink-soft">نوع فاکتور: </span>
+        <span className="font-medium text-ink">{INVOICE_TYPE_LABELS[typeId]}</span>
+      </p>
       <p className="min-w-0">
         <span className="text-ink-soft">خریدار: </span>
         <span className="font-medium text-ink">{invoice.customerName}</span>
@@ -89,6 +101,32 @@ export function InvoiceDocument({ invoice, template = DEFAULT_INVOICE_TEMPLATE }
       </p>
     </section>
   );
+
+  const parties = typeFields.length > 0 ? (
+    <section className="grid gap-3 border-t border-plum/10 py-4 text-[0.76rem] sm:grid-cols-2">
+      {(["buyer", "seller", "extra"] as const).map((group) => {
+        const rows = typeFields.filter((field) => field.group === group);
+        if (rows.length === 0) return null;
+        return (
+          <div key={group} className={group === "extra" ? "sm:col-span-2" : "min-w-0"}>
+            <p className="text-[0.68rem] font-semibold text-plum/70">
+              {INVOICE_FIELD_GROUP_LABELS[group]}
+            </p>
+            <dl className="mt-1.5 space-y-1.5">
+              {rows.map((row) => (
+                <div key={row.label} className="flex gap-2">
+                  <dt className="shrink-0 text-ink-soft">{row.label}:</dt>
+                  <dd className="min-w-0 whitespace-pre-wrap break-words font-medium text-ink">
+                    {row.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        );
+      })}
+    </section>
+  ) : null;
 
   const items = (
     <table className="invoice-table w-full table-fixed border-collapse text-[0.76rem]">
@@ -207,7 +245,7 @@ export function InvoiceDocument({ invoice, template = DEFAULT_INVOICE_TEMPLATE }
     </p>
   ) : null;
 
-  const blocks: Record<InvoiceBlockId, ReactNode> = { header, meta, items, totals, note, footer };
+  const blocks: Record<InvoiceBlockId, ReactNode> = { header, meta, parties, items, totals, note, footer };
 
   return (
     <div className="invoice-sheet-wrap min-w-0">

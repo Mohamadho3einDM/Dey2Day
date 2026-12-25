@@ -13,6 +13,11 @@ import type {
 } from "./types";
 import type { CardTransferDetails, ChequeDetails } from "./types";
 import {
+  invoiceTaxEnabled,
+  normalizeInvoiceDetails,
+  normalizeInvoiceType,
+} from "./invoice-types";
+import {
   clampText,
   isValidIsoDate,
   normalizeIsoDate,
@@ -217,16 +222,21 @@ export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
   const invoiceChequeDateProblem = chequeDateProblem(data);
   if (invoiceChequeDateProblem) return { ok: false, error: invoiceChequeDateProblem };
 
+  const type = normalizeInvoiceType(data.type);
+
   return {
     ok: true,
     value: {
+      type,
+      details: normalizeInvoiceDetails(type, data.details),
       customerId,
       customerName: customerName || "مشتری متفرقه",
       customerPhone: clampText(data.customerPhone, 32),
       issueDate: date.value,
       note: clampText(data.note, 1000),
       discount: parseMoney(data.discount),
-      withTax: data.withTax === true,
+      // Each kind of invoice decides whether tax applies.
+      withTax: invoiceTaxEnabled(type, data.withTax === true),
       paid,
       carryPrevious: data.carryPrevious === true,
       method: invoiceMethod,

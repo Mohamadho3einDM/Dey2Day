@@ -5,6 +5,15 @@ import { useMemo, useState } from "react";
 import { faNumber, splitUnits, toLatinDigits } from "@/lib/format";
 import type { Customer, CustomerKind, SellableProduct, SourceCard } from "@/lib/accounting/types";
 import {
+  INVOICE_FIELD_GROUP_LABELS,
+  INVOICE_TYPES,
+  invoiceTaxEnabled,
+  invoiceTypeDef,
+  normalizeInvoiceDetails,
+  type InvoiceFieldGroup,
+  type InvoiceTypeId,
+} from "@/lib/accounting/invoice-types";
+import {
   CUSTOMER_KIND_LABELS,
   CUSTOMER_KIND_OPTIONS,
   PAYMENT_METHOD_LABELS,
@@ -94,6 +103,19 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Kind of invoice: picked first from a popup; it decides the fields and tax.
+  const [invoiceType, setInvoiceType] = useState<InvoiceTypeId | null>(null);
+  const [typeOpen, setTypeOpen] = useState(false);
+  const [details, setDetails] = useState<Record<string, string>>({});
+
+  const typeDef = invoiceType ? invoiceTypeDef(invoiceType) : null;
+
+  const pickType = (next: InvoiceTypeId) => {
+    setInvoiceType(next);
+    setWithTax(invoiceTaxEnabled(next, withTax));
+    setDetails((current) => normalizeInvoiceDetails(next, current));
+    setTypeOpen(false);
+  };
 
   const selected = useMemo(
     () => customers.find((entry) => entry.id === customerId) ?? null,
@@ -137,8 +159,9 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
     0,
   );
   const taxable = Math.max(0, subtotal - num(discount));
-  /** Tax is 10 percent of the amount after discount. */
-  const taxAmount = withTax ? Math.round(taxable * 0.1) : 0;
+  /** Tax is 10 percent of the amount after discount; the kind decides if it applies. */
+  const taxOn = invoiceType ? invoiceTaxEnabled(invoiceType, withTax) : false;
+  const taxAmount = taxOn ? Math.round(taxable * 0.1) : 0;
   const total = taxable + taxAmount;
   const previousDebt = selected && selected.balance > 0 ? selected.balance : 0;
   const carried = carryPrevious && previousDebt > 0;
@@ -213,14 +236,21 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
       return;
     }
 
+    if (!invoiceType) {
+      setError("اول نوع فاکتور را انتخاب کنید.");
+      return;
+    }
+
     const payload = {
+      type: invoiceType,
+      details,
       customerId: selected.id,
       customerName: selected.name,
       customerPhone: selected.phone,
       issueDate,
       note,
       discount,
-      withTax,
+      withTax: taxOn,
       paid,
       carryPrevious,
       method,
@@ -284,6 +314,41 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
         </p>
       )}
 
+      {invoiceType === null || !typeDef ? (
+        <section className="rounded-3xl border border-plum/10 bg-white/80 p-8 text-center">
+          <p className="text-[0.65rem] tracking-[0.24em] text-plum/70">INVOICE TYPE</p>
+          <h2 className="mt-3 text-lg text-plum-deep">اول نوع فاکتور را انتخاب کنید</h2>
+          <p className="mx-auto mt-2 max-w-xl text-[0.8rem] leading-6 text-ink-soft">
+            فیلدها و مالیات هر فاکتور به نوع آن بستگی دارد. مثلاً فاکتور رسمی مالیات و مشخصات کامل
+            خریدار و فروشنده دارد و فاکتور غیر رسمی مالیات ندارد.
+          </p>
+          <button
+            type="button"
+            onClick={() => setTypeOpen(true)}
+            className="btn btn-primary mt-5"
+          >
+            انتخاب نوع فاکتور
+          </button>
+        </section>
+      ) : (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-plum/10 bg-lilac-soft/40 p-4 sm:px-5">
+          <div className="min-w-0">
+            <p className="text-[0.68rem] text-ink-soft">نوع فاکتور</p>
+            <p className="mt-0.5 text-sm font-semibold text-plum-deep">{typeDef.label}</p>
+            <p className="mt-1 text-[0.7rem] leading-5 text-ink-soft">{typeDef.description}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setTypeOpen(true)}
+            className="btn btn-ghost btn-sm shrink-0"
+          >
+            تغییر نوع فاکتور
+          </button>
+        </section>
+      )}
+
+      {invoiceType !== null && typeDef && (
+      <>
       <section className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-plum-deep">مشتری و تاریخ</h2>
@@ -489,6 +554,67 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
         )}
       </section>
 
+      {typeDef.fields.length > 0 && (
+        <section className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
+          <h2 className="text-sm font-semibold text-plum-deep">
+            اطلاعات «{typeDef.label}»
+          </h2>
+          <p className="mt-1 text-[0.7rem] leading-5 text-ink-soft">
+            این فیلدها مخصوص همین نوع فاکتور هستند و روی برگهٔ چاپی هم می‌آیند. خالی گذاشتن آن‌ها
+            اشکالی ندارد.
+          </p>
+          {(["buyer", "seller", "extra"] as const).map((group: InvoiceFieldGroup) => {
+            const rows = typeDef.fields.filter((field) => field.group === group);
+            if (rows.length === 0) return null;
+            return (
+              <div key={group} className="mt-4">
+                <p className="text-[0.72rem] font-semibold text-plum/80">
+                  {INVOICE_FIELD_GROUP_LABELS[group]}
+                </p>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {rows.map((field) => {
+                    const id = `invoice-detail-${field.id}`;
+                    const value = details[field.id] ?? "";
+                    const setValue = (next: string) =>
+                      setDetails((current) => ({ ...current, [field.id]: next }));
+                    return (
+                      <div
+                        key={field.id}
+                        className={`field ${field.kind === "textarea" ? "sm:col-span-2" : ""}`}
+                      >
+                        <label htmlFor={id} className="label">
+                          {field.label}
+                        </label>
+                        {field.kind === "textarea" ? (
+                          <textarea
+                            id={id}
+                            value={value}
+                            onChange={(event) => setValue(event.target.value)}
+                            className="textarea text-[0.82rem]"
+                            rows={2}
+                            maxLength={field.maxLength ?? 400}
+                            placeholder={field.placeholder}
+                          />
+                        ) : (
+                          <input
+                            id={id}
+                            value={value}
+                            onChange={(event) => setValue(event.target.value)}
+                            className="input py-2 text-[0.82rem]"
+                            maxLength={field.maxLength ?? 400}
+                            placeholder={field.placeholder}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
       <section className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-plum-deep">اقلام فاکتور</h2>
@@ -642,18 +768,28 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
                 placeholder="0"
               />
             </div>
-            <label className="flex items-start gap-2 rounded-2xl border border-plum/10 bg-cream/50 px-3.5 py-3 text-[0.76rem] leading-5 text-ink-soft">
-              <input
-                type="checkbox"
-                checked={withTax}
-                onChange={(event) => setWithTax(event.target.checked)}
-                className="mt-0.5 size-4 rounded border-plum/30"
-              />
-              <span>
-                مالیات ۱۰٪ روی مبلغ بعد از تخفیف حساب شود و به فاکتور اضافه شود. اگر تیک را
-                بردارید، فاکتور بدون مالیات ثبت می‌شود.
-              </span>
-            </label>
+            {typeDef.taxMode === "none" ? (
+              <p className="rounded-2xl border border-plum/10 bg-cream/50 px-3.5 py-3 text-[0.76rem] leading-5 text-ink-soft">
+                «{typeDef.label}» مالیات ندارد و بدون مالیات ثبت می‌شود.
+              </p>
+            ) : typeDef.taxMode === "required" ? (
+              <p className="rounded-2xl border border-plum/10 bg-cream/50 px-3.5 py-3 text-[0.76rem] leading-5 text-ink-soft">
+                «{typeDef.label}» با مالیات ۱۰٪ روی مبلغ بعد از تخفیف ثبت می‌شود.
+              </p>
+            ) : (
+              <label className="flex items-start gap-2 rounded-2xl border border-plum/10 bg-cream/50 px-3.5 py-3 text-[0.76rem] leading-5 text-ink-soft">
+                <input
+                  type="checkbox"
+                  checked={withTax}
+                  onChange={(event) => setWithTax(event.target.checked)}
+                  className="mt-0.5 size-4 rounded border-plum/30"
+                />
+                <span>
+                  مالیات ۱۰٪ روی مبلغ بعد از تخفیف حساب شود و به فاکتور اضافه شود. اگر تیک را
+                  بردارید، فاکتور بدون مالیات ثبت می‌شود.
+                </span>
+              </label>
+            )}
             <div className="field">
               <label htmlFor="invoice-note" className="label">
                 توضیحات سفارش
@@ -842,7 +978,7 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
                 <dt className="text-ink-soft">تخفیف</dt>
                 <dd className="font-medium text-ink">{faNumber(num(discount))}</dd>
               </div>
-              {withTax && (
+              {taxOn && (
                 <div className="flex justify-between">
                   <dt className="text-ink-soft">مالیات (۱۰٪)</dt>
                   <dd className="font-medium text-ink">{faNumber(taxAmount)}</dd>
@@ -897,6 +1033,66 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
           </div>
         </div>
       </section>
+      </>
+      )}
+
+      {typeOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="انتخاب نوع فاکتور"
+        >
+          <button
+            type="button"
+            aria-label="بستن"
+            onClick={() => setTypeOpen(false)}
+            className="absolute inset-0 bg-plum-deep/40 backdrop-blur-sm"
+          />
+          <div className="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-plum/10 bg-[#fbf8f5] p-5 shadow-2xl">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base text-plum-deep">نوع فاکتور را انتخاب کنید</h2>
+              <button
+                type="button"
+                onClick={() => setTypeOpen(false)}
+                className="grid h-8 w-8 place-items-center rounded-xl border border-plum/15 bg-white text-plum-deep"
+                aria-label="بستن پاپ‌آپ"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="mt-1 text-[0.72rem] leading-5 text-ink-soft">
+              بعد از انتخاب، فیلدهای همان نوع فاکتور نمایش داده می‌شود.
+            </p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              {INVOICE_TYPES.map((type) => {
+                const active = type.id === invoiceType;
+                return (
+                  <button
+                    key={type.id}
+                    type="button"
+                    onClick={() => pickType(type.id)}
+                    className={`rounded-2xl border px-4 py-3 text-start transition ${
+                      active
+                        ? "border-plum bg-plum text-white"
+                        : "border-plum/10 bg-white text-ink hover:border-plum/40"
+                    }`}
+                  >
+                    <span className="block text-[0.84rem] font-semibold">{type.label}</span>
+                    <span
+                      className={`mt-1 block text-[0.7rem] leading-5 ${
+                        active ? "text-white/80" : "text-ink-soft"
+                      }`}
+                    >
+                      {type.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

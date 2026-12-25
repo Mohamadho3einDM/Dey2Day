@@ -9,31 +9,54 @@ import {
   INVOICE_TOKENS,
   MAX_INVOICE_LAYERS,
   defaultInvoiceLayer,
+  defaultTemplateForType,
   type InvoiceBlockId,
   type InvoiceLayer,
   type InvoiceLayerType,
   type InvoiceTemplate,
 } from "@/lib/accounting/invoice-template";
+import type { InvoiceTemplateMap } from "@/lib/accounting/invoice-template-store";
+import {
+  DEFAULT_INVOICE_TYPE,
+  INVOICE_TYPES,
+  invoiceTaxEnabled,
+  invoiceTypeDef,
+  type InvoiceTypeId,
+} from "@/lib/accounting/invoice-types";
 import type { Invoice } from "@/lib/accounting/types";
 import { InvoiceDocument } from "./invoice-document";
 import { InvoicePrintStyles } from "./invoice-print-styles";
 
 /** One made-up invoice for the live preview; it is never saved. */
-const SAMPLE_INVOICE: Invoice = {
+function sampleInvoiceFor(typeId: InvoiceTypeId): Invoice {
+  const subtotal = 1250000;
+  const discount = 50000;
+  const taxable = subtotal - discount;
+  const tax = invoiceTaxEnabled(typeId, true) ? Math.round(taxable * 0.1) : 0;
+  const total = taxable + tax;
+  const paid = 500000;
+  const details: Record<string, string> = {};
+  for (const field of invoiceTypeDef(typeId).fields) {
+    details[field.id] =
+      field.group === "seller" ? "قنادی دی — نمونه" : `نمونه ${field.label}`;
+  }
+  return {
   id: "sample",
   number: 1042,
+  type: typeId,
+  details,
   customerId: null,
   customerName: "خانم رضایی",
   customerCode: "C-1001",
   customerPhone: "۰۹۱۲ ۰۰۰ ۰۰۰۰",
   issueDate: "2026-12-25",
   note: "تحویل پنجشنبه، بسته‌بندی هدیه",
-  subtotal: 1250000,
-  discount: 50000,
-  tax: 0,
-  total: 1200000,
-  paid: 500000,
-  balance: 700000,
+  subtotal,
+  discount,
+  tax,
+  total,
+  paid,
+  balance: total - paid,
   previousBalance: 0,
   carryPrevious: false,
   status: "issued",
@@ -78,7 +101,8 @@ const SAMPLE_INVOICE: Invoice = {
   orderDeliveryTime: "",
   recipientName: "",
   recipientPhone: "",
-};
+  };
+}
 
 const LAYER_BUTTONS: InvoiceLayerType[] = ["text", "image", "box", "line"];
 
@@ -146,11 +170,25 @@ function ColorField({
 }
 
 interface InvoiceTemplateBuilderProps {
-  initial: InvoiceTemplate;
+  initial: InvoiceTemplateMap;
 }
 
 export function InvoiceTemplateBuilder({ initial }: InvoiceTemplateBuilderProps) {
-  const [template, setTemplate] = useState<InvoiceTemplate>(initial);
+  const [templates, setTemplates] = useState<InvoiceTemplateMap>(initial);
+  const [activeType, setActiveType] = useState<InvoiceTypeId>(DEFAULT_INVOICE_TYPE);
+  const template = templates[activeType];
+  const setTemplate = (
+    updater: InvoiceTemplate | ((current: InvoiceTemplate) => InvoiceTemplate),
+  ) => {
+    setTemplates((all) => ({
+      ...all,
+      [activeType]:
+        typeof updater === "function"
+          ? (updater as (current: InvoiceTemplate) => InvoiceTemplate)(all[activeType])
+          : updater,
+    }));
+    setSaved(false);
+  };
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -210,8 +248,15 @@ export function InvoiceTemplateBuilder({ initial }: InvoiceTemplateBuilderProps)
     setSaved(false);
   };
 
+  const switchType = (type: InvoiceTypeId) => {
+    setActiveType(type);
+    setSelectedId(null);
+    setError(null);
+    setSaved(false);
+  };
+
   const resetTemplate = () => {
-    setTemplate(DEFAULT_INVOICE_TEMPLATE);
+    setTemplate(defaultTemplateForType(activeType));
     setSelectedId(null);
     setError(null);
     setSaved(false);
@@ -225,7 +270,7 @@ export function InvoiceTemplateBuilder({ initial }: InvoiceTemplateBuilderProps)
       const response = await fetch("/api/admin/accounting/invoice-template", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(template),
+        body: JSON.stringify({ type: activeType, template }),
       });
       const data = (await response.json().catch(() => null)) as
         | { template?: InvoiceTemplate; error?: string }
@@ -234,7 +279,7 @@ export function InvoiceTemplateBuilder({ initial }: InvoiceTemplateBuilderProps)
         setError(data?.error ?? "ذخیرهٔ قالب فاکتور ناموفق بود.");
         return;
       }
-      setTemplate(data.template);
+      setTemplates((all) => ({ ...all, [activeType]: data.template! }));
       setSaved(true);
     } catch {
       setError("ارتباط با سرور برقرار نشد.");
@@ -247,8 +292,35 @@ export function InvoiceTemplateBuilder({ initial }: InvoiceTemplateBuilderProps)
     <div className="min-w-0">
       <InvoicePrintStyles />
 
-      <div className="no-print flex flex-wrap items-center justify-end gap-2">
-        {saved && <span className="text-[0.78rem] text-goose">قالب فاکتور ذخیره شد.</span>}
+      <div className="no-print rounded-3xl border border-plum/10 bg-white/80 p-4">
+        <p className="text-[0.78rem] font-semibold text-plum-deep">نوع فاکتور</p>
+        <p className="mt-1 text-[0.7rem] leading-5 text-ink-soft">
+          هر نوع فاکتور قالب چاپی جدا دارد. نوع را انتخاب کنید و قالب همان نوع را عوض کنید.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {INVOICE_TYPES.map((type) => {
+            const active = type.id === activeType;
+            return (
+              <button
+                key={type.id}
+                type="button"
+                onClick={() => switchType(type.id)}
+                className={`rounded-xl border px-3 py-1.5 text-[0.76rem] transition ${
+                  active
+                    ? "border-plum bg-plum text-white"
+                    : "border-plum/15 bg-white text-ink-soft hover:border-plum/40"
+                }`}
+              >
+                {type.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-[0.7rem] text-ink-soft">{invoiceTypeDef(activeType).description}</p>
+      </div>
+
+      <div className="no-print mt-4 flex flex-wrap items-center justify-end gap-2">
+        {saved && <span className="text-[0.78rem] text-goose">قالب این نوع فاکتور ذخیره شد.</span>}
         <button type="button" onClick={resetTemplate} disabled={saving} className="btn btn-ghost btn-sm">
           بازگشت به قالب پیش‌فرض
         </button>
@@ -710,14 +782,14 @@ export function InvoiceTemplateBuilder({ initial }: InvoiceTemplateBuilderProps)
         <div className="min-w-0">
           <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-[0.78rem] text-ink-soft">
-              پیش‌نمایش با یک فاکتور نمونه؛ روی کاغذ به اندازهٔ A4 چاپ می‌شود.
+              پیش‌نمایش با یک فاکتور نمونه از نوع «{invoiceTypeDef(activeType).label}»؛ روی کاغذ به اندازهٔ A4 چاپ می‌شود.
             </p>
             <button type="button" onClick={() => window.print()} className="btn btn-ghost btn-sm">
               چاپ نمونه
             </button>
           </div>
           <div className="print-area min-w-0">
-            <InvoiceDocument invoice={SAMPLE_INVOICE} template={template} />
+            <InvoiceDocument invoice={sampleInvoiceFor(activeType)} template={template} />
           </div>
         </div>
       </div>

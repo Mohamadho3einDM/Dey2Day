@@ -13,8 +13,16 @@
 import { faNumber, formatFaDate } from "@/lib/format";
 import type { Invoice } from "./types";
 import { formatMoney } from "./utils";
+import { INVOICE_TYPE_LABELS, invoiceTypeDef, normalizeInvoiceType } from "./invoice-types";
 
-export type InvoiceBlockId = "header" | "meta" | "items" | "totals" | "note" | "footer";
+export type InvoiceBlockId =
+  | "header"
+  | "meta"
+  | "parties"
+  | "items"
+  | "totals"
+  | "note"
+  | "footer";
 
 export interface InvoiceBlock {
   id: InvoiceBlockId;
@@ -24,6 +32,7 @@ export interface InvoiceBlock {
 export const INVOICE_BLOCK_LABELS: Record<InvoiceBlockId, string> = {
   header: "سربرگ (لوگو، نام، شماره و تاریخ)",
   meta: "اطلاعات خریدار",
+  parties: "مشخصات خریدار و فروشنده (فیلدهای نوع فاکتور)",
   items: "جدول اقلام",
   totals: "جمع و مبالغ",
   note: "توضیحات فاکتور",
@@ -103,6 +112,13 @@ export const INVOICE_TOKENS: { token: string; label: string }[] = [
   { token: "{{paid}}", label: "پرداخت‌شده" },
   { token: "{{balance}}", label: "مانده" },
   { token: "{{previousBalance}}", label: "بدهی باقی‌مانده" },
+  { token: "{{invoiceType}}", label: "نوع فاکتور" },
+  { token: "{{buyerNationalId}}", label: "شناسه یا کد ملی خریدار" },
+  { token: "{{buyerEconomicCode}}", label: "کد اقتصادی خریدار" },
+  { token: "{{buyerPostalCode}}", label: "کد پستی خریدار" },
+  { token: "{{buyerAddress}}", label: "نشانی خریدار" },
+  { token: "{{sellerName}}", label: "نام فروشنده" },
+  { token: "{{sellerEconomicCode}}", label: "کد اقتصادی فروشنده" },
 ];
 
 export const DEFAULT_INVOICE_TEMPLATE: InvoiceTemplate = {
@@ -117,6 +133,7 @@ export const DEFAULT_INVOICE_TEMPLATE: InvoiceTemplate = {
   blocks: [
     { id: "header", visible: true },
     { id: "meta", visible: true },
+    { id: "parties", visible: true },
     { id: "items", visible: true },
     { id: "totals", visible: true },
     { id: "note", visible: true },
@@ -230,6 +247,7 @@ export function normalizeInvoiceTemplate(
       if (
         (id !== "header" &&
           id !== "meta" &&
+          id !== "parties" &&
           id !== "items" &&
           id !== "totals" &&
           id !== "note" &&
@@ -242,8 +260,13 @@ export function normalizeInvoiceTemplate(
       blocks.push({ id, visible: row.visible !== false });
     }
   }
+  // Blocks missing from an older template slot in before the footer, so the
+  // new buyer/seller block lands above the footer and not after it.
   for (const fallback of d.blocks) {
-    if (!seen.has(fallback.id)) blocks.push({ ...fallback });
+    if (seen.has(fallback.id)) continue;
+    const footerIndex = blocks.findIndex((block) => block.id === "footer");
+    if (footerIndex === -1) blocks.push({ ...fallback });
+    else blocks.splice(footerIndex, 0, { ...fallback });
   }
 
   const layers: InvoiceLayer[] = [];
@@ -279,15 +302,29 @@ export function serializeInvoiceTemplate(template: InvoiceTemplate): string {
   return JSON.stringify(template);
 }
 
+/** The built-in look of one invoice kind; the title follows the kind. */
+export function defaultTemplateForType(type: unknown): InvoiceTemplate {
+  const base = DEFAULT_INVOICE_TEMPLATE;
+  return {
+    ...base,
+    docTitle: invoiceTypeDef(type).docTitle,
+    blocks: base.blocks.map((block) => ({ ...block })),
+    layers: [],
+  };
+}
+
 /** Reads a stored value for rendering; never throws and always returns a template. */
-export function parseInvoiceTemplate(raw: string): InvoiceTemplate {
+export function parseInvoiceTemplate(
+  raw: string,
+  fallback: InvoiceTemplate = DEFAULT_INVOICE_TEMPLATE,
+): InvoiceTemplate {
   const value = raw.trim();
-  if (!value) return DEFAULT_INVOICE_TEMPLATE;
+  if (!value) return fallback;
   try {
     const result = normalizeInvoiceTemplate(JSON.parse(value));
-    return result.ok ? result.template : DEFAULT_INVOICE_TEMPLATE;
+    return result.ok ? result.template : fallback;
   } catch {
-    return DEFAULT_INVOICE_TEMPLATE;
+    return fallback;
   }
 }
 
@@ -306,6 +343,8 @@ export function invoiceTokenValues(invoice: Invoice): Record<string, string> {
     paid: formatMoney(invoice.paid),
     balance: formatMoney(invoice.balance),
     previousBalance: formatMoney(Math.abs(invoice.previousBalance)),
+    invoiceType: INVOICE_TYPE_LABELS[normalizeInvoiceType(invoice.type)],
+    ...(invoice.details ?? {}),
   };
 }
 

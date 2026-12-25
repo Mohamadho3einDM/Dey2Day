@@ -194,6 +194,8 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     customer_name    VARCHAR(191) NOT NULL,
     customer_code    VARCHAR(32) NOT NULL DEFAULT '',
     customer_phone   VARCHAR(64) NOT NULL DEFAULT '',
+    type             VARCHAR(32) NOT NULL DEFAULT 'unofficial',
+    details          MEDIUMTEXT NOT NULL,
     issue_date       VARCHAR(32) NOT NULL,
     note             TEXT NOT NULL,
     subtotal         BIGINT NOT NULL DEFAULT 0,
@@ -346,6 +348,9 @@ export const PAYMENT_ALLOCATION_STATEMENTS: string[] = [
 export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE customers ADD COLUMN code VARCHAR(32) NOT NULL DEFAULT ''",
   "ALTER TABLE invoices ADD COLUMN customer_code VARCHAR(32) NOT NULL DEFAULT ''",
+  // Kind of invoice and its own extra fields (buyer and seller details).
+  "ALTER TABLE invoices ADD COLUMN type VARCHAR(32) NOT NULL DEFAULT 'unofficial'",
+  "ALTER TABLE invoices ADD COLUMN details MEDIUMTEXT NOT NULL",
   "ALTER TABLE orders ADD COLUMN category VARCHAR(191) NOT NULL DEFAULT ''",
   "ALTER TABLE orders ADD COLUMN order_date VARCHAR(32) NOT NULL DEFAULT ''",
   "ALTER TABLE orders ADD COLUMN items MEDIUMTEXT NOT NULL",

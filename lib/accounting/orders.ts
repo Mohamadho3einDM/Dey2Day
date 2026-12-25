@@ -376,6 +376,8 @@ export async function convertOrderToInvoice(
     // Only the note the customer wrote on the order. The items live in their
     // own invoice lines, not inside the note text.
     const result = await createInvoiceOn(tx, {
+      type: order.withTax ? "official" : "unofficial",
+      details: {},
       customerId: order.customerId,
       customerName: order.customerName,
       customerPhone: order.customerPhone,

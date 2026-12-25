@@ -8,6 +8,7 @@ import { faNumber, formatFaDate } from "@/lib/format";
 import { requirePage } from "@/lib/admin-access";
 import { getInvoice } from "@/lib/accounting/invoices";
 import { getInvoiceTemplate } from "@/lib/accounting/invoice-template-store";
+import { INVOICE_TYPE_LABELS } from "@/lib/accounting/invoice-types";
 import { listPayments } from "@/lib/accounting/payments";
 import { listActiveSourceCards, visibleCardIds } from "@/lib/accounting/source-cards";
 import {
@@ -33,7 +34,7 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
   const [payments, cards, template] = await Promise.all([
     listPayments({ invoiceId: id, limit: 50 }),
     listActiveSourceCards().then((all) => visibleCardIds(all, session)),
-    getInvoiceTemplate(),
+    getInvoiceTemplate(invoice.type),
   ]);
 
   return (
@@ -61,7 +62,7 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
             {formatFaDate(invoice.issueDate)}
           </p>
           <p className="mt-1 text-[0.72rem] text-ink-soft/80">
-            ثبت‌کننده: {invoice.createdByName || "—"}
+            نوع فاکتور: {INVOICE_TYPE_LABELS[invoice.type]} — ثبت‌کننده: {invoice.createdByName || "—"}
           </p>
         </div>
 
