@@ -3,8 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
-import type { SourceCard } from "@/lib/accounting/types";
-import { PAYMENT_METHOD_LABELS, formatMoney } from "@/lib/accounting/utils";
+import type { InvoiceStatus, SourceCard } from "@/lib/accounting/types";
+import {
+  INVOICE_NEXT_STATUSES,
+  INVOICE_STATUS_ACTION_LABELS,
+  INVOICE_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS,
+  formatMoney,
+} from "@/lib/accounting/utils";
 
 /** Thousands separators for a money input, e.g. 1500000 becomes 1,500,000. */
 function moneyText(value: string): string {
@@ -15,6 +21,7 @@ function moneyText(value: string): string {
 interface InvoiceActionsProps {
   cards?: SourceCard[];
   invoiceId: string;
+  status: InvoiceStatus;
   remaining: number;
   today: string;
   canCancel: boolean;
@@ -24,6 +31,7 @@ interface InvoiceActionsProps {
 export function InvoiceActions({
   cards = [],
   invoiceId,
+  status,
   remaining,
   today,
   canCancel,
@@ -85,6 +93,36 @@ export function InvoiceActions({
       setChequeDate("");
       setTransferCard("");
       setTransferTracking("");
+      router.refresh();
+    } catch {
+      setError("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const nextStatuses = (INVOICE_NEXT_STATUSES[status] ?? []).filter(
+    (next) => next !== "canceled",
+  );
+
+  const changeStatus = async (nextStatus: string) => {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/admin/accounting/invoices/${invoiceId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "status", status: nextStatus }),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setError(data?.error ?? "تغییر وضعیت فاکتور ناموفق بود.");
+        return;
+      }
+      setNotice(
+        `وضعیت فاکتور به «${INVOICE_STATUS_LABELS[nextStatus] ?? nextStatus}» تغییر کرد.`,
+      );
       router.refresh();
     } catch {
       setError("ارتباط با سرور برقرار نشد.");
@@ -321,6 +359,28 @@ export function InvoiceActions({
             {busy ? "در حال ثبت…" : "ثبت دریافت"}
           </button>
         </form>
+      )}
+
+      {nextStatuses.length > 0 && (
+        <div className="rounded-2xl bg-white/80 p-4">
+          <p className="text-[0.82rem] font-semibold text-plum-deep">تغییر وضعیت</p>
+          <p className="mt-1 text-[0.68rem] text-ink-soft">
+            وضعیت فعلی: {INVOICE_STATUS_LABELS[status] ?? status}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {nextStatuses.map((nextStatus) => (
+              <button
+                key={nextStatus}
+                type="button"
+                onClick={() => changeStatus(nextStatus)}
+                disabled={busy}
+                className="btn btn-primary btn-sm"
+              >
+                {INVOICE_STATUS_ACTION_LABELS[nextStatus] ?? nextStatus}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {(error || notice) && (

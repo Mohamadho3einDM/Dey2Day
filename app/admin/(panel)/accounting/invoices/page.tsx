@@ -13,7 +13,9 @@ const FILTERS: { value: string; label: string }[] = [
   { value: "all", label: "همه" },
   { value: "open", label: "باز" },
   { value: "draft", label: "پیش‌نویس" },
-  { value: "issued", label: "قطعی" },
+  { value: "registered", label: "ثبت‌شده" },
+  { value: "issued", label: "صادرشده" },
+  { value: "delivered", label: "تحویل‌شده" },
   { value: "debt", label: "دارای بدهی" },
   { value: "settled", label: "تسویه‌شده" },
   { value: "canceled", label: "لغوشده" },
@@ -27,7 +29,7 @@ export default async function InvoiceListPage({ searchParams }: PageProps) {
   await requirePage("invoices");
   const { status = "all", q = "" } = await searchParams;
   const invoices = await listInvoices({
-    status: status as InvoiceStatus | "all" | "open",
+    status: status as InvoiceStatus | "all" | "open" | "undelivered",
     q: q || undefined,
   });
 

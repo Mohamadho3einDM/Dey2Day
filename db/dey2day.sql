@@ -133,7 +133,7 @@ CREATE TABLE `invoices` (
   KEY idx_invoices_issue_date (issue_date),
   KEY idx_invoices_status (status),
   KEY idx_invoices_customer (customer_id),
-  CONSTRAINT chk_invoices_status CHECK (status IN ('draft', 'issued', 'debt', 'settled', 'canceled')),
+  CONSTRAINT chk_invoices_status CHECK (status IN ('draft', 'registered', 'issued', 'delivered', 'debt', 'settled', 'canceled')),
   CONSTRAINT chk_invoices_carry CHECK (carry_previous IN (0, 1)),
   CONSTRAINT fk_invoices_customer FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -29,7 +29,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   categories: "دسته‌بندی‌ها",
   customers: "مشتریان",
   invoices: "فاکتورهای فروش",
-  orders: "سفارش‌ها",
+  orders: "گزارش تحویل",
   payments: "دریافت و پرداخت",
   cards: "کارت‌های مبدأ",
   expenses: "هزینه‌ها",

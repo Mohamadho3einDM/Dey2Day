@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/admin-access";
-import { listOrders } from "@/lib/accounting/orders";
-import type { CakeOrder } from "@/lib/accounting/types";
-import { addDaysIso, isValidIsoDate, todayIso, ORDER_STATUS_LABELS } from "@/lib/accounting/utils";
+import { listInvoices } from "@/lib/accounting/invoices";
+import type { Invoice } from "@/lib/accounting/types";
+import { addDaysIso, isValidIsoDate, todayIso, INVOICE_STATUS_LABELS } from "@/lib/accounting/utils";
 import { faNumber, formatFaDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -17,27 +17,27 @@ function weekdayName(iso: string): string {
 
 interface DayBucket {
   iso: string;
-  orders: CakeOrder[];
+  invoices: Invoice[];
 }
 
-function groupByDay(orders: CakeOrder[]): DayBucket[] {
-  const map = new Map<string, CakeOrder[]>();
-  for (const order of orders) {
-    const key = order.deliveryDate || "";
+function groupByDay(invoices: Invoice[]): DayBucket[] {
+  const map = new Map<string, Invoice[]>();
+  for (const invoice of invoices) {
+    const key = invoice.deliveryDate || "";
     if (!key) continue;
     const bucket = map.get(key) ?? [];
-    bucket.push(order);
+    bucket.push(invoice);
     map.set(key, bucket);
   }
   return [...map.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([iso, list]) => ({ iso, orders: list }));
+    .map(([iso, list]) => ({ iso, invoices: list }));
 }
 
-function aggregateItems(orders: CakeOrder[]): { title: string; quantity: number }[] {
+function aggregateItems(invoices: Invoice[]): { title: string; quantity: number }[] {
   const map = new Map<string, number>();
-  for (const order of orders) {
-    for (const item of order.items) {
+  for (const invoice of invoices) {
+    for (const item of invoice.items) {
       const title = item.title?.trim() || "بدون عنوان";
       const quantity = Number(item.quantity) || 1;
       map.set(title, (map.get(title) ?? 0) + quantity);
@@ -51,6 +51,54 @@ function aggregateItems(orders: CakeOrder[]): { title: string; quantity: number 
 function itemSummaryLine(items: { title: string; quantity: number }[]): string {
   if (items.length === 0) return "بدون آیتم";
   return items.map((item) => `${faNumber(item.quantity)} ${item.title}`).join("، ");
+}
+
+function sortForDelivery(invoices: Invoice[]): Invoice[] {
+  return [...invoices].sort((a, b) => {
+    if (a.deliveryDate !== b.deliveryDate) return a.deliveryDate < b.deliveryDate ? -1 : 1;
+    return (a.deliveryTime || "").localeCompare(b.deliveryTime || "");
+  });
+}
+
+function InvoiceDeliveryRow({ invoice }: { invoice: Invoice }) {
+  return (
+    <li className="px-5 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-[0.84rem] font-semibold text-ink">
+            فاکتور شمارهٔ {faNumber(invoice.number)}
+            {invoice.deliveryTime ? (
+              <span className="ms-2 text-[0.72rem] text-ink-soft">ساعت {invoice.deliveryTime}</span>
+            ) : null}
+          </p>
+          <p className="mt-1 text-[0.74rem] text-ink-soft">
+            {invoice.customerName || "—"}
+            {invoice.recipientName && invoice.recipientName !== invoice.customerName
+              ? ` — تحویل‌گیرنده: ${invoice.recipientName}`
+              : ""}
+            {invoice.recipientPhone && invoice.recipientPhone !== invoice.customerPhone
+              ? ` (${invoice.recipientPhone})`
+              : ""}
+          </p>
+        </div>
+        <span className="rounded-full bg-lilac-soft/70 px-2.5 py-1 text-[0.66rem] text-plum-deep">
+          {INVOICE_STATUS_LABELS[invoice.status] ?? invoice.status}
+        </span>
+      </div>
+      <ul className="mt-2 space-y-1 text-[0.74rem] text-ink-soft">
+        {invoice.items.map((item, index) => (
+          <li key={`${invoice.id}-${index}`}>
+            {faNumber(item.quantity)} × {item.title}
+            {item.flavor ? ` (${item.flavor})` : ""}
+            {item.weightGrams ? ` — ${faNumber(item.weightGrams)} گرم` : ""}
+          </li>
+        ))}
+      </ul>
+      {invoice.note ? (
+        <p className="mt-2 text-[0.7rem] text-ink-soft/80">یادداشت: {invoice.note}</p>
+      ) : null}
+    </li>
+  );
 }
 
 export default async function DeliveryReportPage({
@@ -74,16 +122,17 @@ export default async function DeliveryReportPage({
   const selectedDay =
     rawDay && rawDay !== "all" && isValidIsoDate(rawDay) ? rawDay : "all";
 
-  const orders = await listOrders({ status: "open", from: today, to });
-  const buckets = groupByDay(orders);
+  const invoices = sortForDelivery(
+    await listInvoices({ status: "undelivered", deliveryFrom: today, deliveryTo: to }),
+  );
+  const buckets = groupByDay(invoices);
   const bucketByDay = new Map(buckets.map((bucket) => [bucket.iso, bucket]));
 
-  const selectedOrders =
+  const selectedInvoices =
     selectedDay === "all"
-      ? orders
-      : bucketByDay.get(selectedDay)?.orders ?? [];
-  const selectedSummary = aggregateItems(selectedOrders);
-  const overallSummary = aggregateItems(orders);
+      ? invoices
+      : bucketByDay.get(selectedDay)?.invoices ?? [];
+  const selectedSummary = aggregateItems(selectedInvoices);
 
   const dayTabs = Array.from({ length: days }, (_, index) => addDaysIso(today, index));
 
@@ -96,12 +145,12 @@ export default async function DeliveryReportPage({
             گزارش تحویل
           </h1>
           <p className="mt-2 text-sm leading-7 text-ink-soft">
-            سفارش‌های آینده را بر اساس روز تحویل ببینید و برنامهٔ پخت را بچینید.
+            فاکتورهای آینده را بر اساس روز تحویل ببینید و برنامهٔ پخت را بچینید.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/admin/accounting/orders" className="btn btn-ghost">
-            سفارش‌ها
+          <Link href="/admin/accounting/invoices" className="btn btn-ghost">
+            فاکتورها
           </Link>
           <Link href="/admin" className="btn btn-ghost">
             داشبورد
@@ -147,7 +196,7 @@ export default async function DeliveryReportPage({
           </Link>
           {dayTabs.map((iso) => {
             const active = selectedDay === iso;
-            const hasOrders = bucketByDay.has(iso);
+            const hasInvoices = bucketByDay.has(iso);
             return (
               <Link
                 key={iso}
@@ -155,7 +204,7 @@ export default async function DeliveryReportPage({
                 className={`rounded-full border px-3.5 py-1.5 text-[0.74rem] transition ${
                   active
                     ? "border-plum bg-plum text-white"
-                    : hasOrders
+                    : hasInvoices
                       ? "border-plum/15 bg-white/70 text-plum-deep hover:bg-white hover:text-plum"
                       : "border-plum/8 bg-cream/40 text-ink-soft/60"
                 }`}
@@ -169,14 +218,14 @@ export default async function DeliveryReportPage({
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-3xl border border-plum/10 bg-gradient-to-br from-lilac-soft to-white p-5">
-          <p className="text-[0.72rem] text-ink-soft">سفارش‌های باز</p>
+          <p className="text-[0.72rem] text-ink-soft">فاکتورهای در انتظار تحویل</p>
           <p className="mt-3 text-[1.6rem] font-semibold leading-none text-plum-deep">
-            {faNumber(orders.length)}
+            {faNumber(invoices.length)}
           </p>
           <p className="mt-2 text-[0.68rem] text-ink-soft/70">در بازهٔ انتخابی</p>
         </div>
         <div className="rounded-3xl border border-plum/10 bg-gradient-to-br from-mint/50 to-white p-5">
-          <p className="text-[0.72rem] text-ink-soft">روزهای با سفارش</p>
+          <p className="text-[0.72rem] text-ink-soft">روزهای با تحویل</p>
           <p className="mt-3 text-[1.6rem] font-semibold leading-none text-plum-deep">
             {faNumber(buckets.length)}
           </p>
@@ -212,7 +261,7 @@ export default async function DeliveryReportPage({
           </div>
         </div>
         {selectedSummary.length === 0 ? (
-          <p className="mt-4 text-sm text-ink-soft">در این بازه سفارشی ثبت نشده است.</p>
+          <p className="mt-4 text-sm text-ink-soft">در این بازه فاکتوری برای تحویل ثبت نشده است.</p>
         ) : (
           <ul className="mt-4 divide-y divide-plum/6">
             {selectedSummary.map((item) => (
@@ -231,11 +280,11 @@ export default async function DeliveryReportPage({
         <div className="mt-6 space-y-6">
           {buckets.length === 0 ? (
             <section className="rounded-3xl border border-plum/10 bg-white/80 p-6 text-center">
-              <p className="text-sm text-ink-soft">در این بازه سفارش بازی وجود ندارد.</p>
+              <p className="text-sm text-ink-soft">در این بازه فاکتور در انتظار تحویلی وجود ندارد.</p>
             </section>
           ) : (
             buckets.map((bucket) => {
-              const daySummary = aggregateItems(bucket.orders);
+              const daySummary = aggregateItems(bucket.invoices);
               return (
                 <section
                   key={bucket.iso}
@@ -251,46 +300,12 @@ export default async function DeliveryReportPage({
                       </p>
                     </div>
                     <span className="text-[0.7rem] text-ink-soft">
-                      {faNumber(bucket.orders.length)} سفارش
+                      {faNumber(bucket.invoices.length)} فاکتور
                     </span>
                   </div>
                   <ul className="divide-y divide-plum/6">
-                    {bucket.orders.map((order) => (
-                      <li key={order.id} className="px-5 py-4">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <p className="text-[0.84rem] font-semibold text-ink">
-                              سفارش شمارهٔ {faNumber(order.number)}
-                              {order.deliveryTime ? (
-                                <span className="ms-2 text-[0.72rem] text-ink-soft">
-                                  ساعت {order.deliveryTime}
-                                </span>
-                              ) : null}
-                            </p>
-                            <p className="mt-1 text-[0.74rem] text-ink-soft">
-                              {order.customerName || "—"}
-                              {order.recipientName && order.recipientName !== order.customerName
-                                ? ` — تحویل‌گیرنده: ${order.recipientName}`
-                                : ""}
-                            </p>
-                          </div>
-                          <span className="rounded-full bg-lilac-soft/70 px-2.5 py-1 text-[0.66rem] text-plum-deep">
-                            {ORDER_STATUS_LABELS[order.status]}
-                          </span>
-                        </div>
-                        <ul className="mt-2 space-y-1 text-[0.74rem] text-ink-soft">
-                          {order.items.map((item, index) => (
-                            <li key={`${order.id}-${index}`}>
-                              {faNumber(item.quantity)} × {item.title}
-                              {item.flavor ? ` (${item.flavor})` : ""}
-                              {item.weightGrams ? ` — ${faNumber(item.weightGrams)} گرم` : ""}
-                            </li>
-                          ))}
-                        </ul>
-                        {order.note ? (
-                          <p className="mt-2 text-[0.7rem] text-ink-soft/80">یادداشت: {order.note}</p>
-                        ) : null}
-                      </li>
+                    {bucket.invoices.map((invoice) => (
+                      <InvoiceDeliveryRow key={invoice.id} invoice={invoice} />
                     ))}
                   </ul>
                 </section>
@@ -302,54 +317,20 @@ export default async function DeliveryReportPage({
         <section className="mt-6 overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-plum/8 px-5 py-4">
             <h2 className="text-sm font-semibold text-plum-deep">
-              سفارش‌های {formatFaDate(selectedDay)}
+              فاکتورهای {formatFaDate(selectedDay)}
             </h2>
             <span className="text-[0.7rem] text-ink-soft">
-              {faNumber(selectedOrders.length)} سفارش
+              {faNumber(selectedInvoices.length)} فاکتور
             </span>
           </div>
-          {selectedOrders.length === 0 ? (
+          {selectedInvoices.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm text-ink-soft">
-              در این روز سفارش بازی وجود ندارد.
+              در این روز فاکتوری در انتظار تحویل وجود ندارد.
             </p>
           ) : (
             <ul className="divide-y divide-plum/6">
-              {selectedOrders.map((order) => (
-                <li key={order.id} className="px-5 py-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="text-[0.84rem] font-semibold text-ink">
-                        سفارش شمارهٔ {faNumber(order.number)}
-                        {order.deliveryTime ? (
-                          <span className="ms-2 text-[0.72rem] text-ink-soft">
-                            ساعت {order.deliveryTime}
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="mt-1 text-[0.74rem] text-ink-soft">
-                        {order.customerName || "—"}
-                        {order.recipientName && order.recipientName !== order.customerName
-                          ? ` — تحویل‌گیرنده: ${order.recipientName}`
-                          : ""}
-                      </p>
-                    </div>
-                    <span className="rounded-full bg-lilac-soft/70 px-2.5 py-1 text-[0.66rem] text-plum-deep">
-                      {ORDER_STATUS_LABELS[order.status]}
-                    </span>
-                  </div>
-                  <ul className="mt-2 space-y-1 text-[0.74rem] text-ink-soft">
-                    {order.items.map((item, index) => (
-                      <li key={`${order.id}-${index}`}>
-                        {faNumber(item.quantity)} × {item.title}
-                        {item.flavor ? ` (${item.flavor})` : ""}
-                        {item.weightGrams ? ` — ${faNumber(item.weightGrams)} گرم` : ""}
-                      </li>
-                    ))}
-                  </ul>
-                  {order.note ? (
-                    <p className="mt-2 text-[0.7rem] text-ink-soft/80">یادداشت: {order.note}</p>
-                  ) : null}
-                </li>
+              {selectedInvoices.map((invoice) => (
+                <InvoiceDeliveryRow key={invoice.id} invoice={invoice} />
               ))}
             </ul>
           )}
@@ -358,4 +339,3 @@ export default async function DeliveryReportPage({
     </div>
   );
 }
-

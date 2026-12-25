@@ -33,7 +33,8 @@ const SELECT_CUSTOMERS = `
   SELECT c.*,
          COALESCE((
            SELECT SUM(i.total) FROM invoices i
-            WHERE i.customer_id = c.id AND i.status IN ('issued', 'debt', 'settled')
+            WHERE i.customer_id = c.id
+              AND i.status IN ('registered', 'issued', 'delivered', 'debt', 'settled')
          ), 0) AS billed,
          COALESCE((
            SELECT SUM(CASE WHEN p.direction = 'in' THEN p.amount ELSE -p.amount END)

@@ -5,8 +5,9 @@ import {
   deleteInvoice,
   getInvoice,
   updateDraftInvoice,
+  updateInvoiceStatus,
 } from "@/lib/accounting/invoices";
-import { validateInvoiceInput } from "@/lib/accounting/validation";
+import { isInvoiceStatus, validateInvoiceInput } from "@/lib/accounting/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +36,17 @@ export async function PATCH(request: Request, { params }: Params) {
     const invoice = await cancelInvoice(id, actorOf(access.session));
     if (!invoice) return NextResponse.json({ error: "فاکتور پیدا نشد." }, { status: 404 });
     return NextResponse.json({ invoice });
+  }
+
+  if (body.action === "status") {
+    if (!isInvoiceStatus(body.status)) {
+      return NextResponse.json({ error: "وضعیت فاکتور نامعتبر است." }, { status: 400 });
+    }
+    const result = await updateInvoiceStatus(id, body.status, actorOf(access.session));
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    return NextResponse.json({ invoice: result.invoice });
   }
 
   const parsed = validateInvoiceInput(body);

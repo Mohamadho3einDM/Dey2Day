@@ -8,6 +8,7 @@ import { removeCardTransactionOn } from "./source-cards";
 import { nextSequenceNumber } from "./schema";
 import type { Invoice, InvoiceInput, InvoiceItem, InvoiceStatus, Payment } from "./types";
 import { listPayments } from "./payments";
+import { INVOICE_NEXT_STATUSES } from "./utils";
 import { applyInvoiceStockOn, restoreInvoiceStockOn } from "./warehouse";
 import {
   invoiceTaxEnabled,
@@ -157,9 +158,12 @@ function mapInvoice(row: InvoiceRow, items: InvoiceItem[] = [], payments: Paymen
 
 export interface InvoiceFilters {
   q?: string;
-  status?: InvoiceStatus | "all" | "open";
+  status?: InvoiceStatus | "all" | "open" | "undelivered";
   from?: string;
   to?: string;
+  /** Delivery day range, for the delivery report and the dashboard. */
+  deliveryFrom?: string;
+  deliveryTo?: string;
   customerId?: string;
   limit?: number;
 }
@@ -178,7 +182,9 @@ export async function listInvoices(filters: InvoiceFilters = {}): Promise<Invoic
   }
   if (filters.status && filters.status !== "all") {
     if (filters.status === "open") {
-      where.push("i.status IN ('issued', 'debt')");
+      where.push("i.status IN ('registered', 'issued', 'delivered', 'debt')");
+    } else if (filters.status === "undelivered") {
+      where.push("i.status IN ('registered', 'issued', 'debt')");
     } else {
       where.push("i.status = ?");
       params.push(filters.status);
@@ -191,6 +197,14 @@ export async function listInvoices(filters: InvoiceFilters = {}): Promise<Invoic
   if (filters.to) {
     where.push("i.issue_date <= ?");
     params.push(filters.to);
+  }
+  if (filters.deliveryFrom) {
+    where.push("i.delivery_date <> '' AND i.delivery_date >= ?");
+    params.push(filters.deliveryFrom);
+  }
+  if (filters.deliveryTo) {
+    where.push("i.delivery_date <> '' AND i.delivery_date <= ?");
+    params.push(filters.deliveryTo);
   }
   if (filters.customerId) {
     where.push("i.customer_id = ?");
@@ -358,7 +372,8 @@ async function createInvoiceTx(
   const type = normalizeInvoiceType(input.type);
   const details = normalizeInvoiceDetails(type, input.details);
   const { subtotal, tax, total } = priceInvoice({ ...input, type });
-  const status: InvoiceStatus = input.status === "draft" ? "draft" : "issued";
+  const status: InvoiceStatus =
+    input.status === "draft" ? "draft" : input.status === "registered" ? "registered" : "issued";
 
   const number = await nextSequenceNumber(tx, "invoices");
 
@@ -418,9 +433,9 @@ async function createInvoiceTx(
       ...itemStatements(tx, id, input),
     ]);
 
-    // A final invoice takes its linked warehouse items out of stock, unless
-    // the order already took them (skipStock).
-    if (status === "issued" && !input.skipStock) {
+    // A registered or issued invoice takes its linked warehouse items out of
+    // stock, unless the order already took them (skipStock).
+    if (status !== "draft" && !input.skipStock) {
       await applyInvoiceStockOn(
         tx,
         {
@@ -433,7 +448,7 @@ async function createInvoiceTx(
       );
     }
 
-    if (input.paid > 0 && status === "issued") {
+    if (input.paid > 0 && status !== "draft") {
       const payment = await createPaymentOn(tx, {
         direction: "in",
         amount: Math.min(input.paid, payable),
@@ -560,6 +575,8 @@ export async function updateDraftInvoice(
   const type = normalizeInvoiceType(input.type);
   const details = normalizeInvoiceDetails(type, input.details);
   const { subtotal, tax, total } = priceInvoice({ ...input, type });
+  const nextStatus: InvoiceStatus =
+    input.status === "draft" ? "draft" : input.status === "registered" ? "registered" : "issued";
   const now = new Date().toISOString();
 
   return db.withTransaction(async (tx) => {
@@ -610,7 +627,7 @@ export async function updateDraftInvoice(
           total,
           customer?.balance ?? 0,
           input.carryPrevious && (customer?.balance ?? 0) > 0 ? 1 : 0,
-          input.status === "draft" ? "draft" : "issued",
+          nextStatus,
           now,
           id,
         ),
@@ -618,8 +635,8 @@ export async function updateDraftInvoice(
       ...itemStatements(tx, id, input),
     ]);
 
-    // A draft never touched stock; when it becomes final, stock goes out now.
-    if (input.status === "issued" && !input.skipStock) {
+    // A draft never touched stock; when it is registered or issued, stock goes out now.
+    if (nextStatus !== "draft" && !input.skipStock) {
       await applyInvoiceStockOn(
         tx,
         {
@@ -632,7 +649,7 @@ export async function updateDraftInvoice(
       );
     }
 
-    if (input.status === "issued" && input.paid > 0) {
+    if (nextStatus !== "draft" && input.paid > 0) {
       const payment = await createPaymentOn(tx, {
         direction: "in",
         amount: Math.min(input.paid, total),
@@ -693,6 +710,73 @@ export async function cancelInvoice(id: string, actor?: Actor): Promise<Invoice 
   });
 
   return getInvoice(id);
+}
+
+export type InvoiceStatusChange =
+  | { ok: true; invoice: Invoice }
+  | { ok: false; error: string; status: number };
+
+/**
+ * Moves an invoice along its lifecycle: draft → registered → issued →
+ * delivered. The first move out of draft takes the items out of stock, in
+ * the same transaction as the status change. Payments may later move the
+ * invoice to «دارای بدهی» or «تسویه‌شده».
+ */
+export async function updateInvoiceStatus(
+  id: string,
+  status: InvoiceStatus,
+  actor?: Actor,
+): Promise<InvoiceStatusChange> {
+  const db = await getDb();
+  const result = await db.withTransaction(async (tx) => {
+    const row = await tx
+      .prepare("SELECT id, number, status, issue_date FROM invoices WHERE id = ? FOR UPDATE")
+      .bind(id)
+      .first<{ id: string; number: number; status: InvoiceStatus; issue_date: string }>();
+    if (!row) {
+      return { ok: false, error: "فاکتور پیدا نشد.", status: 404 } as const;
+    }
+
+    const allowed = INVOICE_NEXT_STATUSES[row.status] ?? [];
+    if (!allowed.includes(status)) {
+      return { ok: false, error: "این تغییر وضعیت برای فاکتور مجاز نیست.", status: 409 } as const;
+    }
+
+    if (row.status === "draft") {
+      const { results: itemRows } = await tx
+        .prepare(
+          "SELECT product_id, title, unit, quantity FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order ASC",
+        )
+        .bind(id)
+        .all<{ product_id: string | null; title: string; unit: string; quantity: number }>();
+      await applyInvoiceStockOn(
+        tx,
+        {
+          invoiceId: id,
+          invoiceNumber: Number(row.number),
+          issueDate: row.issue_date,
+          items: itemRows.map((item) => ({
+            productId: item.product_id,
+            title: item.title,
+            unit: item.unit || "عدد",
+            quantity: Number(item.quantity),
+          })),
+        },
+        actor,
+      );
+    }
+
+    await tx
+      .prepare("UPDATE invoices SET status = ?, updated_at = ? WHERE id = ?")
+      .bind(status, new Date().toISOString(), id)
+      .run();
+    return { ok: true } as const;
+  });
+
+  if (!result.ok) return result;
+  const invoice = await getInvoice(id);
+  if (!invoice) return { ok: false, error: "فاکتور پیدا نشد.", status: 404 };
+  return { ok: true, invoice };
 }
 
 export async function deleteInvoice(id: string, actor?: Actor): Promise<boolean> {

@@ -236,7 +236,7 @@ export function InvoiceForm({
   const payable = total + (carried ? previousDebt : 0);
   const remaining = Math.max(0, payable - num(paid));
 
-  const submit = async (status: "issued" | "draft") => {
+  const submit = async (status: "registered" | "draft") => {
     setError(null);
     setNotice(null);
 
@@ -865,7 +865,7 @@ export function InvoiceForm({
             </div>
           </div>
           <p className="mt-2 text-[0.66rem] leading-5 text-ink-soft/70">
-            اگر شخص دیگری سفارش را تحویل می‌گیرد، تیک را بردارید و اطلاعات او را بنویسید.
+            اگر شخص دیگری فاکتور را تحویل می‌گیرد، تیک را بردارید و اطلاعات او را بنویسید.
           </p>
         </div>
       </section>
@@ -938,7 +938,7 @@ export function InvoiceForm({
             )}
             <div className="field">
               <label htmlFor="invoice-note" className="label">
-                توضیحات سفارش
+                توضیحات فاکتور
               </label>
               <textarea
                 id="invoice-note"
@@ -1151,11 +1151,11 @@ export function InvoiceForm({
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => submit("issued")}
+                onClick={() => submit("registered")}
                 disabled={saving}
                 className="btn btn-primary btn-sm flex-1"
               >
-                {saving ? "در حال ثبت…" : "ثبت و قطعی‌کردن فاکتور"}
+                {saving ? "در حال ثبت…" : "ثبت فاکتور"}
               </button>
               <button
                 type="button"
@@ -1167,8 +1167,8 @@ export function InvoiceForm({
               </button>
             </div>
             <p className="text-[0.68rem] leading-5 text-ink-soft/80">
-              پس از قطعی‌شدن، اقلام فاکتور تغییر نمی‌کنند. برای اصلاح، فاکتور را لغو کنید و
-              فاکتور تازه بزنید.
+              پس از ثبت، اقلام فاکتور تغییر نمی‌کنند. بعد از ثبت می‌توانید در صفحهٔ فاکتور آن را
+              «صادر» و سپس «تحویل‌شده» کنید. برای اصلاح، فاکتور را لغو کنید و فاکتور تازه بزنید.
             </p>
           </div>
         </div>

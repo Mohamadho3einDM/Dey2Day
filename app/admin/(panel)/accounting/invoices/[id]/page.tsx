@@ -120,6 +120,7 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
             <div className="mt-4">
               <InvoiceActions
                 invoiceId={invoice.id}
+                status={invoice.status}
                 remaining={
                   invoice.balance +
                   (invoice.carryPrevious ? Math.max(0, invoice.previousBalance) : 0)

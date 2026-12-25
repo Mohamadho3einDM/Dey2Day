@@ -13,7 +13,9 @@ import type {
 } from "./types";
 import { addDaysIso, todayIso } from "./utils";
 
-const SOLD_STATUSES = "('issued', 'debt', 'settled')";
+const SOLD_STATUSES = "('registered', 'issued', 'delivered', 'debt', 'settled')";
+/** Invoices that are still on their way to the customer. */
+const OPEN_DELIVERY_STATUSES = "('registered', 'issued', 'debt')";
 
 async function scalar(sql: string, ...params: (string | number)[]): Promise<number> {
   const db = await getDb();
@@ -57,8 +59,8 @@ export async function getOverview(): Promise<AccountingOverview> {
       today,
     ),
     scalar(
-      `SELECT COUNT(*) AS value FROM orders
-        WHERE delivery_date = ? AND status <> 'canceled'`,
+      `SELECT COUNT(*) AS value FROM invoices
+        WHERE delivery_date = ? AND status IN ${OPEN_DELIVERY_STATUSES}`,
       today,
     ),
     scalar(
@@ -89,8 +91,8 @@ export async function getOverview(): Promise<AccountingOverview> {
     ),
     scalar("SELECT COUNT(*) AS value FROM customers"),
     scalar(
-      `SELECT COUNT(*) AS value FROM orders
-        WHERE status NOT IN ('delivered', 'settled', 'canceled')`,
+      `SELECT COUNT(*) AS value FROM invoices
+        WHERE status IN ${OPEN_DELIVERY_STATUSES}`,
     ),
   ]);
 

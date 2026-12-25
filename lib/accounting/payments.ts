@@ -249,7 +249,7 @@ export async function recalcInvoiceStatusOn(
                        SELECT SUM(a.amount) FROM payment_allocations a
                         WHERE a.invoice_id = i.id
                      ), 0) > 0 THEN 'debt'
-                ELSE 'issued'
+                ELSE i.status
               END,
               i.updated_at = ?
         WHERE i.id = ?
@@ -322,7 +322,8 @@ async function olderOpenTargets(
     .prepare(
       `SELECT id, number, total, status, customer_id, carry_previous
          FROM invoices
-        WHERE customer_id = ? AND number < ? AND status IN ('issued', 'debt')
+        WHERE customer_id = ? AND number < ?
+          AND status IN ('registered', 'issued', 'delivered', 'debt')
         ORDER BY number ASC FOR UPDATE`,
     )
     .bind(customerId, beforeNumber)
@@ -475,7 +476,7 @@ async function createPaymentTx(
         if (target.status === "draft") {
           throw new TxAbort<PaymentMutation>({
             ok: false,
-            error: "این فاکتور پیش‌نویس است؛ ابتدا آن را قطعی کنید.",
+            error: "این فاکتور پیش‌نویس است؛ ابتدا آن را ثبت کنید.",
             status: 409,
           });
         }

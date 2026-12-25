@@ -80,7 +80,9 @@ export const CUSTOMER_KIND_OPTIONS = ["person", "store", "company"] as const;
 
 export const INVOICE_STATUS_LABELS: Record<string, string> = {
   draft: "پیش‌نویس",
-  issued: "قطعی‌شده",
+  registered: "ثبت‌شده",
+  issued: "صادرشده",
+  delivered: "تحویل‌شده",
   debt: "دارای بدهی",
   settled: "تسویه‌شده",
   canceled: "لغوشده",
@@ -88,30 +90,32 @@ export const INVOICE_STATUS_LABELS: Record<string, string> = {
 
 export const INVOICE_STATUS_TONES: Record<string, string> = {
   draft: "bg-plum/10 text-plum/70",
+  registered: "bg-sand/70 text-plum-deep",
   issued: "bg-lilac-soft text-plum-deep",
+  delivered: "bg-goose/20 text-goose",
   debt: "bg-amber-100 text-amber-800",
   settled: "bg-mint text-goose",
   canceled: "bg-red-50 text-red-700",
 };
 
-export const ORDER_STATUS_LABELS: Record<string, string> = {
-  registered: "ثبت سفارش",
-  confirmed: "تأیید و بیعانه",
-  preparing: "در حال آماده‌سازی",
-  ready: "آمادهٔ تحویل",
-  delivered: "تحویل‌شده",
-  settled: "تسویه‌شده",
-  canceled: "لغوشده",
+/** Which status a user can move an invoice to from the panel. */
+export const INVOICE_NEXT_STATUSES: Record<string, string[]> = {
+  draft: ["registered", "canceled"],
+  registered: ["issued", "canceled"],
+  issued: ["delivered", "canceled"],
+  delivered: ["canceled"],
+  debt: ["delivered", "canceled"],
+  settled: ["canceled"],
+  canceled: [],
 };
 
-export const ORDER_STATUS_FLOW = [
-  "registered",
-  "confirmed",
-  "preparing",
-  "ready",
-  "delivered",
-  "settled",
-] as const;
+/** Button label for a status change, e.g. «صدور فاکتور». */
+export const INVOICE_STATUS_ACTION_LABELS: Record<string, string> = {
+  registered: "ثبت فاکتور",
+  issued: "صدور فاکتور",
+  delivered: "تحویل به مشتری",
+  canceled: "لغو فاکتور",
+};
 
 /** Delivery clock in 30 minute steps, from 9:00 to 23:30. */
 export const DELIVERY_TIMES: string[] = Array.from({ length: 30 }, (_, index) => {
@@ -136,19 +140,3 @@ export const EXPENSE_SOURCE_LABELS: Record<string, string> = {
   tanakha: "تنخواه",
 };
 
-/** The three ways a deposit is taken when the order is registered. */
-export const DEPOSIT_METHOD_LABELS: Record<string, string> = {
-  cash: "نقدی",
-  card: "دستگاه پوز",
-  transfer: "کارت به کارت",
-};
-
-export const ORDER_STATUS_TONES: Record<string, string> = {
-  registered: "bg-plum/10 text-plum/80",
-  confirmed: "bg-lilac-soft text-plum-deep",
-  preparing: "bg-amber-100 text-amber-800",
-  ready: "bg-mint text-goose",
-  delivered: "bg-goose/20 text-goose",
-  settled: "bg-goose text-white",
-  canceled: "bg-red-50 text-red-700",
-};

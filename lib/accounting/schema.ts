@@ -113,7 +113,7 @@ export const PAYMENT_COLUMNS: string[] = [
 const INVOICE_CHECKS = `
   CONSTRAINT chk_invoices_amounts CHECK (subtotal >= 0 AND tax >= 0 AND total >= 0
     AND discount >= 0 AND previous_balance >= 0 AND carry_previous IN (0, 1)),
-  CONSTRAINT chk_invoices_status CHECK (status IN ('draft', 'issued', 'debt', 'settled', 'canceled'))`;
+  CONSTRAINT chk_invoices_status CHECK (status IN ('draft', 'registered', 'issued', 'delivered', 'debt', 'settled', 'canceled'))`;
 
 const ITEM_CHECKS = `
   CONSTRAINT chk_items_amounts CHECK (quantity > 0 AND unit_price >= 0 AND discount >= 0 AND line_total >= 0)`;
@@ -571,8 +571,31 @@ export async function upgradeAccountingIntegrity(DB: MySqlDatabase): Promise<voi
   // CHECK guards from the first release.
   await addCheckIfMissing(DB, "invoices", "chk_invoices_amounts",
     "subtotal >= 0 AND tax >= 0 AND total >= 0 AND discount >= 0 AND previous_balance >= 0 AND carry_previous IN (0, 1)");
-  await addCheckIfMissing(DB, "invoices", "chk_invoices_status",
-    "status IN ('draft', 'issued', 'debt', 'settled', 'canceled')");
+  const invoiceStatusGuard =
+    "status IN ('draft', 'registered', 'issued', 'delivered', 'debt', 'settled', 'canceled')";
+  await addCheckIfMissing(DB, "invoices", "chk_invoices_status", invoiceStatusGuard);
+  // An earlier release guarded the status column with fewer values; widen it
+  // once so «ثبت‌شده» and «تحویل‌شده» can be saved.
+  try {
+    const statusGuard = await DB.prepare(
+      `SELECT cc.CHECK_CLAUSE AS clause
+         FROM information_schema.CHECK_CONSTRAINTS cc
+         JOIN information_schema.TABLE_CONSTRAINTS tc
+           ON tc.CONSTRAINT_NAME = cc.CONSTRAINT_NAME
+          AND tc.CONSTRAINT_SCHEMA = cc.CONSTRAINT_SCHEMA
+        WHERE tc.TABLE_SCHEMA = DATABASE()
+          AND tc.TABLE_NAME = 'invoices'
+          AND tc.CONSTRAINT_NAME = 'chk_invoices_status'`,
+    ).first<{ clause: string }>();
+    if (statusGuard && !String(statusGuard.clause).includes("'registered'")) {
+      await DB.prepare("ALTER TABLE invoices DROP CHECK chk_invoices_status").run();
+      await DB.prepare(
+        `ALTER TABLE invoices ADD CONSTRAINT chk_invoices_status CHECK (${invoiceStatusGuard})`,
+      ).run();
+    }
+  } catch {
+    // Leave the old guard when the server refuses the change.
+  }
   await addCheckIfMissing(DB, "invoice_items", "chk_items_amounts",
     "quantity > 0 AND unit_price >= 0 AND discount >= 0 AND line_total >= 0");
   await addCheckIfMissing(DB, "payments", "chk_payments_amount", "amount >= 0");

@@ -8,7 +8,18 @@ import { clampLimit } from "@/lib/sql-safety";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const STATUSES = new Set(["all", "open", "draft", "issued", "debt", "settled", "canceled"]);
+const STATUSES = new Set([
+  "all",
+  "open",
+  "undelivered",
+  "draft",
+  "registered",
+  "issued",
+  "delivered",
+  "debt",
+  "settled",
+  "canceled",
+]);
 
 export async function GET(request: Request) {
   const access = await guard("invoices");
@@ -16,7 +27,11 @@ export async function GET(request: Request) {
 
   const params = new URL(request.url).searchParams;
   const rawStatus = params.get("status") ?? "all";
-  const status = (STATUSES.has(rawStatus) ? rawStatus : "all") as InvoiceStatus | "all" | "open";
+  const status = (STATUSES.has(rawStatus) ? rawStatus : "all") as
+    | InvoiceStatus
+    | "all"
+    | "open"
+    | "undelivered";
 
   return NextResponse.json(
     {

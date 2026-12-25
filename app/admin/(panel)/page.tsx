@@ -7,7 +7,7 @@ import { faNumber, formatFaDate } from "@/lib/format";
 import { getArchiveStats, listProducts } from "@/lib/products";
 import { hasPermission } from "@/lib/auth";
 import { requirePage } from "@/lib/admin-access";
-import { listOrders } from "@/lib/accounting/orders";
+import { listInvoices } from "@/lib/accounting/invoices";
 import { todayIso, addDaysIso } from "@/lib/accounting/utils";
 
 export default async function AdminDashboardPage() {
@@ -25,13 +25,17 @@ export default async function AdminDashboardPage() {
     : [];
   const stats = canProducts ? await getArchiveStats() : null;
 
-  const upcomingOrders = canOrders
-    ? await listOrders({ status: "open", from: todayIso(), to: addDaysIso(todayIso(), 6) })
+  const upcomingInvoices = canOrders
+    ? await listInvoices({
+        status: "undelivered",
+        deliveryFrom: todayIso(),
+        deliveryTo: addDaysIso(todayIso(), 6),
+      })
     : [];
   const upcomingSummary = (() => {
     const map = new Map<string, number>();
-    for (const order of upcomingOrders) {
-      for (const item of order.items) {
+    for (const invoice of upcomingInvoices) {
+      for (const item of invoice.items) {
         const title = item.title?.trim() || "بدون عنوان";
         map.set(title, (map.get(title) ?? 0) + (Number(item.quantity) || 1));
       }
@@ -142,7 +146,7 @@ export default async function AdminDashboardPage() {
         <div className="grid gap-4 p-5 sm:grid-cols-2">
           <div>
             <p className="text-[0.72rem] text-ink-soft">
-              {upcomingOrders.length} سفارش باز — {faNumber(
+              {faNumber(upcomingInvoices.length)} فاکتور در انتظار تحویل — {faNumber(
                 upcomingSummary.reduce((sum, item) => sum + item.quantity, 0),
               )}{" "}
               آیتم
@@ -157,7 +161,7 @@ export default async function AdminDashboardPage() {
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 text-[0.78rem] text-ink-soft">در ۷ روز آینده سفارشی ثبت نشده است.</p>
+              <p className="mt-3 text-[0.78rem] text-ink-soft">در ۷ روز آینده فاکتوری برای تحویل ثبت نشده است.</p>
             )}
           </div>
           <div className="flex items-end justify-end">

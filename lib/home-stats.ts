@@ -22,7 +22,7 @@ export interface HomeStats {
   sales: number;
 }
 
-const SOLD_STATUSES = "('issued', 'debt', 'settled')";
+const SOLD_STATUSES = "('registered', 'issued', 'delivered', 'debt', 'settled')";
 
 export async function getHomeStats(day = todayIso()): Promise<HomeStats> {
   const visits = dailyVisits(day);

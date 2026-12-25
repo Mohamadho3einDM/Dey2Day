@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { faNumber, formatFaDate } from "@/lib/format";
 import { listInvoices } from "@/lib/accounting/invoices";
-import { listOrders } from "@/lib/accounting/orders";
 import { getOverview, getMonthlySales, monthLabel } from "@/lib/accounting/reports";
-import { ORDER_STATUS_LABELS, todayIso, formatMoney } from "@/lib/accounting/utils";
+import {
+  INVOICE_STATUS_LABELS,
+  INVOICE_STATUS_TONES,
+  todayIso,
+  formatMoney,
+} from "@/lib/accounting/utils";
 import { requirePage } from "@/lib/admin-access";
 
 export const dynamic = "force-dynamic";
@@ -11,12 +15,17 @@ export const dynamic = "force-dynamic";
 export default async function AccountingDashboardPage() {
   await requirePage("reports");
   const today = todayIso();
-  const [overview, invoices, orders, months] = await Promise.all([
+  const [overview, invoices, pendingDelivery, months] = await Promise.all([
     getOverview(),
     listInvoices({ limit: 6 }),
-    listOrders({ status: "open", limit: 5 }),
+    listInvoices({ status: "undelivered", limit: 5 }),
     getMonthlySales(6),
   ]);
+  pendingDelivery.sort((a, b) => {
+    const left = `${a.deliveryDate || "9999-12-31"} ${a.deliveryTime || ""}`;
+    const right = `${b.deliveryDate || "9999-12-31"} ${b.deliveryTime || ""}`;
+    return left.localeCompare(right);
+  });
 
   const cards = [
     {
@@ -26,9 +35,9 @@ export default async function AccountingDashboardPage() {
       tone: "from-lilac-soft to-white",
     },
     {
-      label: "سفارش‌های امروز",
+      label: "تحویل‌های امروز",
       value: faNumber(overview.todayOrders),
-      hint: "تحویل امروز",
+      hint: "فاکتور در انتظار تحویل",
       tone: "from-mint/50 to-white",
     },
     {
@@ -46,8 +55,7 @@ export default async function AccountingDashboardPage() {
   ];
 
   const quickLinks = [
-    { href: "/admin/accounting/invoices/new", label: "صدور فاکتور" },
-    { href: "/admin/accounting/orders", label: "ثبت سفارش" },
+    { href: "/admin/accounting/invoices/new", label: "فاکتور جدید" },
     { href: "/admin/accounting/payments", label: "ثبت دریافت" },
     { href: "/admin/accounting/expenses", label: "ثبت هزینه" },
     { href: "/admin/accounting/warehouse", label: "انبار" },
@@ -65,7 +73,7 @@ export default async function AccountingDashboardPage() {
             حسابداری کارگاه
           </h1>
           <p className="mt-2 text-sm leading-7 text-ink-soft">
-            فروش، دریافت، هزینه و سفارش‌های سفارشی — همه در یک جا.
+            فروش، دریافت، هزینه و تحویل‌ها — همه در یک جا.
           </p>
         </div>
         <Link href="/admin/accounting/invoices/new" className="btn btn-primary">
@@ -117,9 +125,9 @@ export default async function AccountingDashboardPage() {
             فاکتور نگه داشته می‌شود.
           </li>
           <li>
-            <span className="font-medium text-ink">۴.</span> بعد از قطعی‌شدن، از دکمهٔ «چاپ
-            فاکتور» نسخهٔ A4 بگیرید. فاکتور قطعی ویرایش نمی‌شود؛ برای اصلاح، لغو و فاکتور
-            تازه صادر کنید.
+            <span className="font-medium text-ink">۴.</span> فاکتور را ثبت کنید، سپس در صفحهٔ
+            فاکتور آن را «صادر» و بعد از تحویل «تحویل‌شده» کنید. از دکمهٔ «چاپ فاکتور» نسخهٔ A4
+            بگیرید. فاکتور ثبت‌شده ویرایش نمی‌شود؛ برای اصلاح، لغو و فاکتور تازه صادر کنید.
           </li>
         </ol>
       </section>
@@ -185,34 +193,48 @@ export default async function AccountingDashboardPage() {
 
       <section className="mt-6 overflow-hidden rounded-3xl border border-plum/10 bg-white/80">
         <div className="flex items-center justify-between border-b border-plum/8 px-5 py-4">
-          <h2 className="text-sm font-semibold text-plum-deep">سفارش‌های در جریان</h2>
-          <Link href="/admin/accounting/orders" className="text-[0.72rem] text-plum hover:underline">
-            همهٔ سفارش‌ها
+          <h2 className="text-sm font-semibold text-plum-deep">فاکتورهای در انتظار تحویل</h2>
+          <Link href="/admin/delivery" className="text-[0.72rem] text-plum hover:underline">
+            گزارش تحویل
           </Link>
         </div>
 
-        {orders.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-ink-soft">سفارش بازی نیست.</p>
+        {pendingDelivery.length === 0 ? (
+          <p className="px-5 py-10 text-center text-sm text-ink-soft">فاکتوری در انتظار تحویل نیست.</p>
         ) : (
           <ul className="divide-y divide-plum/6">
-            {orders.map((order) => {
-              const late = order.deliveryDate < today && order.status !== "canceled";
+            {pendingDelivery.map((invoice) => {
+              const late = invoice.deliveryDate !== "" && invoice.deliveryDate < today;
               return (
-                <li key={order.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+                <li key={invoice.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
                   <div>
                     <p className="text-[0.84rem] text-ink">
-                      <span className="text-plum/60">#{faNumber(order.number)}</span> {order.title} —{" "}
-                      {order.customerName}
+                      <span className="text-plum/60">#{faNumber(invoice.number)}</span>{" "}
+                      {invoice.customerName}
                     </p>
                     <p className={`mt-0.5 text-[0.68rem] ${late ? "text-red-700" : "text-ink-soft"}`}>
-                      تحویل {formatFaDate(order.deliveryDate)}
-                      {order.deliveryTime ? `، ${order.deliveryTime}` : ""}
+                      {invoice.deliveryDate
+                        ? `تحویل ${formatFaDate(invoice.deliveryDate)}`
+                        : "بدون تاریخ تحویل"}
+                      {invoice.deliveryTime ? `، ${invoice.deliveryTime}` : ""}
                       {late ? " — عقب‌افتاده" : ""}
                     </p>
                   </div>
-                  <span className="rounded-full bg-lilac-soft px-2.5 py-1 text-[0.66rem] text-plum-deep">
-                    {ORDER_STATUS_LABELS[order.status] ?? order.status}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[0.66rem] ${
+                        INVOICE_STATUS_TONES[invoice.status] ?? "bg-lilac-soft text-plum-deep"
+                      }`}
+                    >
+                      {INVOICE_STATUS_LABELS[invoice.status] ?? invoice.status}
+                    </span>
+                    <Link
+                      href={`/admin/accounting/invoices/${invoice.id}`}
+                      className="text-[0.72rem] text-plum hover:underline"
+                    >
+                      مشاهده
+                    </Link>
+                  </div>
                 </li>
               );
             })}

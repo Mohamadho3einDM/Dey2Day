@@ -1,12 +1,11 @@
 import type { InvoiceTypeId } from "./invoice-types";
 
-export type InvoiceStatus = "draft" | "issued" | "debt" | "settled" | "canceled";
-export type OrderStatus =
+export type InvoiceStatus =
+  | "draft"
   | "registered"
-  | "confirmed"
-  | "preparing"
-  | "ready"
+  | "issued"
   | "delivered"
+  | "debt"
   | "settled"
   | "canceled";
 export type PaymentMethod = "cash" | "card" | "transfer" | "cheque" | "other";
@@ -171,7 +170,7 @@ export interface InvoiceInput {
   sourceCardId: string;
   cheque: ChequeDetails;
   transfer: CardTransferDetails;
-  status: "draft" | "issued";
+  status: "draft" | "registered" | "issued";
   items: InvoiceItemInput[];
 }
 
@@ -457,89 +456,6 @@ export interface WarehouseProductLink {
   productId: string;
   productTitle: string;
   qtyPerUnit: number;
-}
-
-/** One line of a custom order, e.g. «۱۰ عدد کوکی» or «۱ کیک دو طبقه». */
-export interface CakeOrderItem {
-  productId: string | null;
-  /** Product category the line came from; empty for a product outside the menu. */
-  category: string;
-  title: string;
-  /** Selling unit chosen for this line, e.g. «عدد» or «باکس۸تایی». */
-  unit: string;
-  quantity: number;
-  /** Cake tiers; 0 when the line is not a cake. */
-  layers: number;
-  flavor: string;
-  weightGrams: number;
-  unitPrice: number;
-}
-
-export interface CakeOrder {
-  id: string;
-  number: number;
-  customerId: string | null;
-  customerName: string;
-  customerPhone: string;
-  /** Person who takes the order; the customer unless someone else collects it. */
-  recipientName: string;
-  recipientPhone: string;
-  /** Product category this order was taken from, e.g. «کیک‌ها». */
-  category: string;
-  title: string;
-  flavor: string;
-  weightGrams: number;
-  layers: number;
-  cakeText: string;
-  /** Lines of this order; old orders get one line from their own fields. */
-  items: CakeOrderItem[];
-  /** Day the owner took the order; filled automatically on save. */
-  orderDate: string;
-  deliveryDate: string;
-  deliveryTime: string;
-  /** Sum of the lines minus the discount; this is what the customer pays. */
-  agreedPrice: number;
-  /** Toman taken off the whole order, like the invoice discount. */
-  discount: number;
-  /** The invoice made from this order adds 10 percent tax. */
-  withTax: boolean;
-  deposit: number;
-  /** How the customer paid the deposit: cash, card reader or card-to-card. */
-  depositMethod: PaymentMethod;
-  status: OrderStatus;
-  note: string;
-  /** Ask the invoice made from this order to settle the old balance too. */
-  carryPrevious: boolean;
-  invoiceId: string | null;
-  invoiceNumber: number | null;
-  /** Name of the panel user who took this order. */
-  createdByName: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface CakeOrderInput {
-  customerId: string | null;
-  customerName: string;
-  customerPhone: string;
-  recipientName: string;
-  recipientPhone: string;
-  category: string;
-  title: string;
-  flavor: string;
-  weightGrams: number;
-  layers: number;
-  cakeText: string;
-  items: CakeOrderItem[];
-  deliveryDate: string;
-  deliveryTime: string;
-  agreedPrice: number;
-  discount: number;
-  withTax: boolean;
-  deposit: number;
-  depositMethod: PaymentMethod;
-  carryPrevious: boolean;
-  note: string;
 }
 
 /** Products the invoice form can pick from. */
