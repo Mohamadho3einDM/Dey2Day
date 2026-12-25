@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvoiceActions } from "@/components/admin/accounting/invoice-actions";
 import { InvoiceDocument } from "@/components/admin/accounting/invoice-document";
+import { InvoicePrintStyles } from "@/components/admin/accounting/invoice-print-styles";
 import { PrintButton } from "@/components/admin/accounting/print-button";
 import { faNumber, formatFaDate } from "@/lib/format";
 import { requirePage } from "@/lib/admin-access";
 import { getInvoice } from "@/lib/accounting/invoices";
+import { getInvoiceTemplate } from "@/lib/accounting/invoice-template-store";
 import { listPayments } from "@/lib/accounting/payments";
 import { listActiveSourceCards, visibleCardIds } from "@/lib/accounting/source-cards";
 import {
@@ -28,34 +30,15 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
   const invoice = await getInvoice(id);
   if (!invoice) notFound();
 
-  const [payments, cards] = await Promise.all([
+  const [payments, cards, template] = await Promise.all([
     listPayments({ invoiceId: id, limit: 50 }),
     listActiveSourceCards().then((all) => visibleCardIds(all, session)),
+    getInvoiceTemplate(),
   ]);
 
   return (
     <div className="mx-auto min-w-0 max-w-5xl">
-      <style>{`
-        @media print {
-          @page { size: A4; margin: 12mm; }
-          html, body { background: #fff !important; }
-          .no-print { display: none !important; }
-          .print-area { display: block !important; width: 100% !important; }
-          .invoice-sheet {
-            border: 0 !important;
-            box-shadow: none !important;
-            border-radius: 0 !important;
-            padding: 0 !important;
-            max-width: none !important;
-          }
-          .invoice-sheet table { font-size: 10pt; }
-          .invoice-sheet tr { break-inside: avoid; }
-          .invoice-sheet * {
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-        }
-      `}</style>
+      <InvoicePrintStyles />
 
       <div className="no-print flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
@@ -96,7 +79,7 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
 
       <div className="mt-6 grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="print-area min-w-0">
-          <InvoiceDocument invoice={invoice} />
+          <InvoiceDocument invoice={invoice} template={template} />
         </div>
 
         <div className="no-print min-w-0 space-y-5">

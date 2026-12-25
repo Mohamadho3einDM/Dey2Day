@@ -118,6 +118,19 @@ const GROUPS: NavGroup[] = [
         ),
       },
       {
+        href: "/admin/accounting/invoice-template",
+        label: "قالب فاکتور چاپی",
+        exact: false,
+        permission: "invoices",
+        icon: (
+          <>
+            <path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z" />
+            <path d="M9 8h6M9 12h3" />
+            <circle cx="15.5" cy="14" r="1.4" />
+          </>
+        ),
+      },
+      {
         href: "/admin/accounting/customers",
         label: "مشتریان",
         exact: false,
