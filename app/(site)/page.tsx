@@ -10,7 +10,7 @@ import { BestSellers } from "@/components/best-sellers";
 import { LatestJournal } from "@/components/latest-journal";
 import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
-import { faqJsonLd, JsonLd, websiteJsonLd, journalItemListJsonLd, itemListJsonLd } from "@/components/structured-data";
+import { JsonLd, websiteJsonLd, journalItemListJsonLd, itemListJsonLd } from "@/components/structured-data";
 import { Tilt } from "@/components/tilt";
 import { formatNumber } from "@/lib/format";
 import { localizeSettings, localePath, t } from "@/lib/i18n";
@@ -78,14 +78,12 @@ export default async function HomePage() {
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
 
-  const faq = faqJsonLd(settings);
   const journalLd = latestJournal.length > 0 ? journalItemListJsonLd(latestJournal, locale, "/journal") : null;
   const bestSellersLd = bestSellers.length > 0 ? itemListJsonLd(bestSellers, locale, "/catalog") : null;
 
   return (
     <>
       <JsonLd data={websiteJsonLd(settings.brandName, settings.aboutShort)} />
-      {faq && <JsonLd data={faq} />}
       {journalLd && <JsonLd data={journalLd} />}
       {bestSellersLd && <JsonLd data={bestSellersLd} />}
       {/* Hero */}

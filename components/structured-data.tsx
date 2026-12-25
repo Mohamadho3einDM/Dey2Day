@@ -1,6 +1,6 @@
 import { t, type Locale, localePath } from "@/lib/i18n";
 import type { SiteSettings } from "@/lib/site-settings";
-import { parseContacts, parseEmails, parseFaqItems, parseTestimonials } from "@/lib/site-settings";
+import { parseContacts, parseEmails, parseFaqItems } from "@/lib/site-settings";
 import { absoluteUrl, SITE_URL } from "@/lib/site-url";
 import type { JournalPost } from "@/lib/journal";
 import type { Product } from "@/lib/types";
@@ -45,12 +45,8 @@ export function bakeryJsonLd(settings: SiteSettings, description: string) {
   const socials = SOCIAL_KEYS.map((key) => settings[key].trim()).filter(Boolean);
   const phones = contacts.map((contact) => contact.phone).filter(Boolean);
   const emails = parseEmails(settings.emails);
-  const testimonials = parseTestimonials(settings.testimonials);
-  const reviewCount = testimonials.length;
-  const averageRating =
-    reviewCount > 0
-      ? Math.round((testimonials.reduce((sum, item) => sum + item.rating, 0) / reviewCount) * 10) / 10
-      : 0;
+  // The address is editable in the panel; the locality follows the text.
+  const isTonkabon = /تنکابن/.test(settings.address);
 
   return {
     "@context": "https://schema.org",
@@ -93,35 +89,14 @@ export function bakeryJsonLd(settings: SiteSettings, description: string) {
           address: {
             "@type": "PostalAddress",
             streetAddress: settings.address.replace(/\s*\n\s*/g, "، "),
-            addressLocality: "تهران",
+            addressLocality: isTonkabon ? "تنکابن" : "تهران",
+            ...(isTonkabon ? { addressRegion: "مازندران" } : {}),
             addressCountry: "IR",
           },
         }
       : {}),
     ...(settings.hours ? { openingHours: settings.hours } : {}),
     ...(socials.length > 0 ? { sameAs: socials } : {}),
-    ...(reviewCount > 0
-      ? {
-          aggregateRating: {
-            "@type": "AggregateRating",
-            ratingValue: averageRating,
-            reviewCount,
-            bestRating: 5,
-            worstRating: 1,
-          },
-          review: testimonials.map((item) => ({
-            "@type": "Review",
-            author: { "@type": "Person", name: item.name },
-            reviewRating: {
-              "@type": "Rating",
-              ratingValue: item.rating,
-              bestRating: 5,
-              worstRating: 1,
-            },
-            reviewBody: item.text,
-          })),
-        }
-      : {}),
   };
 }
 
