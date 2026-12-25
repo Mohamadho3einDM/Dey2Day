@@ -108,6 +108,15 @@ export function InvoiceDocument({ invoice, template = DEFAULT_INVOICE_TEMPLATE }
           </span>
         </p>
       )}
+      {invoice.recipientName && (
+        <p className="min-w-0 sm:col-span-2">
+          <span className="text-ink-soft">تحویل‌گیرنده: </span>
+          <span className="text-ink">
+            {invoice.recipientName}
+            {invoice.recipientPhone ? ` — ${invoice.recipientPhone}` : ""}
+          </span>
+        </p>
+      )}
     </section>
   );
 

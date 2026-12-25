@@ -2,9 +2,9 @@
  * Kinds of printed invoice the panel can issue.
  *
  * Each kind has its own tax rule and its own extra fields (buyer and seller
- * details, or fields that only make sense for that kind, such as the table
- * number on a café invoice). The form, the storage and the printed copy all
- * read these definitions, so a field is added in one place only.
+ * details, or fields that only make sense for that kind). The form, the
+ * storage and the printed copy all read these definitions, so a field is
+ * added in one place only.
  *
  * Kept free of database imports so the browser form can share it.
  */
@@ -16,7 +16,6 @@ export type InvoiceTypeId =
   | "retail"
   | "gift"
   | "organizational"
-  | "cafe"
   | "store"
   | "international";
 
@@ -145,18 +144,6 @@ export const INVOICE_TYPES: InvoiceTypeDef[] = [
       { id: "contractNumber", label: "شماره قرارداد", group: "extra" },
       { id: "purchaseOrderNumber", label: "شماره سفارش خرید", group: "extra" },
       { id: "paymentTerms", label: "شرایط پرداخت", group: "extra" },
-    ],
-  },
-  {
-    id: "cafe",
-    label: "فاکتور کافه‌ای",
-    description: "بدون مالیات؛ شماره میز، نوع سفارش و نام صندوق‌دار.",
-    docTitle: "فاکتور کافه",
-    taxMode: "none",
-    fields: [
-      { id: "tableNumber", label: "شماره میز", group: "extra" },
-      { id: "orderType", label: "نوع سفارش", group: "extra", placeholder: "حضوری یا بیرون‌بر" },
-      { id: "cashier", label: "نام صندوق‌دار", group: "extra" },
     ],
   },
   {

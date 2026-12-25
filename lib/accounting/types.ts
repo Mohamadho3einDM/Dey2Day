@@ -84,7 +84,7 @@ export interface InvoiceItem {
 export interface Invoice {
   id: string;
   number: number;
-  /** Kind of invoice: official, gift, café, and so on. */
+  /** Kind of invoice: official, gift, and so on. */
   type: InvoiceTypeId;
   /** Extra fields of that kind (buyer and seller details); empty when not filled. */
   details: Record<string, string>;
@@ -154,6 +154,9 @@ export interface InvoiceInput {
   issueDate: string;
   deliveryDate: string;
   deliveryTime: string;
+  /** Person who receives the order; the customer unless someone else collects it. */
+  recipientName: string;
+  recipientPhone: string;
   note: string;
   discount: number;
   /** Add 10 percent tax on the amount after discount. */

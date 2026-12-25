@@ -23,6 +23,7 @@ import {
   normalizeIsoDate,
   parseMoney,
   parseQuantity,
+  todayIso,
 } from "./utils";
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -200,7 +201,11 @@ export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
   const items = parseItems(data.items);
   if (!items.ok) return items;
 
-  const date = isoDate(data.issueDate, "تاریخ فاکتور");
+  // The registration date is set by the system, not picked in the form.
+  const issueDateRaw = clampText(data.issueDate, 32);
+  const date = issueDateRaw
+    ? isoDate(issueDateRaw, "تاریخ فاکتور")
+    : ({ ok: true, value: todayIso() } as const);
   if (!date.ok) return date;
 
   const deliveryDateRaw = clampText(data.deliveryDate, 32);
@@ -250,6 +255,8 @@ export function validateInvoiceInput(raw: unknown): Parsed<InvoiceInput> {
       issueDate: date.value,
       deliveryDate: deliveryDate || "",
       deliveryTime,
+      recipientName: clampText(data.recipientName, 120),
+      recipientPhone: clampText(data.recipientPhone, 32),
       note: clampText(data.note, 1000),
       discount: parseMoney(data.discount),
       // Each kind of invoice decides whether tax applies.

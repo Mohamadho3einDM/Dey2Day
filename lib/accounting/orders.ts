@@ -384,6 +384,8 @@ export async function convertOrderToInvoice(
       issueDate: todayIso(),
       deliveryDate: order.deliveryDate,
       deliveryTime: order.deliveryTime,
+      recipientName: order.recipientName,
+      recipientPhone: order.recipientPhone,
       note: order.note,
       discount: order.discount,
       withTax: order.withTax,

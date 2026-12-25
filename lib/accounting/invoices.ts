@@ -50,8 +50,8 @@ interface InvoiceRow {
   order_cake_text: string | null;
   order_delivery_date: string | null;
   order_delivery_time: string | null;
-  recipient_name: string | null;
-  recipient_phone: string | null;
+  invoice_recipient_name: string | null;
+  invoice_recipient_phone: string | null;
 }
 
 interface InvoiceItemRow {
@@ -76,8 +76,9 @@ const SELECT_INVOICES = `
          c.kind AS customer_kind, c.phone2 AS customer_phone2, c.address AS customer_address,
          o.number AS order_number, o.note AS order_note, o.title AS order_title,
          o.cake_text AS order_cake_text, o.delivery_date AS order_delivery_date,
-         o.delivery_time AS order_delivery_time, o.recipient_name AS recipient_name,
-         o.recipient_phone AS recipient_phone,
+         o.delivery_time AS order_delivery_time,
+         COALESCE(NULLIF(i.recipient_name, ''), o.recipient_name, '') AS invoice_recipient_name,
+         COALESCE(NULLIF(i.recipient_phone, ''), o.recipient_phone, '') AS invoice_recipient_phone,
          COALESCE((
            SELECT SUM(p.amount) FROM payments p
             WHERE p.invoice_id = i.id AND p.direction = 'in'
@@ -149,8 +150,8 @@ function mapInvoice(row: InvoiceRow, items: InvoiceItem[] = [], payments: Paymen
     orderCakeText: row.order_cake_text ?? "",
     orderDeliveryDate: row.order_delivery_date ?? "",
     orderDeliveryTime: row.order_delivery_time ?? "",
-    recipientName: row.recipient_name ?? "",
-    recipientPhone: row.recipient_phone ?? "",
+    recipientName: row.invoice_recipient_name ?? "",
+    recipientPhone: row.invoice_recipient_phone ?? "",
   };
 }
 
@@ -381,10 +382,11 @@ async function createInvoiceTx(
           `INSERT INTO invoices
              (id, number, customer_id, customer_name, customer_code, customer_phone,
               type, details,
-              issue_date, delivery_date, delivery_time, note, subtotal, discount, tax, total,
+              issue_date, delivery_date, delivery_time, recipient_name, recipient_phone,
+              note, subtotal, discount, tax, total,
               previous_balance, carry_previous, status, created_by, created_by_name,
               created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           id,
@@ -398,6 +400,8 @@ async function createInvoiceTx(
           input.issueDate,
           input.deliveryDate ?? "",
           input.deliveryTime ?? "",
+          input.recipientName ?? "",
+          input.recipientPhone ?? "",
           input.note,
           subtotal,
           input.discount,
@@ -582,8 +586,8 @@ export async function updateDraftInvoice(
         .prepare(
           `UPDATE invoices SET customer_id = ?, customer_name = ?, customer_code = ?,
              customer_phone = ?, type = ?, details = ?, issue_date = ?,
-             delivery_date = ?, delivery_time = ?, note = ?,
-             subtotal = ?, discount = ?, tax = ?, total = ?, previous_balance = ?,
+             delivery_date = ?, delivery_time = ?, recipient_name = ?, recipient_phone = ?,
+             note = ?, subtotal = ?, discount = ?, tax = ?, total = ?, previous_balance = ?,
              carry_previous = ?, status = ?, updated_at = ?
            WHERE id = ?`
         )
@@ -597,6 +601,8 @@ export async function updateDraftInvoice(
           input.issueDate,
           input.deliveryDate ?? "",
           input.deliveryTime ?? "",
+          input.recipientName ?? "",
+          input.recipientPhone ?? "",
           input.note,
           subtotal,
           input.discount,

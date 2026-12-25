@@ -2,21 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { faNumber, splitUnits, toLatinDigits } from "@/lib/format";
+import { faNumber, formatFaDate, splitUnits, toLatinDigits } from "@/lib/format";
 import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
-import type { Customer, CustomerKind, SellableProduct, SourceCard } from "@/lib/accounting/types";
+import type { Customer, SellableProduct, SourceCard } from "@/lib/accounting/types";
 import {
   INVOICE_FIELD_GROUP_LABELS,
   INVOICE_TYPES,
   invoiceTaxEnabled,
   invoiceTypeDef,
   normalizeInvoiceDetails,
-  type InvoiceFieldGroup,
+  type InvoiceFieldDef,
   type InvoiceTypeId,
 } from "@/lib/accounting/invoice-types";
 import {
   CUSTOMER_KIND_LABELS,
-  CUSTOMER_KIND_OPTIONS,
   DELIVERY_TIMES,
   PAYMENT_METHOD_LABELS,
   formatMoney,
@@ -45,15 +44,6 @@ interface DraftItem {
 }
 
 const CUSTOM_PRODUCT = "__custom__";
-
-interface NewCustomerDraft {
-  open: boolean;
-  code: string;
-  kind: CustomerKind;
-  name: string;
-  phone: string;
-  address: string;
-}
 
 function makeKey(): string {
   return Math.random().toString(36).slice(2, 10);
@@ -95,15 +85,6 @@ function digitsOnly(value: string): string {
   return value.replace(/\D/g, "");
 }
 
-const CLOSED_CUSTOMER: NewCustomerDraft = {
-  open: false,
-  code: "",
-  kind: "person",
-  name: "",
-  phone: "",
-  address: "",
-};
-
 /** Buyer details of a shop or company, keyed like the invoice detail fields. */
 function customerDetailValues(customer: Customer): Record<string, string> {
   return {
@@ -142,11 +123,13 @@ export function InvoiceForm({
 }: InvoiceFormProps) {
   const router = useRouter();
 
-  const [customers, setCustomers] = useState(initialCustomers);
+  const customers = initialCustomers;
   const [customerId, setCustomerId] = useState("");
-  const [issueDate, setIssueDate] = useState(today);
   const [deliveryDate, setDeliveryDate] = useState(today);
   const [deliveryTime, setDeliveryTime] = useState("");
+  const [sameRecipient, setSameRecipient] = useState(true);
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
   const [note, setNote] = useState("");
   const [discount, setDiscount] = useState("");
   const [withTax, setWithTax] = useState(false);
@@ -162,9 +145,7 @@ export function InvoiceForm({
   const [transferTracking, setTransferTracking] = useState("");
   const [sourceCardId, setSourceCardId] = useState("");
   const [items, setItems] = useState<DraftItem[]>([emptyItem()]);
-  const [newCustomer, setNewCustomer] = useState<NewCustomerDraft>(CLOSED_CUSTOMER);
   const [saving, setSaving] = useState(false);
-  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Kind of invoice: picked first from a popup; it decides the fields and tax.
@@ -255,67 +236,6 @@ export function InvoiceForm({
   const payable = total + (carried ? previousDebt : 0);
   const remaining = Math.max(0, payable - num(paid));
 
-  const createCustomer = async () => {
-    setError(null);
-    setNotice(null);
-
-    if (newCustomer.name.trim().length < 2) {
-      setError("نام مشتری تازه را بنویسید.");
-      return;
-    }
-    if (!newCustomer.phone.trim()) {
-      setError("شمارهٔ تماس مشتری تازه را بنویسید.");
-      return;
-    }
-    if (newCustomer.address.trim().length < 3) {
-      setError("آدرس مشتری تازه را بنویسید.");
-      return;
-    }
-
-    setCreating(true);
-    try {
-      const response = await fetch("/api/admin/accounting/customers", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          code: newCustomer.code,
-          kind: newCustomer.kind,
-          name: newCustomer.name,
-          phone: newCustomer.phone,
-          phone2: "",
-          address: newCustomer.address,
-          address2: "",
-          note: "",
-        }),
-      });
-      const data = (await response.json().catch(() => null)) as
-        | { customer?: Customer; error?: string }
-        | null;
-
-      if (!response.ok || !data?.customer) {
-        setError(data?.error ?? "ثبت مشتری ناموفق بود.");
-        return;
-      }
-
-      setCustomers((rows) =>
-        [...rows.filter((row) => row.id !== data.customer!.id), data.customer!].sort((a, b) =>
-          a.code.localeCompare(b.code, "fa"),
-        ),
-      );
-      setCustomerId(data.customer.id);
-      if (invoiceType) {
-        setDetails((current) => mergeCustomerDetails(invoiceType, current, data.customer!));
-      }
-      setNewCustomer(CLOSED_CUSTOMER);
-      setNotice(`مشتری «${data.customer.name}» با کد ${data.customer.code} ثبت شد.`);
-      router.refresh();
-    } catch {
-      setError("ارتباط با سرور برقرار نشد.");
-    } finally {
-      setCreating(false);
-    }
-  };
-
   const submit = async (status: "issued" | "draft") => {
     setError(null);
     setNotice(null);
@@ -330,20 +250,16 @@ export function InvoiceForm({
       return;
     }
 
-    if (!issueDate) {
-      setError("تاریخ فاکتور را انتخاب کنید.");
-      return;
-    }
-
     const payload = {
       type: invoiceType,
       details,
       customerId: selected.id,
       customerName: selected.name,
       customerPhone: selected.phone,
-      issueDate,
       deliveryDate,
       deliveryTime,
+      recipientName: sameRecipient ? selected.name : recipientName,
+      recipientPhone: sameRecipient ? selected.phone : recipientPhone,
       note,
       discount,
       withTax: taxOn,
@@ -399,6 +315,43 @@ export function InvoiceForm({
     }
   };
 
+  const renderDetailField = (field: InvoiceFieldDef) => {
+    const id = `invoice-detail-${field.id}`;
+    const value = details[field.id] ?? "";
+    const setValue = (next: string) =>
+      setDetails((current) => ({ ...current, [field.id]: next }));
+    return (
+      <div
+        key={field.id}
+        className={`field ${field.kind === "textarea" ? "sm:col-span-2" : ""}`}
+      >
+        <label htmlFor={id} className="label">
+          {field.label}
+        </label>
+        {field.kind === "textarea" ? (
+          <textarea
+            id={id}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            className="textarea text-[0.82rem]"
+            rows={2}
+            maxLength={field.maxLength ?? 400}
+            placeholder={field.placeholder}
+          />
+        ) : (
+          <input
+            id={id}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            className="input py-2 text-[0.82rem]"
+            maxLength={field.maxLength ?? 400}
+            placeholder={field.placeholder}
+          />
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       {error && (
@@ -452,20 +405,19 @@ export function InvoiceForm({
       <>
       <section className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-plum-deep">مشتری و تاریخ</h2>
-          <button
-            type="button"
-            onClick={() =>
-              setNewCustomer((draft) => (draft.open ? CLOSED_CUSTOMER : { ...draft, open: true }))
-            }
+          <h2 className="text-sm font-semibold text-plum-deep">اطلاعات مشتری (خریدار)</h2>
+          <a
+            href="/admin/accounting/customers"
+            target="_blank"
+            rel="noopener noreferrer"
             className="btn btn-ghost btn-sm"
           >
-            {newCustomer.open ? "بستن فرم مشتری" : "+ ثبت مشتری تازه"}
-          </button>
+            + ثبت مشتری تازه
+          </a>
         </div>
 
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="field lg:col-span-2">
+        <div className="mt-5 grid gap-4">
+          <div className="field">
             <label htmlFor="invoice-customer" className="label">
               مشتری ثبت‌شده
             </label>
@@ -487,257 +439,133 @@ export function InvoiceForm({
               ))}
             </select>
             <p className="text-[0.68rem] leading-5 text-ink-soft/70">
-              هر مشتری یک کد ثابت دارد. اگر مشتری تازه است، از دکمهٔ بالا ثبتش کنید تا برای
-              فاکتورهای بعدی هم بماند.
+              اطلاعات مشتری از صفحهٔ مشتریان خوانده می‌شود. برای ثبت مشتری تازه، صفحهٔ مشتریان در
+              تب تازه باز می‌شود؛ بعد از ثبت، همین‌جا او را انتخاب کنید.
             </p>
           </div>
-
-          <div className="field">
-            <label htmlFor="invoice-date" className="label">
-              تاریخ فاکتور
-            </label>
-            <JalaliDatePicker id="invoice-date" value={issueDate} onChange={setIssueDate} />
-          </div>
-
-          <div className="field">
-            <label htmlFor="invoice-delivery-date" className="label">
-              تاریخ تحویل
-            </label>
-            <JalaliDatePicker
-              id="invoice-delivery-date"
-              value={deliveryDate}
-              onChange={setDeliveryDate}
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="invoice-delivery-time" className="label">
-              ساعت تحویل
-            </label>
-            <select
-              id="invoice-delivery-time"
-              value={deliveryTime}
-              onChange={(event) => setDeliveryTime(event.target.value)}
-              className="select"
-              dir="ltr"
-            >
-              <option value="">— انتخاب ساعت —</option>
-              {DELIVERY_TIMES.map((time) => (
-                <option key={time} value={time}>
-                  {time}
-                </option>
-              ))}
-            </select>
-          </div>
+          <p className="text-[0.68rem] leading-5 text-ink-soft/70">
+            تاریخ ثبت فاکتور سیستمی است و روز ثبت ({formatFaDate(today)}) روی فاکتور می‌خورد.
+          </p>
         </div>
 
         {selected && (
-          <div className="mt-4 grid gap-2 rounded-2xl bg-cream/60 px-4 py-3 text-[0.78rem] sm:grid-cols-3">
-            <p>
-              <span className="text-ink-soft">کد مشتری: </span>
-              <span className="font-medium text-plum-deep" dir="ltr">
-                {selected.code || "—"}
-              </span>
-            </p>
-            <p>
-              <span className="text-ink-soft">نام: </span>
-              <span className="font-medium text-ink">{selected.name}</span>
-            </p>
-            <p>
-              <span className="text-ink-soft">تماس: </span>
-              <span className="text-ink" dir="ltr">
-                {selected.phone || "—"}
-              </span>
-            </p>
-            <div>
+          <>
+            <div className="mt-4 grid gap-2 rounded-2xl bg-cream/60 px-4 py-3 text-[0.78rem] sm:grid-cols-2">
               <p>
-                <span className="text-ink-soft">
-                  {selected.balance >= 0 ? "بدهی باقی‌مانده: " : "بستانکاری باقی‌مانده: "}
-                </span>
-                <span
-                  className={`font-semibold ${selected.balance > 0 ? "text-amber-700" : selected.balance < 0 ? "text-goose" : "text-ink"}`}
-                >
-                  {selected.balance === 0
-                    ? "تسویه"
-                    : `${faNumber(Math.abs(selected.balance))} تومان`}
+                <span className="text-ink-soft">کد مشتری: </span>
+                <span className="font-medium text-plum-deep" dir="ltr">
+                  {selected.code || "—"}
                 </span>
               </p>
-              {selected.balance > 0 && (
-                <label className="mt-2 flex items-start gap-2 text-[0.72rem] leading-5 text-ink-soft">
-                  <input
-                    type="checkbox"
-                    checked={carryPrevious}
-                    onChange={(event) => setCarryPrevious(event.target.checked)}
-                    className="mt-0.5 size-4 rounded border-plum/30"
-                  />
-                  این بدهی به فاکتور تازه اضافه شود. اگر تیک را بردارید، بدهی جدا می‌ماند و
-                  بعداً از گزارش‌ها تسویه می‌شود.
-                </label>
-              )}
-              {selected.balance < 0 && (
-                <p className="mt-2 text-[0.68rem] leading-5 text-ink-soft/80">
-                  بستانکاری در حساب مشتری می‌ماند و از گزارش‌ها پرداخت می‌شود.
+              <p>
+                <span className="text-ink-soft">نوع: </span>
+                <span className="font-medium text-ink">
+                  {CUSTOMER_KIND_LABELS[selected.kind] ?? selected.kind}
+                </span>
+              </p>
+              <p>
+                <span className="text-ink-soft">نام: </span>
+                <span className="font-medium text-ink">{selected.name}</span>
+              </p>
+              <p>
+                <span className="text-ink-soft">تماس: </span>
+                <span className="text-ink" dir="ltr">
+                  {selected.phone || "—"}
+                  {selected.phone2 ? ` — ${selected.phone2}` : ""}
+                </span>
+              </p>
+              <p className="sm:col-span-2">
+                <span className="text-ink-soft">نشانی: </span>
+                <span className="text-ink">
+                  {[selected.address, selected.address2].filter(Boolean).join(" — ") || "—"}
+                </span>
+              </p>
+              {selected.nationalId && (
+                <p>
+                  <span className="text-ink-soft">شناسه/کد ملی: </span>
+                  <span className="text-ink" dir="ltr">
+                    {selected.nationalId}
+                  </span>
                 </p>
               )}
-            </div>
-          </div>
-        )}
-
-        {newCustomer.open && (
-          <div className="mt-4 rounded-2xl border border-plum/10 bg-cream/40 p-4">
-            <p className="text-[0.82rem] font-semibold text-plum-deep">مشتری تازه</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {CUSTOMER_KIND_OPTIONS.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setNewCustomer({ ...newCustomer, kind: option })}
-                  className={`rounded-xl border px-3 py-1.5 text-[0.75rem] ${
-                    newCustomer.kind === option
-                      ? "border-plum bg-plum text-white"
-                      : "border-plum/15 bg-white text-ink-soft hover:border-plum/40"
-                  }`}
-                >
-                  {CUSTOMER_KIND_LABELS[option]}
-                </button>
-              ))}
-            </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <div className="field">
-                <label htmlFor="new-code" className="label">
-                  کد (خالی = خودکار)
-                </label>
-                <input
-                  id="new-code"
-                  value={newCustomer.code}
-                  onChange={(event) =>
-                    setNewCustomer({ ...newCustomer, code: event.target.value })
-                  }
-                  className="input"
-                  dir="ltr"
-                  placeholder="C-1006"
-                  maxLength={24}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="new-name" className="label">
-                  {newCustomer.kind === "company"
-                    ? "نام شرکت"
-                    : newCustomer.kind === "store"
-                      ? "نام مغازه"
-                      : "نام مشتری"}
-                </label>
-                <input
-                  id="new-name"
-                  value={newCustomer.name}
-                  onChange={(event) =>
-                    setNewCustomer({ ...newCustomer, name: event.target.value })
-                  }
-                  className="input"
-                  placeholder="مثلاً خانم رضایی"
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="new-phone" className="label">
-                  شمارهٔ تماس اول
-                </label>
-                <input
-                  id="new-phone"
-                  value={newCustomer.phone}
-                  onChange={(event) =>
-                    setNewCustomer({ ...newCustomer, phone: event.target.value })
-                  }
-                  className="input"
-                  dir="ltr"
-                  placeholder="۰۹۱۲…"
-                />
-              </div>
-              <div className="field sm:col-span-3">
-                <label htmlFor="new-address" className="label">
-                  آدرس اول
-                </label>
-                <input
-                  id="new-address"
-                  value={newCustomer.address}
-                  onChange={(event) =>
-                    setNewCustomer({ ...newCustomer, address: event.target.value })
-                  }
-                  className="input"
-                />
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={createCustomer}
-              disabled={creating}
-              className="btn btn-primary btn-sm mt-3"
-            >
-              {creating ? "در حال ثبت…" : "ثبت مشتری و انتخاب"}
-            </button>
-          </div>
-        )}
-      </section>
-
-      {typeDef.fields.length > 0 && (
-        <section className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
-          <h2 className="text-sm font-semibold text-plum-deep">
-            اطلاعات «{typeDef.label}»
-          </h2>
-          <p className="mt-1 text-[0.7rem] leading-5 text-ink-soft">
-            این فیلدها مخصوص همین نوع فاکتور هستند و روی برگهٔ چاپی هم می‌آیند. خالی گذاشتن آن‌ها
-            اشکالی ندارد.
-          </p>
-          {(["buyer", "seller", "extra"] as const).map((group: InvoiceFieldGroup) => {
-            const rows = typeDef.fields.filter((field) => field.group === group);
-            if (rows.length === 0) return null;
-            return (
-              <div key={group} className="mt-4">
-                <p className="text-[0.72rem] font-semibold text-plum/80">
-                  {INVOICE_FIELD_GROUP_LABELS[group]}
+              {selected.economicCode && (
+                <p>
+                  <span className="text-ink-soft">کد اقتصادی: </span>
+                  <span className="text-ink" dir="ltr">
+                    {selected.economicCode}
+                  </span>
                 </p>
-                <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                  {rows.map((field) => {
-                    const id = `invoice-detail-${field.id}`;
-                    const value = details[field.id] ?? "";
-                    const setValue = (next: string) =>
-                      setDetails((current) => ({ ...current, [field.id]: next }));
-                    return (
-                      <div
-                        key={field.id}
-                        className={`field ${field.kind === "textarea" ? "sm:col-span-2" : ""}`}
-                      >
-                        <label htmlFor={id} className="label">
-                          {field.label}
-                        </label>
-                        {field.kind === "textarea" ? (
-                          <textarea
-                            id={id}
-                            value={value}
-                            onChange={(event) => setValue(event.target.value)}
-                            className="textarea text-[0.82rem]"
-                            rows={2}
-                            maxLength={field.maxLength ?? 400}
-                            placeholder={field.placeholder}
-                          />
-                        ) : (
-                          <input
-                            id={id}
-                            value={value}
-                            onChange={(event) => setValue(event.target.value)}
-                            className="input py-2 text-[0.82rem]"
-                            maxLength={field.maxLength ?? 400}
-                            placeholder={field.placeholder}
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
+              )}
+              {selected.registrationNumber && (
+                <p>
+                  <span className="text-ink-soft">شماره ثبت: </span>
+                  <span className="text-ink" dir="ltr">
+                    {selected.registrationNumber}
+                  </span>
+                </p>
+              )}
+              {selected.postalCode && (
+                <p>
+                  <span className="text-ink-soft">کد پستی: </span>
+                  <span className="text-ink" dir="ltr">
+                    {selected.postalCode}
+                  </span>
+                </p>
+              )}
+              {selected.note && (
+                <p className="sm:col-span-2">
+                  <span className="text-ink-soft">یادداشت: </span>
+                  <span className="text-ink">{selected.note}</span>
+                </p>
+              )}
+              <div className="sm:col-span-2">
+                <p>
+                  <span className="text-ink-soft">
+                    {selected.balance >= 0 ? "بدهی باقی‌مانده: " : "بستانکاری باقی‌مانده: "}
+                  </span>
+                  <span
+                    className={`font-semibold ${selected.balance > 0 ? "text-amber-700" : selected.balance < 0 ? "text-goose" : "text-ink"}`}
+                  >
+                    {selected.balance === 0
+                      ? "تسویه"
+                      : `${faNumber(Math.abs(selected.balance))} تومان`}
+                  </span>
+                </p>
+                {selected.balance > 0 && (
+                  <label className="mt-2 flex items-start gap-2 text-[0.72rem] leading-5 text-ink-soft">
+                    <input
+                      type="checkbox"
+                      checked={carryPrevious}
+                      onChange={(event) => setCarryPrevious(event.target.checked)}
+                      className="mt-0.5 size-4 rounded border-plum/30"
+                    />
+                    این بدهی به فاکتور تازه اضافه شود. اگر تیک را بردارید، بدهی جدا می‌ماند و
+                    بعداً از گزارش‌ها تسویه می‌شود.
+                  </label>
+                )}
+                {selected.balance < 0 && (
+                  <p className="mt-2 text-[0.68rem] leading-5 text-ink-soft/80">
+                    بستانکاری در حساب مشتری می‌ماند و از گزارش‌ها پرداخت می‌شود.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {typeDef.fields.some((field) => field.group === "buyer") && (
+              <div className="mt-4 rounded-2xl border border-plum/10 bg-lilac-soft/25 p-4">
+                <p className="text-[0.72rem] font-semibold text-plum/80">مشخصات خریدار</p>
+                <p className="mt-1 text-[0.66rem] leading-5 text-ink-soft/70">
+                  این اطلاعات از پروندهٔ مشتری خوانده می‌شود.
+                </p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {typeDef.fields.filter((field) => field.group === "buyer").map(renderDetailField)}
                 </div>
               </div>
-            );
-          })}
-        </section>
-      )}
+            )}
+          </>
+        )}
+
+      </section>
 
       <section className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -958,6 +786,115 @@ export function InvoiceForm({
           ذخیره می‌شود و تغییر بعدی قیمت محصول، فاکتورهای قبلی را عوض نمی‌کند.
         </p>
       </section>
+
+      <section className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
+        <h2 className="text-sm font-semibold text-plum-deep">تاریخ و ساعت تحویل</h2>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div className="field">
+            <label htmlFor="invoice-delivery-date" className="label">
+              تاریخ تحویل
+            </label>
+            <JalaliDatePicker
+              id="invoice-delivery-date"
+              value={deliveryDate}
+              onChange={setDeliveryDate}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="invoice-delivery-time" className="label">
+              ساعت تحویل
+            </label>
+            <select
+              id="invoice-delivery-time"
+              value={deliveryTime}
+              onChange={(event) => setDeliveryTime(event.target.value)}
+              className="select"
+              dir="ltr"
+            >
+              <option value="">— انتخاب ساعت —</option>
+              {DELIVERY_TIMES.map((time) => (
+                <option key={time} value={time}>
+                  {time}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-2xl border border-plum/10 bg-lilac-soft/25 p-3.5">
+          <label className="flex items-center gap-2 text-[0.76rem] text-ink-soft">
+            <input
+              type="checkbox"
+              checked={sameRecipient}
+              onChange={(event) => setSameRecipient(event.target.checked)}
+              className="size-4 rounded border-plum/30"
+            />
+            تحویل‌گیرنده خود مشتری است
+          </label>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <div className="field">
+              <label htmlFor="invoice-recipient" className="label">
+                نام تحویل‌گیرنده
+              </label>
+              <input
+                id="invoice-recipient"
+                value={sameRecipient ? (selected?.name ?? "") : recipientName}
+                onChange={(event) => setRecipientName(event.target.value)}
+                readOnly={sameRecipient}
+                className="input"
+                required
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="invoice-recipient-phone" className="label">
+                موبایل تحویل‌گیرنده
+              </label>
+              <input
+                id="invoice-recipient-phone"
+                value={sameRecipient ? (selected?.phone ?? "") : recipientPhone}
+                onChange={(event) => setRecipientPhone(event.target.value)}
+                readOnly={sameRecipient}
+                className="input"
+                dir="ltr"
+                inputMode="tel"
+                placeholder="09120000000"
+                required
+              />
+            </div>
+          </div>
+          <p className="mt-2 text-[0.66rem] leading-5 text-ink-soft/70">
+            اگر شخص دیگری سفارش را تحویل می‌گیرد، تیک را بردارید و اطلاعات او را بنویسید.
+          </p>
+        </div>
+      </section>
+
+      {typeDef.fields.some((field) => field.group !== "buyer") && (
+        <section className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">
+          <h2 className="text-sm font-semibold text-plum-deep">
+            اطلاعات «{typeDef.label}»
+          </h2>
+          <p className="mt-1 text-[0.7rem] leading-5 text-ink-soft">
+            این فیلدها مخصوص همین نوع فاکتور هستند و روی برگهٔ چاپی هم می‌آیند. خالی گذاشتن آن‌ها
+            اشکالی ندارد.
+          </p>
+          {(["seller", "extra"] as const).map((group) => {
+            const rows = typeDef.fields.filter((field) => field.group === group);
+            if (rows.length === 0) return null;
+            return (
+              <div key={group} className="mt-4">
+                <p className="text-[0.72rem] font-semibold text-plum/80">
+                  {INVOICE_FIELD_GROUP_LABELS[group]}
+                </p>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {rows.map(renderDetailField)}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       <section className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-3xl border border-plum/10 bg-white/80 p-5 md:p-6">

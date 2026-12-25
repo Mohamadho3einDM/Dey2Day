@@ -203,6 +203,8 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     issue_date       VARCHAR(32) NOT NULL,
     delivery_date    VARCHAR(32) NOT NULL DEFAULT '',
     delivery_time    VARCHAR(16) NOT NULL DEFAULT '',
+    recipient_name   VARCHAR(191) NOT NULL DEFAULT '',
+    recipient_phone  VARCHAR(64) NOT NULL DEFAULT '',
     note             TEXT NOT NULL,
     subtotal         BIGINT NOT NULL DEFAULT 0,
     discount         BIGINT NOT NULL DEFAULT 0,
@@ -373,6 +375,9 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   // Delivery day and clock of the invoice, like an order.
   "ALTER TABLE invoices ADD COLUMN delivery_date VARCHAR(32) NOT NULL DEFAULT ''",
   "ALTER TABLE invoices ADD COLUMN delivery_time VARCHAR(16) NOT NULL DEFAULT ''",
+  // Person who collects the order, like an order.
+  "ALTER TABLE invoices ADD COLUMN recipient_name VARCHAR(191) NOT NULL DEFAULT ''",
+  "ALTER TABLE invoices ADD COLUMN recipient_phone VARCHAR(64) NOT NULL DEFAULT ''",
   // Item fields shared with order lines: category and cake details.
   "ALTER TABLE invoice_items ADD COLUMN category VARCHAR(191) NOT NULL DEFAULT ''",
   "ALTER TABLE invoice_items ADD COLUMN layers INT NOT NULL DEFAULT 0",

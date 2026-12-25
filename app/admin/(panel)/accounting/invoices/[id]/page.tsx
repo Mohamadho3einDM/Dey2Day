@@ -70,6 +70,12 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
               {invoice.deliveryTime ? ` — ساعت ${invoice.deliveryTime}` : ""}
             </p>
           )}
+          {invoice.recipientName && (
+            <p className="mt-1 text-[0.72rem] text-ink-soft/80">
+              تحویل‌گیرنده: {invoice.recipientName}
+              {invoice.recipientPhone ? ` — ${invoice.recipientPhone}` : ""}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
