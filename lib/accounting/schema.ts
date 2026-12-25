@@ -177,6 +177,10 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     address    TEXT NOT NULL,
     address2   TEXT NOT NULL,
     note       TEXT NOT NULL,
+    national_id VARCHAR(32) NOT NULL DEFAULT '',
+    registration_number VARCHAR(32) NOT NULL DEFAULT '',
+    economic_code VARCHAR(32) NOT NULL DEFAULT '',
+    postal_code VARCHAR(16) NOT NULL DEFAULT '',
     is_deleted TINYINT(1) NOT NULL DEFAULT 0,
     created_by VARCHAR(64) NOT NULL DEFAULT '',
     created_by_name VARCHAR(191) NOT NULL DEFAULT '',
@@ -377,6 +381,11 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   "ALTER TABLE customers ADD COLUMN kind VARCHAR(16) NOT NULL DEFAULT 'person'",
   "ALTER TABLE customers ADD COLUMN phone2 VARCHAR(64) NOT NULL DEFAULT ''",
   "ALTER TABLE customers ADD COLUMN address2 TEXT NOT NULL",
+  // Official-invoice details of a shop or company, copied into the invoice form.
+  "ALTER TABLE customers ADD COLUMN national_id VARCHAR(32) NOT NULL DEFAULT ''",
+  "ALTER TABLE customers ADD COLUMN registration_number VARCHAR(32) NOT NULL DEFAULT ''",
+  "ALTER TABLE customers ADD COLUMN economic_code VARCHAR(32) NOT NULL DEFAULT ''",
+  "ALTER TABLE customers ADD COLUMN postal_code VARCHAR(16) NOT NULL DEFAULT ''",
   // Who typed each record, so the owner can see the person behind the data.
   "ALTER TABLE customers ADD COLUMN created_by VARCHAR(64) NOT NULL DEFAULT ''",
   "ALTER TABLE customers ADD COLUMN created_by_name VARCHAR(191) NOT NULL DEFAULT ''",

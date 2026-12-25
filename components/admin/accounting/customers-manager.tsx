@@ -24,6 +24,10 @@ interface Draft {
   address: string;
   address2: string;
   note: string;
+  nationalId: string;
+  registrationNumber: string;
+  economicCode: string;
+  postalCode: string;
 }
 
 const EMPTY: Draft = {
@@ -35,6 +39,10 @@ const EMPTY: Draft = {
   address: "",
   address2: "",
   note: "",
+  nationalId: "",
+  registrationNumber: "",
+  economicCode: "",
+  postalCode: "",
 };
 
 function byCode(a: Customer, b: Customer): number {
@@ -126,6 +134,10 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
       address: customer.address,
       address2: customer.address2,
       note: customer.note,
+      nationalId: customer.nationalId ?? "",
+      registrationNumber: customer.registrationNumber ?? "",
+      economicCode: customer.economicCode ?? "",
+      postalCode: customer.postalCode ?? "",
     });
     setError(null);
     setNotice(null);
@@ -213,7 +225,7 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
         matchesColumnQueries(
           [
             customer.code || "",
-            customer.name + " " + CUSTOMER_KIND_LABELS[customer.kind] + " " + customer.address + " " + customer.address2 + " " + (customer.createdByName ?? "") + " " + (customer.isDeleted ? "حذف‌شده" : ""),
+            customer.name + " " + CUSTOMER_KIND_LABELS[customer.kind] + " " + customer.address + " " + customer.address2 + " " + (customer.createdByName ?? "") + " " + (customer.isDeleted ? "حذف‌شده" : "") + " " + (customer.nationalId ?? "") + " " + (customer.economicCode ?? ""),
             customer.phone + " " + customer.phone2,
             String(faNumber(customer.invoiceCount)),
             faNumber(customer.balance) + " تومان",
@@ -340,6 +352,62 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
               className="input"
             />
           </div>
+          {form.kind !== "person" && (
+            <>
+              <div className="field">
+                <label htmlFor="c-national-id" className="label">
+                  شناسه ملی <span className="font-normal text-ink-soft/60">(اختیاری)</span>
+                </label>
+                <input
+                  id="c-national-id"
+                  value={form.nationalId}
+                  onChange={(event) => setForm({ ...form, nationalId: event.target.value })}
+                  className="input"
+                  dir="ltr"
+                  maxLength={20}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="c-registration" className="label">
+                  شماره ثبت <span className="font-normal text-ink-soft/60">(اختیاری)</span>
+                </label>
+                <input
+                  id="c-registration"
+                  value={form.registrationNumber}
+                  onChange={(event) => setForm({ ...form, registrationNumber: event.target.value })}
+                  className="input"
+                  dir="ltr"
+                  maxLength={20}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="c-economic" className="label">
+                  کد اقتصادی <span className="font-normal text-ink-soft/60">(اختیاری)</span>
+                </label>
+                <input
+                  id="c-economic"
+                  value={form.economicCode}
+                  onChange={(event) => setForm({ ...form, economicCode: event.target.value })}
+                  className="input"
+                  dir="ltr"
+                  maxLength={20}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="c-postal" className="label">
+                  کد پستی <span className="font-normal text-ink-soft/60">(اختیاری)</span>
+                </label>
+                <input
+                  id="c-postal"
+                  value={form.postalCode}
+                  onChange={(event) => setForm({ ...form, postalCode: event.target.value })}
+                  className="input"
+                  dir="ltr"
+                  maxLength={12}
+                />
+              </div>
+            </>
+          )}
           <div className="field sm:col-span-2">
             <label htmlFor="c-note" className="label">
               توضیحات (اختیاری)

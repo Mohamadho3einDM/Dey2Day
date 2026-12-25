@@ -16,6 +16,10 @@ interface CustomerRow {
   address: string;
   address2: string;
   note: string;
+  national_id: string;
+  registration_number: string;
+  economic_code: string;
+  postal_code: string;
   is_deleted: number;
   created_by_name: string;
   created_at: string;
@@ -55,6 +59,10 @@ function mapCustomer(row: CustomerRow): Customer {
     address: row.address ?? "",
     address2: row.address2 ?? "",
     note: row.note,
+    nationalId: row.national_id ?? "",
+    registrationNumber: row.registration_number ?? "",
+    economicCode: row.economic_code ?? "",
+    postalCode: row.postal_code ?? "",
     isDeleted: Boolean(row.is_deleted),
     createdByName: row.created_by_name ?? "",
     createdAt: row.created_at,
@@ -162,8 +170,9 @@ export async function createCustomer(
         .prepare(
           `INSERT INTO customers
              (id, code, kind, name, phone, phone2, address, address2, note,
+              national_id, registration_number, economic_code, postal_code,
               created_by, created_by_name, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           id,
@@ -175,6 +184,10 @@ export async function createCustomer(
           input.address,
           input.address2,
           input.note,
+          input.nationalId,
+          input.registrationNumber,
+          input.economicCode,
+          input.postalCode,
           actor?.id ?? "",
           actor?.name ?? "",
           now,
@@ -226,7 +239,9 @@ export async function updateCustomer(
   await db
     .prepare(
       `UPDATE customers SET code = ?, kind = ?, name = ?, phone = ?, phone2 = ?,
-              address = ?, address2 = ?, note = ?, updated_at = ?
+              address = ?, address2 = ?, note = ?, national_id = ?,
+              registration_number = ?, economic_code = ?, postal_code = ?,
+              updated_at = ?
         WHERE id = ?`,
     )
     .bind(
@@ -238,6 +253,10 @@ export async function updateCustomer(
       input.address,
       input.address2,
       input.note,
+      input.nationalId,
+      input.registrationNumber,
+      input.economicCode,
+      input.postalCode,
       new Date().toISOString(),
       id,
     )

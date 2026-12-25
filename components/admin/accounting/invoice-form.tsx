@@ -78,6 +78,35 @@ const CLOSED_CUSTOMER: NewCustomerDraft = {
   address: "",
 };
 
+/** Buyer details of a shop or company, keyed like the invoice detail fields. */
+function customerDetailValues(customer: Customer): Record<string, string> {
+  return {
+    buyerNationalId: customer.nationalId ?? "",
+    buyerEconomicCode: customer.economicCode ?? "",
+    buyerRegistrationNumber: customer.registrationNumber ?? "",
+    buyerPostalCode: customer.postalCode ?? "",
+    buyerAddress: customer.address ?? "",
+    buyerPhone: customer.phone ?? "",
+    buyerCompanyName: customer.kind === "company" ? customer.name : "",
+  };
+}
+
+/** Fills the invoice buyer fields this kind has, from the picked customer file. */
+function mergeCustomerDetails(
+  type: InvoiceTypeId,
+  current: Record<string, string>,
+  customer: Customer | null,
+): Record<string, string> {
+  if (!customer) return current;
+  const allowed = new Set(invoiceTypeDef(type).fields.map((field) => field.id));
+  const next = { ...current };
+  for (const [id, value] of Object.entries(customerDetailValues(customer))) {
+    const clean = value.trim();
+    if (allowed.has(id) && clean) next[id] = clean;
+  }
+  return next;
+}
+
 export function InvoiceForm({ customers: initialCustomers, products, cards = [], today }: InvoiceFormProps) {
   const router = useRouter();
 
@@ -114,8 +143,22 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
   const pickType = (next: InvoiceTypeId) => {
     setInvoiceType(next);
     setWithTax(invoiceTaxEnabled(next, withTax));
-    setDetails((current) => normalizeInvoiceDetails(next, current));
+    setDetails((current) =>
+      mergeCustomerDetails(
+        next,
+        normalizeInvoiceDetails(next, current),
+        customers.find((entry) => entry.id === customerId) ?? null,
+      ),
+    );
     setTypeOpen(false);
+  };
+
+  const pickCustomer = (nextId: string) => {
+    setCustomerId(nextId);
+    const customer = customers.find((entry) => entry.id === nextId) ?? null;
+    if (invoiceType && customer) {
+      setDetails((current) => mergeCustomerDetails(invoiceType, current, customer));
+    }
   };
 
   const selected = useMemo(
@@ -218,6 +261,9 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
         ),
       );
       setCustomerId(data.customer.id);
+      if (invoiceType) {
+        setDetails((current) => mergeCustomerDetails(invoiceType, current, data.customer!));
+      }
       setNewCustomer(CLOSED_CUSTOMER);
       setNotice(`مشتری «${data.customer.name}» با کد ${data.customer.code} ثبت شد.`);
       router.refresh();
@@ -377,7 +423,7 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
             <select
               id="invoice-customer"
               value={customerId}
-              onChange={(event) => setCustomerId(event.target.value)}
+              onChange={(event) => pickCustomer(event.target.value)}
               className="select"
               required
             >

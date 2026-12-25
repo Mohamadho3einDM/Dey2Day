@@ -144,6 +144,10 @@ export function validateCustomerInput(raw: unknown): Parsed<CustomerInput> {
       address,
       address2: clampText(data.address2, 400),
       note: clampText(data.note, 1000),
+      nationalId: clampText(data.nationalId, 20),
+      registrationNumber: clampText(data.registrationNumber, 20),
+      economicCode: clampText(data.economicCode, 20),
+      postalCode: clampText(data.postalCode, 12),
     },
   };
 }

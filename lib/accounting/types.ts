@@ -30,6 +30,11 @@ export interface Customer {
   /** Second address, optional. */
   address2: string;
   note: string;
+  /** Official-invoice fields of a shop or company; empty when not filled. */
+  nationalId: string;
+  registrationNumber: string;
+  economicCode: string;
+  postalCode: string;
   createdAt: string;
   updatedAt: string;
   /** Soft delete: hidden from new invoices, kept for old records. */
@@ -51,6 +56,11 @@ export interface CustomerInput {
   address: string;
   address2: string;
   note: string;
+  /** Official-invoice fields of a shop or company; empty when not filled. */
+  nationalId: string;
+  registrationNumber: string;
+  economicCode: string;
+  postalCode: string;
 }
 
 export interface InvoiceItem {
