@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { faNumber, splitUnits, toLatinDigits } from "@/lib/format";
+import { JalaliDatePicker } from "@/components/admin/jalali-date-picker";
 import type { Customer, CustomerKind, SellableProduct, SourceCard } from "@/lib/accounting/types";
 import {
   INVOICE_FIELD_GROUP_LABELS,
@@ -241,6 +242,11 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
       return;
     }
 
+    if (!issueDate) {
+      setError("تاریخ فاکتور را انتخاب کنید.");
+      return;
+    }
+
     const payload = {
       type: invoiceType,
       details,
@@ -395,15 +401,7 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
             <label htmlFor="invoice-date" className="label">
               تاریخ فاکتور
             </label>
-            <input
-              id="invoice-date"
-              type="date"
-              value={issueDate}
-              onChange={(event) => setIssueDate(event.target.value)}
-              className="input"
-              dir="ltr"
-              required
-            />
+            <JalaliDatePicker id="invoice-date" value={issueDate} onChange={setIssueDate} />
           </div>
         </div>
 
@@ -886,13 +884,7 @@ export function InvoiceForm({ customers: initialCustomers, products, cards = [],
                 </div>
                 <div className="field">
                   <span className="label">تاریخ چک</span>
-                  <input
-                    type="date"
-                    value={chequeDate}
-                    onChange={(event) => setChequeDate(event.target.value)}
-                    className="input"
-                    dir="ltr"
-                  />
+                  <JalaliDatePicker id="invoice-cheque-date" value={chequeDate} onChange={setChequeDate} />
                 </div>
                 <div className="field">
                   <label htmlFor="invoice-cheque-nid" className="label">
