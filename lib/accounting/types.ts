@@ -24,6 +24,8 @@ export interface Customer {
   phone: string;
   /** Second phone, optional. */
   phone2: string;
+  /** Card number the customer wants money sent to; empty when not set. */
+  cardNumber: string;
   /** First address, required. */
   address: string;
   /** Second address, optional. */
@@ -52,6 +54,7 @@ export interface CustomerInput {
   name: string;
   phone: string;
   phone2: string;
+  cardNumber: string;
   address: string;
   address2: string;
   note: string;
@@ -202,6 +205,10 @@ export interface Payment extends ChequeDetails, CardTransferDetails {
   direction: PaymentDirection;
   amount: number;
   method: PaymentMethod;
+  /** Customer's card the payment went to; empty when none. */
+  destinationCard: string;
+  /** Customer's phone when the payment was sent; empty when none. */
+  destinationPhone: string;
   paidAt: string;
   invoiceId: string | null;
   invoiceNumber: number | null;
@@ -229,6 +236,10 @@ export interface PaymentInput extends ChequeDetails, CardTransferDetails {
   /** Several invoices paid by this one amount; set instead of `invoiceId`. */
   invoiceIds?: string[];
   customerId?: string | null;
+  /** Customer's card the payment went to (outgoing only). */
+  destinationCard?: string;
+  /** Customer's phone when the payment was sent (outgoing only). */
+  destinationPhone?: string;
   /** Defined source card the money went into; empty when none was chosen. */
   sourceCardId?: string;
   title: string;

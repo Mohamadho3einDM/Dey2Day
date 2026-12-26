@@ -1,5 +1,6 @@
 import { PaymentsPanel } from "@/components/admin/accounting/payments-panel";
 import { requirePage } from "@/lib/admin-access";
+import { listCustomers } from "@/lib/accounting/customers";
 import { listInvoices } from "@/lib/accounting/invoices";
 import { listPayments } from "@/lib/accounting/payments";
 import { listActiveSourceCards, visibleCardIds } from "@/lib/accounting/source-cards";
@@ -9,10 +10,11 @@ export const dynamic = "force-dynamic";
 
 export default async function PaymentsPage() {
   const session = await requirePage("payments");
-  const [payments, openInvoices, cards] = await Promise.all([
+  const [payments, openInvoices, cards, customers] = await Promise.all([
     listPayments({ limit: 100 }),
     listInvoices({ status: "open", limit: 200 }),
     listActiveSourceCards().then((all) => visibleCardIds(all, session)),
+    listCustomers(),
   ]);
 
   return (
@@ -34,6 +36,12 @@ export default async function PaymentsPage() {
             number: invoice.number,
             customerName: invoice.customerName,
             balance: invoice.balance,
+          }))}
+          customers={customers.map((customer) => ({
+            id: customer.id,
+            name: customer.name,
+            phone: customer.phone,
+            cardNumber: customer.cardNumber,
           }))}
         />
       </div>

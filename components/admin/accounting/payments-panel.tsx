@@ -29,17 +29,28 @@ interface InvoiceOption {
   balance: number;
 }
 
+interface CustomerOption {
+  id: string;
+  name: string;
+  phone: string;
+  cardNumber: string;
+}
+
 interface PaymentsPanelProps {
   payments: Payment[];
   invoices: InvoiceOption[];
+  customers?: CustomerOption[];
   cards?: SourceCard[];
   today: string;
 }
 
-export function PaymentsPanel({ payments, invoices, cards = [], today }: PaymentsPanelProps) {
+export function PaymentsPanel({ payments, invoices, customers = [], cards = [], today }: PaymentsPanelProps) {
   const router = useRouter();
   const [direction, setDirection] = useState<"in" | "out">("in");
   const [invoiceId, setInvoiceId] = useState("");
+  const [customerId, setCustomerId] = useState("");
+  const [destinationCard, setDestinationCard] = useState("");
+  const [destinationPhone, setDestinationPhone] = useState("");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("cash");
   const [chequeNumber, setChequeNumber] = useState("");
@@ -58,6 +69,13 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
   const [notice, setNotice] = useState<string | null>(null);
 
   const selected = invoices.find((invoice) => invoice.id === invoiceId);
+  const selectedCustomer = customers.find((customer) => customer.id === customerId);
+  const pickCustomer = (nextId: string) => {
+    setCustomerId(nextId);
+    const found = customers.find((customer) => customer.id === nextId);
+    setDestinationPhone(found?.phone ?? "");
+    setDestinationCard(found?.cardNumber ?? "");
+  };
   // One search box under each table header; a row must match every filled box.
   // Date is a Jalali range and type/method are drop-downs instead of text boxes.
   const [qType, setQType] = useState("");
@@ -92,8 +110,8 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
                 : payment.invoiceNumber
                   ? "فاکتور " + faNumber(payment.invoiceNumber)
                   : payment.title,
-              payment.customerName ?? "",
-              (PAYMENT_METHOD_LABELS[payment.method] ?? payment.method) + " " + payment.chequeNumber + " " + payment.chequeBank + " " + (payment.chequeDate ? formatFaDate(payment.chequeDate) : "") + " " + (payment.sourceCardName ? "کارت مقصد: " + payment.sourceCardName : ""),
+              (payment.customerName ?? "") + " " + payment.destinationPhone,
+              (PAYMENT_METHOD_LABELS[payment.method] ?? payment.method) + " " + payment.chequeNumber + " " + payment.chequeBank + " " + (payment.chequeDate ? formatFaDate(payment.chequeDate) : "") + " " + (payment.sourceCardName ? "کارت: " + payment.sourceCardName : "") + " " + payment.destinationCard + " " + payment.destinationPhone,
               formatMoney(payment.amount),
             ],
             ["", "", qInvoice, qCustomer, "", qAmount],
@@ -114,6 +132,10 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
       setError("برای ثبت دریافت، فاکتور را انتخاب کنید.");
       return;
     }
+    if (direction === "out" && !customerId) {
+      setError("برای ثبت پرداخت، مشتری را انتخاب کنید.");
+      return;
+    }
 
     setBusy(true);
     try {
@@ -122,7 +144,10 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           direction,
-          invoiceId: direction === "in" ? invoiceId : null,
+          invoiceId: direction === "in" ? invoiceId : invoiceId || null,
+          customerId: direction === "out" ? customerId : null,
+          destinationCard: direction === "out" ? destinationCard : "",
+          destinationPhone: direction === "out" ? destinationPhone : "",
           amount,
           method,
           chequeNumber,
@@ -135,7 +160,7 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
           paidAt,
           title,
           note,
-          sourceCardId: direction === "in" ? sourceCardId : "",
+          sourceCardId,
         }),
       });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -239,18 +264,94 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
               )}
             </div>
           ) : (
-            <div className="field">
-              <label htmlFor="p-title" className="label">
-                بابت
-              </label>
-              <input
-                id="p-title"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                className="input"
-                placeholder="مثلاً خرید جعبه"
-              />
-            </div>
+            <>
+              <div className="field">
+                <label htmlFor="p-customer" className="label">
+                  نام مشتری
+                </label>
+                <select
+                  id="p-customer"
+                  value={customerId}
+                  onChange={(event) => pickCustomer(event.target.value)}
+                  className="select"
+                  required
+                >
+                  <option value="">— انتخاب مشتری —</option>
+                  {customers.map((customer) => (
+                    <option key={customer.id} value={customer.id}>
+                      {customer.name}
+                    </option>
+                  ))}
+                </select>
+                {selectedCustomer && (
+                  <p className="text-[0.68rem] text-ink-soft/80">
+                    تلفن: {selectedCustomer.phone || "—"}
+                    {selectedCustomer.cardNumber ? ` — کارت: ${selectedCustomer.cardNumber}` : ""}
+                  </p>
+                )}
+              </div>
+              <div className="field">
+                <label htmlFor="p-out-invoice" className="label">
+                  فاکتور (اختیاری)
+                </label>
+                <select
+                  id="p-out-invoice"
+                  value={invoiceId}
+                  onChange={(event) => setInvoiceId(event.target.value)}
+                  className="select"
+                >
+                  <option value="">— بدون فاکتور —</option>
+                  {invoices.map((invoice) => (
+                    <option key={invoice.id} value={invoice.id}>
+                      {`#${invoice.number} — ${invoice.customerName}`}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[0.66rem] leading-5 text-ink-soft/70">
+                  پرداخت فقط به این فاکتور وصل می‌شود و مانده‌اش را تغییر نمی‌دهد.
+                </p>
+              </div>
+              <div className="field">
+                <label htmlFor="p-title" className="label">
+                  بابت
+                </label>
+                <input
+                  id="p-title"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  className="input"
+                  placeholder="مثلاً حق فروش یا هزینهٔ بار"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="p-dest-phone" className="label">
+                  شماره تلفن مشتری
+                </label>
+                <input
+                  id="p-dest-phone"
+                  value={destinationPhone}
+                  onChange={(event) => setDestinationPhone(event.target.value)}
+                  className="input"
+                  dir="ltr"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="p-dest-card" className="label">
+                  کارت مقصد (شماره کارت مشتری)
+                </label>
+                <input
+                  id="p-dest-card"
+                  value={destinationCard}
+                  onChange={(event) =>
+                    setDestinationCard(event.target.value.replace(/\D/g, "").slice(0, 16))
+                  }
+                  className="input"
+                  dir="ltr"
+                  inputMode="numeric"
+                  maxLength={16}
+                />
+              </div>
+            </>
           )}
 
           <div className="field">
@@ -397,7 +498,7 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
 
           <div className="field">
             <label htmlFor="p-card" className="label">
-              کارت مقصد دریافت
+              {direction === "out" ? "کارت مبدا پرداخت" : "کارت مقصد دریافت"}
             </label>
             <select
               id="p-card"
@@ -414,7 +515,9 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
               ))}
             </select>
             <p className="mt-1 text-[0.66rem] leading-5 text-ink-soft/70">
-              اگر کارت را انتخاب کنید، این دریافت به‌صورت واریز در گردش همان کارت ثبت می‌شود.
+              {direction === "out"
+                ? "اگر کارت را انتخاب کنید، این پرداخت به‌صورت برداشت از گردش همان کارت ثبت می‌شود."
+                : "اگر کارت را انتخاب کنید، این دریافت به‌صورت واریز در گردش همان کارت ثبت می‌شود."}
             </p>
           </div>
           {direction === "in" && (
@@ -529,7 +632,14 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-ink-soft">{payment.customerName ?? "—"}</td>
+                    <td className="px-4 py-3 text-ink-soft">
+                      {payment.customerName ?? "—"}
+                      {payment.destinationPhone && (
+                        <span className="block text-[0.65rem] text-ink-soft/70" dir="ltr">
+                          {payment.destinationPhone}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-ink-soft">
                       {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
                       {payment.method === "cheque" && payment.chequeNumber && (
@@ -542,7 +652,13 @@ export function PaymentsPanel({ payments, invoices, cards = [], today }: Payment
                       )}
                       {payment.sourceCardName && (
                         <span className="block text-[0.65rem] text-plum">
-                          کارت مقصد: {payment.sourceCardName}
+                          {payment.direction === "out" ? "کارت مبدا پرداخت: " : "کارت مقصد: "}
+                          {payment.sourceCardName}
+                        </span>
+                      )}
+                      {payment.destinationCard && (
+                        <span className="block text-[0.65rem] text-ink-soft/70" dir="ltr">
+                          {`کارت مقصد: ${payment.destinationCard}`}
                         </span>
                       )}
                       {payment.method === "transfer" && payment.transferCard && (

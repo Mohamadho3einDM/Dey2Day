@@ -148,6 +148,8 @@ export function paymentsTableSql(name = "payments"): string {
     cheque_date        VARCHAR(32) NOT NULL DEFAULT '',
     transfer_card      VARCHAR(64) NOT NULL DEFAULT '',
     transfer_tracking  VARCHAR(64) NOT NULL DEFAULT '',
+    destination_card   VARCHAR(64) NOT NULL DEFAULT '',
+    destination_phone  VARCHAR(64) NOT NULL DEFAULT '',
     source_card_id     VARCHAR(64) NULL,
     source_card_name   VARCHAR(191) NOT NULL DEFAULT '',
     paid_at            VARCHAR(32) NOT NULL,
@@ -174,6 +176,7 @@ export const ACCOUNTING_STATEMENTS: string[] = [
     name       VARCHAR(191) NOT NULL,
     phone      VARCHAR(64) NOT NULL DEFAULT '',
     phone2     VARCHAR(64) NOT NULL DEFAULT '',
+    card_number VARCHAR(32) NOT NULL DEFAULT '',
     address    TEXT NOT NULL,
     address2   TEXT NOT NULL,
     note       TEXT NOT NULL,
@@ -439,6 +442,11 @@ export const ACCOUNTING_COLUMN_UPGRADES: string[] = [
   // A purchase can add its quantity straight to a warehouse item.
   "ALTER TABLE expenses ADD COLUMN warehouse_item_id VARCHAR(64) NULL",
   "ALTER TABLE expenses ADD COLUMN warehouse_qty DOUBLE NOT NULL DEFAULT 0",
+  // Customer card number, filled into an outgoing payment when the customer is picked.
+  "ALTER TABLE customers ADD COLUMN card_number VARCHAR(32) NOT NULL DEFAULT ''",
+  // Outgoing payment: customer's card and phone it was sent to.
+  "ALTER TABLE payments ADD COLUMN destination_card VARCHAR(64) NOT NULL DEFAULT ''",
+  "ALTER TABLE payments ADD COLUMN destination_phone VARCHAR(64) NOT NULL DEFAULT ''",
 ];
 
 /** Columns added to source cards after the table first shipped. */

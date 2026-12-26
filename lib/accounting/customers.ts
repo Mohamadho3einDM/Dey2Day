@@ -13,6 +13,7 @@ interface CustomerRow {
   name: string;
   phone: string;
   phone2: string;
+  card_number: string;
   address: string;
   address2: string;
   note: string;
@@ -57,6 +58,7 @@ function mapCustomer(row: CustomerRow): Customer {
     name: row.name,
     phone: row.phone ?? "",
     phone2: row.phone2 ?? "",
+    cardNumber: row.card_number ?? "",
     address: row.address ?? "",
     address2: row.address2 ?? "",
     note: row.note,
@@ -170,10 +172,10 @@ export async function createCustomer(
       await tx
         .prepare(
           `INSERT INTO customers
-             (id, code, kind, name, phone, phone2, address, address2, note,
+             (id, code, kind, name, phone, phone2, card_number, address, address2, note,
               national_id, registration_number, economic_code, postal_code,
               created_by, created_by_name, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           id,
@@ -182,6 +184,7 @@ export async function createCustomer(
           input.name,
           input.phone,
           input.phone2,
+          input.cardNumber,
           input.address,
           input.address2,
           input.note,
@@ -240,7 +243,7 @@ export async function updateCustomer(
   await db
     .prepare(
       `UPDATE customers SET code = ?, kind = ?, name = ?, phone = ?, phone2 = ?,
-              address = ?, address2 = ?, note = ?, national_id = ?,
+              card_number = ?, address = ?, address2 = ?, note = ?, national_id = ?,
               registration_number = ?, economic_code = ?, postal_code = ?,
               updated_at = ?
         WHERE id = ?`,
@@ -251,6 +254,7 @@ export async function updateCustomer(
       input.name,
       input.phone,
       input.phone2,
+      input.cardNumber,
       input.address,
       input.address2,
       input.note,

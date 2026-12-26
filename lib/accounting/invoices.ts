@@ -493,7 +493,8 @@ async function listPaymentsOn(tx: MySqlDatabase, invoiceId: string): Promise<Pay
     .prepare(
       `SELECT p.id, p.direction, p.amount, p.method, p.cheque_number, p.cheque_bank,
               p.cheque_owner, p.cheque_national_id, p.cheque_date, p.transfer_card,
-              p.transfer_tracking, p.paid_at, p.source_card_id, p.source_card_name,
+              p.transfer_tracking, p.destination_card, p.destination_phone,
+              p.paid_at, p.source_card_id, p.source_card_name,
               p.invoice_id, i.number AS invoice_number,
               p.customer_id, c.name AS customer_name, p.title, p.note,
               p.created_by_name, p.created_at
@@ -512,6 +513,7 @@ async function listPaymentsOn(tx: MySqlDatabase, invoiceId: string): Promise<Pay
       method: Payment["method"]; cheque_number: string; cheque_bank: string;
       cheque_owner: string; cheque_national_id: string; cheque_date: string;
       transfer_card: string; transfer_tracking: string; paid_at: string;
+      destination_card: string; destination_phone: string;
       source_card_id: string | null; source_card_name: string;
       invoice_id: string | null; invoice_number: number | null;
       customer_id: string | null; customer_name: string | null;
@@ -529,6 +531,8 @@ async function listPaymentsOn(tx: MySqlDatabase, invoiceId: string): Promise<Pay
     chequeDate: row.cheque_date ?? "",
     transferCard: row.transfer_card ?? "",
     transferTracking: row.transfer_tracking ?? "",
+    destinationCard: row.destination_card ?? "",
+    destinationPhone: row.destination_phone ?? "",
     paidAt: row.paid_at,
     sourceCardId: row.source_card_id ?? "",
     sourceCardName: row.source_card_name ?? "",

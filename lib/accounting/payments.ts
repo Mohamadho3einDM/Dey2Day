@@ -20,6 +20,8 @@ interface PaymentRow {
   cheque_date: string;
   transfer_card: string;
   transfer_tracking: string;
+  destination_card: string;
+  destination_phone: string;
   paid_at: string;
   source_card_id: string | null;
   source_card_name: string;
@@ -52,6 +54,8 @@ function mapPayment(row: PaymentRow, allocations: PaymentAllocation[] = []): Pay
     chequeDate: row.cheque_date ?? "",
     transferCard: row.transfer_card ?? "",
     transferTracking: row.transfer_tracking ?? "",
+    destinationCard: row.destination_card ?? "",
+    destinationPhone: row.destination_phone ?? "",
     paidAt: row.paid_at,
     sourceCardId: row.source_card_id ?? "",
     sourceCardName: row.source_card_name ?? "",
@@ -382,12 +386,26 @@ async function createPaymentTx(
     const allocations: { invoiceId: string; amount: number }[] = [];
     const touched: string[] = [];
 
-    if (input.direction === "out" && (input.invoiceId || input.invoiceIds?.length)) {
+    if (input.direction === "out" && input.invoiceIds?.length) {
       throw new TxAbort<PaymentMutation>({
         ok: false,
-        error: "پرداخت هزینه را از بخش هزینه‌ها ثبت کنید.",
+        error: "یک پرداخت را نمی‌توان هم‌زمان به چند فاکتور وصل کرد.",
         status: 400,
       });
+    }
+
+    // An outgoing payment may be filed against one invoice for reference;
+    // it does not settle it, so the invoice balance stays as it is.
+    if (input.direction === "out" && invoiceId) {
+      const target = await loadTarget(tx, invoiceId);
+      if (!target) {
+        throw new TxAbort<PaymentMutation>({
+          ok: false,
+          error: "فاکتور پیدا نشد.",
+          status: 404,
+        });
+      }
+      customerId = customerId ?? target.customerId;
     }
 
     if (input.direction === "in") {
@@ -527,16 +545,9 @@ async function createPaymentTx(
       }
     }
 
-    // The card that received this money (incoming only). Locked now, so the
-    // deposit below and the payment commit together.
+    // The card that received (in) or paid (out) this money. Locked now, so
+    // the ledger row below and the payment commit together.
     const requestedCardId = input.sourceCardId ?? "";
-    if (requestedCardId && input.direction === "out") {
-      throw new TxAbort<PaymentMutation>({
-        ok: false,
-        error: "کارت مبدأ فقط برای دریافت وجه است؛ پرداخت از کارت را از بخش هزینه‌ها ثبت کنید.",
-        status: 400,
-      });
-    }
     if (requestedCardId) {
       const card = await lockSourceCardOn(tx, requestedCardId);
       if (!card) {
@@ -567,10 +578,11 @@ async function createPaymentTx(
       .prepare(
         `INSERT INTO payments
            (id, direction, amount, method, cheque_number, cheque_bank, cheque_owner,
-            cheque_national_id, cheque_date, transfer_card, transfer_tracking, paid_at,
+            cheque_national_id, cheque_date, transfer_card, transfer_tracking,
+            destination_card, destination_phone, paid_at,
             source_card_id, source_card_name,
             invoice_id, customer_id, title, note, created_by, created_by_name, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -584,6 +596,8 @@ async function createPaymentTx(
         input.chequeDate ?? "",
         input.transferCard ?? "",
         input.transferTracking ?? "",
+        input.destinationCard ?? "",
+        input.destinationPhone ?? "",
         input.paidAt,
         requestedCardId || null,
         sourceCardName,
@@ -609,20 +623,28 @@ async function createPaymentTx(
       ),
     ]);
 
-    // One deposit in that card's ledger, together with the payment.
-    if (requestedCardId && input.direction === "in") {
+    // One ledger row on that card, together with the payment: a deposit for
+    // money received, a withdrawal for money paid to a customer.
+    if (requestedCardId) {
       const invoiceLabel =
-        allocations.length > 1
-          ? "تسویه چند فاکتور"
-          : invoiceId
-            ? "دریافت فاکتور"
-            : title || "دریافت وجه";
+        input.direction === "out"
+          ? invoiceId
+            ? "پرداخت مرتبط با فاکتور"
+            : title || "پرداخت به مشتری"
+          : allocations.length > 1
+            ? "تسویه چند فاکتور"
+            : invoiceId
+              ? "دریافت فاکتور"
+              : title || "دریافت وجه";
       await postCardTransactionOn(tx, {
         cardId: requestedCardId,
-        direction: "in",
+        direction: input.direction === "out" ? "out" : "in",
         amount: input.amount,
         kind: "payment",
-        title: title || "دریافت وجه",
+        title:
+          input.direction === "out"
+            ? title || (customerId ? "پرداخت به مشتری" : "پرداخت")
+            : title || "دریافت وجه",
         date: input.paidAt,
         refId: id,
         refLabel: invoiceLabel,
@@ -632,7 +654,7 @@ async function createPaymentTx(
     }
 
     const affected = new Set<string>(touched);
-    if (invoiceId) affected.add(invoiceId);
+    if (invoiceId && input.direction === "in") affected.add(invoiceId);
     for (const targetId of affected) await recalcInvoiceStatusOn(tx, targetId);
 
     const row = await tx

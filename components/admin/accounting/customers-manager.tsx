@@ -21,6 +21,7 @@ interface Draft {
   name: string;
   phone: string;
   phone2: string;
+  cardNumber: string;
   address: string;
   address2: string;
   note: string;
@@ -36,6 +37,7 @@ const EMPTY: Draft = {
   name: "",
   phone: "",
   phone2: "",
+  cardNumber: "",
   address: "",
   address2: "",
   note: "",
@@ -131,6 +133,7 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
       name: customer.name,
       phone: customer.phone,
       phone2: customer.phone2,
+      cardNumber: customer.cardNumber ?? "",
       address: customer.address,
       address2: customer.address2,
       note: customer.note,
@@ -225,7 +228,7 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
         matchesColumnQueries(
           [
             customer.code || "",
-            customer.name + " " + CUSTOMER_KIND_LABELS[customer.kind] + " " + customer.address + " " + customer.address2 + " " + (customer.createdByName ?? "") + " " + (customer.isDeleted ? "حذف‌شده" : "") + " " + (customer.nationalId ?? "") + " " + (customer.economicCode ?? ""),
+            customer.name + " " + CUSTOMER_KIND_LABELS[customer.kind] + " " + customer.address + " " + customer.address2 + " " + (customer.createdByName ?? "") + " " + (customer.isDeleted ? "حذف‌شده" : "") + " " + (customer.nationalId ?? "") + " " + (customer.economicCode ?? "") + " " + (customer.cardNumber ?? ""),
             customer.phone + " " + customer.phone2,
             String(faNumber(customer.invoiceCount)),
             faNumber(customer.balance) + " تومان",
@@ -327,6 +330,22 @@ export function CustomersManager({ customers: initial }: CustomersManagerProps) 
               onChange={(event) => setForm({ ...form, phone2: event.target.value })}
               className="input"
               dir="ltr"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="c-card" className="label">
+              شماره کارت مشتری <span className="font-normal text-ink-soft/60">(اختیاری)</span>
+            </label>
+            <input
+              id="c-card"
+              value={form.cardNumber}
+              onChange={(event) =>
+                setForm({ ...form, cardNumber: event.target.value.replace(/\D/g, "").slice(0, 16) })
+              }
+              className="input"
+              dir="ltr"
+              inputMode="numeric"
+              maxLength={16}
             />
           </div>
           <div className="field sm:col-span-2">
