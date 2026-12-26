@@ -106,7 +106,7 @@ export const INVOICE_TOKENS: { token: string; label: string }[] = [
   { token: "{{customerCode}}", label: "کد مشتری" },
   { token: "{{customerPhone}}", label: "تماس خریدار" },
   { token: "{{status}}", label: "وضعیت فاکتور" },
-  { token: "{{subtotal}}", label: "جمع اقلام" },
+  { token: "{{subtotal}}", label: "جمع فاکتور" },
   { token: "{{discount}}", label: "تخفیف" },
   { token: "{{total}}", label: "مبلغ نهایی" },
   { token: "{{paid}}", label: "پرداخت‌شده" },

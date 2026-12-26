@@ -205,7 +205,7 @@ export function InvoiceDocument({ invoice, template = DEFAULT_INVOICE_TEMPLATE }
     <div className="mt-4 flex flex-col gap-1.5 border-t border-plum/10 pt-4 text-[0.82rem]">
       <dl className="ms-auto w-full max-w-xs space-y-1.5">
         <div className="flex justify-between gap-4">
-          <dt className="text-ink-soft">جمع اقلام</dt>
+          <dt className="text-ink-soft">جمع فاکتور</dt>
           <dd className="whitespace-nowrap">{formatMoney(invoice.subtotal)}</dd>
         </div>
         <div className="flex justify-between gap-4">

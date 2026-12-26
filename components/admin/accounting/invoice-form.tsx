@@ -1111,7 +1111,7 @@ export function InvoiceForm({
 
             <dl className="space-y-2 rounded-2xl bg-white/70 p-4 text-[0.82rem]">
               <div className="flex justify-between">
-                <dt className="text-ink-soft">جمع اقلام</dt>
+                <dt className="text-ink-soft">جمع فاکتور</dt>
                 <dd className="font-medium text-ink">{faNumber(subtotal)}</dd>
               </div>
               <div className="flex justify-between">
