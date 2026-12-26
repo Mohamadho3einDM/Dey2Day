@@ -25,31 +25,37 @@ interface CustomerRow {
   created_by_name: string;
   created_at: string;
   updated_at: string;
-  billed: number;
-  paid: number;
+  balance: number;
   invoice_count: number;
 }
 
+// Outstanding money is the unpaid remainder of every sold invoice, the same
+// figure the invoice list shows (linked receipts and multi-invoice
+// allocations both reduce it). Paid-out money never adds to it.
 const SELECT_CUSTOMERS = `
   SELECT c.*,
          COALESCE((
-           SELECT SUM(i.total) FROM invoices i
+           SELECT SUM(GREATEST(
+                       i.total
+                       - COALESCE((
+                           SELECT SUM(p.amount) FROM payments p
+                            WHERE p.invoice_id = i.id AND p.direction = 'in'
+                         ), 0)
+                       - COALESCE((
+                           SELECT SUM(a.amount) FROM payment_allocations a
+                            WHERE a.invoice_id = i.id
+                         ), 0),
+                       0))
+             FROM invoices i
             WHERE i.customer_id = c.id
               AND i.status IN ('registered', 'issued', 'delivered', 'debt', 'settled')
-         ), 0) AS billed,
-         COALESCE((
-           SELECT SUM(CASE WHEN p.direction = 'in' THEN p.amount ELSE -p.amount END)
-             FROM payments p
-            WHERE p.customer_id = c.id
-         ), 0) AS paid,
+         ), 0) AS balance,
          (
            SELECT COUNT(*) FROM invoices i WHERE i.customer_id = c.id
          ) AS invoice_count
     FROM customers c`;
 
 function mapCustomer(row: CustomerRow): Customer {
-  const billed = Number(row.billed ?? 0);
-  const paid = Number(row.paid ?? 0);
   return {
     id: row.id,
     code: row.code ?? "",
@@ -70,7 +76,7 @@ function mapCustomer(row: CustomerRow): Customer {
     createdByName: row.created_by_name ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    balance: billed - paid,
+    balance: Number(row.balance ?? 0),
     invoiceCount: Number(row.invoice_count ?? 0),
   };
 }

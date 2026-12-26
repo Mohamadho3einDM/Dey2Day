@@ -153,7 +153,7 @@ export function BalancePanel({ customers, openInvoices, cards = [], today }: Bal
     <section className="rounded-3xl border border-plum/10 bg-white/80 p-5">
       <h2 className="text-sm font-semibold text-plum-deep">تسویه حساب مشتری</h2>
       <p className="mt-1 text-[0.68rem] leading-6 text-ink-soft">
-        بدهی یا بستانکاری مشتری را کامل صفر کنید. برای مشتری بستانکار، مبلغ از صندوق به او
+        بدهی مشتری را کامل صفر کنید. برای مشتری بستانکار، مبلغ از صندوق به او
         پرداخت می‌شود.
       </p>
 

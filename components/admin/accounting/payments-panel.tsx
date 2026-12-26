@@ -249,6 +249,7 @@ export function PaymentsPanel({ payments, invoices, customers = [], cards = [], 
                 value={invoiceId}
                 onChange={(event) => setInvoiceId(event.target.value)}
                 className="select"
+                required
               >
                 <option value="">— انتخاب فاکتور —</option>
                 {invoices.map((invoice) => (

@@ -303,8 +303,8 @@ export function validatePaymentInput(raw: unknown): Parsed<PaymentInput> {
   const customerId =
     typeof data.customerId === "string" && data.customerId ? data.customerId : null;
 
-  if (direction === "in" && !invoiceId && invoiceIds.length === 0 && !customerId) {
-    return { ok: false, error: "برای ثبت دریافت، فاکتور یا مشتری را مشخص کنید." };
+  if (direction === "in" && !invoiceId && invoiceIds.length === 0) {
+    return { ok: false, error: "برای ثبت دریافت، فاکتور را انتخاب کنید." };
   }
 
   const paymentMethod = method(data.method);

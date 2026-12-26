@@ -543,6 +543,15 @@ async function createPaymentTx(
         customerId = customerId ?? target.customerId;
         title = title || `پرداخت فاکتور ${target.number}`;
       }
+
+      // Money received from a customer must close or reduce an invoice.
+      if (!invoiceId && allocations.length === 0) {
+        throw new TxAbort<PaymentMutation>({
+          ok: false,
+          error: "برای ثبت دریافت، فاکتور را انتخاب کنید.",
+          status: 400,
+        });
+      }
     }
 
     // The card that received (in) or paid (out) this money. Locked now, so

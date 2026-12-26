@@ -153,7 +153,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
           <h1 className="mt-3 text-[1.6rem] leading-tight text-plum-deep">گزارش‌های مدیریتی</h1>
           <p className="mt-2 text-sm text-ink-soft">
             درآمد ناخالص = مجموع دریافتی‌ها. درآمد خالص = دریافتی‌ها منهای هزینه‌ها و
-            پرداخت‌ها. سود تقریبی = فروش منهای هزینه‌ها.
+            پرداخت‌ها. سود تقریبی = فروش منهای هزینه‌ها و پرداخت‌های خروجی.
           </p>
         </div>
 

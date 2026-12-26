@@ -12,6 +12,7 @@ import type {
   ProductSalesRow,
 } from "./types";
 import { addDaysIso, todayIso } from "./utils";
+import { listCustomers } from "./customers";
 
 const SOLD_STATUSES = "('registered', 'issued', 'delivered', 'debt', 'settled')";
 /** Invoices that are still on their way to the customer. */
@@ -38,6 +39,7 @@ export async function getOverview(): Promise<AccountingOverview> {
     todayOrders,
     monthSales,
     monthExpenses,
+    monthPaidOut,
     receivables,
     cashIn,
     cashOut,
@@ -73,10 +75,23 @@ export async function getOverview(): Promise<AccountingOverview> {
       monthStart,
     ),
     scalar(
-      `SELECT COALESCE(SUM(i.total - COALESCE((
-                 SELECT SUM(p.amount) FROM payments p
-                  WHERE p.invoice_id = i.id AND p.direction = 'in'
-               ), 0)), 0) AS value
+      "SELECT COALESCE(SUM(amount), 0) AS value FROM payments WHERE direction = 'out' AND paid_at >= ?",
+      monthStart,
+    ),
+    // Receivables: unpaid remainder of every sold invoice. Linked receipts
+    // and multi-invoice allocations both count; paid-out money does not.
+    scalar(
+      `SELECT COALESCE(SUM(GREATEST(
+                 i.total
+                 - COALESCE((
+                     SELECT SUM(p.amount) FROM payments p
+                      WHERE p.invoice_id = i.id AND p.direction = 'in'
+                   ), 0)
+                 - COALESCE((
+                     SELECT SUM(a.amount) FROM payment_allocations a
+                      WHERE a.invoice_id = i.id
+                   ), 0),
+                 0)), 0) AS value
          FROM invoices i WHERE i.status IN ${SOLD_STATUSES}`,
     ),
     scalar(
@@ -103,7 +118,7 @@ export async function getOverview(): Promise<AccountingOverview> {
     todayOrders,
     monthSales,
     monthExpenses,
-    monthProfit: monthSales - monthExpenses,
+    monthProfit: monthSales - monthExpenses - monthPaidOut,
     receivables,
     cashIn,
     cashOut,
@@ -231,37 +246,21 @@ export async function getProductSales(limit = 10): Promise<ProductSalesRow[]> {
 }
 
 /**
- * Customers with an open balance — debtors first (largest), then creditors.
- * A negative balance means the customer paid more than their invoices.
+ * Customers who still owe money, largest first. Uses the same customer
+ * balance as the customer list, so the totals always agree with receivables.
  */
 export async function getDebtors(): Promise<DebtorRow[]> {
-  const db = await getDb();
-  const { results } = await db
-    .prepare(
-      `SELECT c.id, c.code, c.name, c.phone,
-              COALESCE(billed.total, 0) - COALESCE(net.total, 0) AS balance
-         FROM customers c
-         LEFT JOIN (
-           SELECT customer_id, SUM(total) AS total FROM invoices
-            WHERE status IN ${SOLD_STATUSES} GROUP BY customer_id
-         ) billed ON billed.customer_id = c.id
-         LEFT JOIN (
-           SELECT customer_id,
-                  SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END) AS total
-             FROM payments GROUP BY customer_id
-         ) net ON net.customer_id = c.id
-        WHERE COALESCE(billed.total, 0) - COALESCE(net.total, 0) <> 0
-        ORDER BY balance DESC`,
-    )
-    .all<{ id: string; code: string; name: string; phone: string; balance: number }>();
-
-  return results.map((row) => ({
-    id: row.id,
-    code: row.code ?? "",
-    name: row.name,
-    phone: row.phone,
-    balance: Number(row.balance),
-  }));
+  const customers = await listCustomers();
+  return customers
+    .filter((customer) => customer.balance > 0)
+    .map((customer) => ({
+      id: customer.id,
+      code: customer.code,
+      name: customer.name,
+      phone: customer.phone,
+      balance: customer.balance,
+    }))
+    .sort((a, b) => b.balance - a.balance);
 }
 
 export async function getExpenseBreakdown(
